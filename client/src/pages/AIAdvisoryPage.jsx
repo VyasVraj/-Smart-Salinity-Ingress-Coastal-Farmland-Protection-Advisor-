@@ -19,6 +19,7 @@ export default function AIAdvisoryPage() {
   const location = useLocation()
   const { data: farms = [] } = useFarms()
   const { data: aiHealth } = useQuery({ queryKey: ['ai-health'], queryFn: api.analytics.aiHealth, refetchInterval: 30_000 })
+  const [language, setLanguage] = useState('en')
   const [farmId, setFarmId] = useState('')
   const activeFarmId = farmId || farms[0]?.id || ''
   const activeFarm   = farms.find(f => f.id === activeFarmId)
@@ -27,13 +28,30 @@ export default function AIAdvisoryPage() {
   const level   = risk?.riskLevel || 'UNKNOWN'
   const col     = riskColor(level)
 
-  const SUGGESTED_QUESTIONS = [
-    'Can I continue my current crop?',
-    'Why is my farm risk increasing?',
-    'What should I do first?',
-    'Show me the irrigation strategy',
-    'How do I reduce soil salinity?',
-  ]
+  const SUGGESTED_QUESTIONS = {
+    en: [
+      'Can I continue my current crop?',
+      'Why is my farm risk increasing?',
+      'What should I do first?',
+      'Show me the irrigation strategy.',
+      'How do I reduce soil salinity?',
+    ],
+    hi: [
+      'क्या मैं अपनी वर्तमान फसल जारी रख सकता हूँ?',
+      'मेरे खेत का जोखिम क्यों बढ़ रहा है?',
+      'मुझे सबसे पहले क्या करना चाहिए?',
+      'मुझे सिंचाई की रणनीति दिखाएँ।',
+      'मैं मिट्टी की लवणता कैसे कम कर सकता हूँ?',
+    ],
+    gu: [
+      'શું હું મારો હાલનો પાક ચાલુ રાખી શકું?',
+      'મારા ખેતરનું જોખમ કેમ વધી રહ્યું છે?',
+      'મારે સૌથી પહેલાં શું કરવું જોઈએ?',
+      'મને સિંચાઈની વ્યૂહરચના બતાવો.',
+      'હું જમીનની ખારાશ કેવી રીતે ઘટાડી શકું?',
+    ],
+  }
+  const currentQuestions = SUGGESTED_QUESTIONS[language] || SUGGESTED_QUESTIONS.en
 
   return (
     <div style={{ padding: '1.5rem', maxWidth: 900, margin: '0 auto' }} className="page-enter">
@@ -80,7 +98,7 @@ export default function AIAdvisoryPage() {
             </select>
           </div>
           {activeFarm ? (
-            <AIChatAdvisor farmId={activeFarmId} farmName={activeFarm.farmName} externalQuestion={location.state?.question} />
+            <AIChatAdvisor farmId={activeFarmId} farmName={activeFarm.farmName} externalQuestion={location.state?.question} language={language} onLanguageChange={setLanguage} />
           ) : (
             <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.875rem' }}>
               <Cpu size={24} style={{ margin: '0 auto 0.75rem', opacity: 0.3 }} />
@@ -151,9 +169,9 @@ export default function AIAdvisoryPage() {
               <span className="section-label" style={{ color: 'var(--accent-cyan)' }}>SUGGESTED QUESTIONS</span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.375rem' }}>
-              {SUGGESTED_QUESTIONS.map(q => (
+              {currentQuestions.map((q, idx) => (
                 <button
-                  key={q}
+                  key={`${language}-${idx}`}
                   className="suggestion-btn"
                   style={{ justifyContent: 'flex-start', borderRadius: 8, fontSize: '0.75rem', padding: '0.5rem 0.75rem', whiteSpace: 'normal', textAlign: 'left' }}
                   onClick={() => {

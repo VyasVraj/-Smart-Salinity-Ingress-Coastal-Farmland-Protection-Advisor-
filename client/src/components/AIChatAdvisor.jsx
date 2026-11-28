@@ -47,9 +47,14 @@ function makeWelcomeMessage(lang, farmName) {
   return { role: 'assistant', content: cfg.welcome(farmName), isDemo: false }
 }
 
-export function AIChatAdvisor({ farmId, farmName, externalQuestion }) {
-  const [language, setLanguage] = useState('en')
-  const [messages, setMessages] = useState(() => [makeWelcomeMessage('en', farmName)])
+export function AIChatAdvisor({ farmId, farmName, externalQuestion, language: controlledLanguage, onLanguageChange }) {
+  const [internalLanguage, setInternalLanguage] = useState('en')
+  const language = controlledLanguage !== undefined ? controlledLanguage : internalLanguage
+  const setLanguage = (newLang) => {
+    setInternalLanguage(newLang)
+    onLanguageChange?.(newLang)
+  }
+  const [messages, setMessages] = useState(() => [makeWelcomeMessage(language, farmName)])
   const [input, setInput] = useState('')
   const bottomRef = useRef(null)
   const lastExternalRef = useRef(null)
