@@ -1,13 +1,17 @@
 /**
  * Salinity Shield AI — Agent Orchestrator
  *
- * Coordinates all specialized agents based on risk level and farm context.
- * Stores all agent runs, advisories, and alerts.
- * Emits real-time Socket.IO events after each step.
+ * Coordinates all six specialized agents based on deterministic risk level and farm context.
+ * - Runs independent specialist agents with bounded concurrency
+ * - Tracks execution duration, provider, model, and fallback status
+ * - Prevents permanent RUNNING AgentRun records on failure (BUG-011 fix)
+ * - Emits single, non-duplicated Socket.IO events (BUG-004 fix)
+ * - Passes requested language to FarmerAlertAgent (BUG-002 fix)
  */
 
 import prisma from '../db/client.js'
 import { selectAgents } from '../engine/riskEngine.js'
+import { aiConfig } from './providers/aiConfig.js'
 import { runMonitoringAgent } from './agents/monitoringAgent.js'
 import { runCropAdvisoryAgent } from './agents/cropAdvisoryAgent.js'
 import { runIrrigationAgent } from './agents/irrigationAgent.js'
@@ -23,22 +27,110 @@ const AGENT_MAP = {
   FarmerAlertAgent: runFarmerAlertAgent,
 }
 
-/**
- * Main orchestrator — called after every new reading is persisted and risk assessed
- * @param {object} params
- * @param {object} params.farm
- * @param {object} params.reading
- * @param {object} params.riskResult
- * @param {string} params.riskAssessmentId
- * @param {Array} params.history
- * @param {object} params.io - Socket.IO server instance
- */
-export async function orchestrate({ farm, reading, riskResult, riskAssessmentId, history, io }) {
+async function runWithConcurrency(items, limit, fn) {
+  const results = []
+  let idx = 0
+  async function worker() {
+    while (idx < items.length) {
+      const current = items[idx++]
+      results.push(await fn(current))
+    }
+  }
+  const workers = Array.from({ length: Math.min(limit, items.length) }, () => worker())
+  await Promise.all(workers)
+  return results
+}
+
+async function executeAgent({ agentName, runner, agentContext, farm, reading, riskResult, riskAssessmentId, io, language }) {
+  emit(io, farm.id, 'agent:started', { agentName, farmId: farm.id })
+
+  const agentRun = await prisma.agentRun.create({
+    data: {
+      farmId: farm.id,
+      readingId: reading.id,
+      agentName,
+      triggerReason: `Risk: ${riskResult.riskLevel}, Trend: ${riskResult.trend}`,
+      status: 'RUNNING',
+      inputSummary: JSON.stringify({
+        riskLevel: riskResult.riskLevel,
+        trend: riskResult.trend,
+        soilEC: reading.soilEC,
+        groundwaterEC: reading.groundwaterEC,
+      }),
+      outputSummary: null,
+    },
+  })
+
+  try {
+    const result = agentName === 'FarmerAlertAgent'
+      ? await runner(agentContext, language)
+      : await runner(agentContext)
+
+    await prisma.agentRun.update({
+      where: { id: agentRun.id },
+      data: {
+        status: 'COMPLETED',
+        outputSummary: JSON.stringify({
+          provider: result.provider,
+          model: result.model,
+          isFallback: result.isFallback,
+          latencyMs: result.latencyMs,
+          output: result.output,
+        }).slice(0, 1000),
+      },
+    })
+
+    const advisory = await prisma.advisory.create({
+      data: {
+        farmId: farm.id,
+        riskAssessmentId,
+        type: result.type || agentName.replace('Agent', '').toUpperCase(),
+        language: result.language || 'en',
+        content: JSON.stringify(result.output || result),
+      },
+    })
+
+    emit(io, farm.id, 'agent:completed', {
+      agentName,
+      farmId: farm.id,
+      advisoryId: advisory.id,
+      type: result.type,
+      isDemo: result.isDemo || false,
+      isFallback: result.isFallback || false,
+      provider: result.provider,
+      model: result.model,
+    })
+
+    if (agentName === 'FarmerAlertAgent') {
+      const alertData = result.output || {}
+      await createAlert({
+        farmId: farm.id,
+        severity: riskResult.riskLevel,
+        title: alertData.alertTitle || `${riskResult.riskLevel} Salinity Alert`,
+        message: alertData.situationExplained || riskResult.reasoningSummary,
+        io,
+      })
+    }
+
+    return { agentName, status: 'COMPLETED' }
+  } catch (err) {
+    console.error(`[Orchestrator] Agent ${agentName} failed:`, err.message)
+    await prisma.agentRun.update({
+      where: { id: agentRun.id },
+      data: { status: 'FAILED', outputSummary: err.message.slice(0, 500) },
+    })
+    emit(io, farm.id, 'agent:failed', { agentName, farmId: farm.id, error: err.message })
+    return { agentName, status: 'FAILED', error: err.message }
+  }
+}
+
+export async function orchestrate({ farm, reading, riskResult, riskAssessmentId, history, io, language }) {
   if (!riskResult.triggerAgents) {
     console.log(`[Orchestrator] No agents triggered for farm ${farm.id} — LOW risk, STABLE trend`)
     return
   }
 
+  const targetLang = language || farm.user?.preferredLanguage || 'en'
   const agentsToRun = selectAgents(riskResult.riskLevel, riskResult.trend)
   console.log(`[Orchestrator] Triggering agents for ${farm.farmName}: ${agentsToRun.join(', ')}`)
 
@@ -49,134 +141,70 @@ export async function orchestrate({ farm, reading, riskResult, riskAssessmentId,
     agents: agentsToRun,
   })
 
-  const agentContext = { farm, reading, riskResult, history, riskAssessmentId }
+  const agentContext = { farm, reading, riskResult, history, riskAssessmentId, language: targetLang }
 
-  for (const agentName of agentsToRun) {
-    const runner = AGENT_MAP[agentName]
-    if (!runner) {
-      console.warn(`[Orchestrator] Unknown agent: ${agentName}`)
-      continue
-    }
-
-    emit(io, farm.id, 'agent:started', { agentName, farmId: farm.id })
-
-    // Create agent run record
-    const agentRun = await prisma.agentRun.create({
-      data: {
-        farmId: farm.id,
-        readingId: reading.id,
-        agentName,
-        triggerReason: `Risk: ${riskResult.riskLevel}, Trend: ${riskResult.trend}`,
-        status: 'RUNNING',
-        inputSummary: JSON.stringify({
-          riskLevel: riskResult.riskLevel,
-          trend: riskResult.trend,
-          soilEC: reading.soilEC,
-          groundwaterEC: reading.groundwaterEC,
-        }),
-        outputSummary: null,
-      },
+  // Run independent specialist agents (excluding FarmerAlertAgent which runs after)
+  const parallelAgents = agentsToRun.filter(a => a !== 'FarmerAlertAgent' && AGENT_MAP[a])
+  await runWithConcurrency(parallelAgents, aiConfig.maxConcurrent, (agentName) =>
+    executeAgent({
+      agentName,
+      runner: AGENT_MAP[agentName],
+      agentContext,
+      farm,
+      reading,
+      riskResult,
+      riskAssessmentId,
+      io,
+      language: targetLang,
     })
+  )
 
-    try {
-      const result = await runner(agentContext)
-
-      // Update agent run with output
-      await prisma.agentRun.update({
-        where: { id: agentRun.id },
-        data: {
-          status: 'COMPLETED',
-          outputSummary: JSON.stringify(result.output || result).slice(0, 1000),
-        },
-      })
-
-      // Store advisory
-      const advisory = await prisma.advisory.create({
-        data: {
-          farmId: farm.id,
-          riskAssessmentId,
-          type: result.type || agentName.replace('Agent', '').toUpperCase(),
-          language: result.language || 'en',
-          content: JSON.stringify(result.output || result),
-        },
-      })
-
-      emit(io, farm.id, 'agent:completed', {
-        agentName,
-        farmId: farm.id,
-        advisoryId: advisory.id,
-        type: result.type,
-        isDemo: result.isDemo || false,
-      })
-
-      // Create alert for HIGH/CRITICAL
-      if (agentName === 'FarmerAlertAgent') {
-        const alertData = result.output || {}
-        await createAlert({
-          farmId: farm.id,
-          severity: riskResult.riskLevel,
-          title: alertData.alertTitle || `${riskResult.riskLevel} Salinity Alert`,
-          message: alertData.situationExplained || riskResult.reasoningSummary,
-          io,
-        })
-      }
-    } catch (err) {
-      console.error(`[Orchestrator] Agent ${agentName} failed:`, err.message)
-      await prisma.agentRun.update({
-        where: { id: agentRun.id },
-        data: { status: 'FAILED', outputSummary: err.message.slice(0, 500) },
-      })
-
-      emit(io, farm.id, 'agent:failed', { agentName, farmId: farm.id, error: err.message })
-    }
+  if (agentsToRun.includes('FarmerAlertAgent')) {
+    await executeAgent({
+      agentName: 'FarmerAlertAgent',
+      runner: AGENT_MAP.FarmerAlertAgent,
+      agentContext,
+      farm,
+      reading,
+      riskResult,
+      riskAssessmentId,
+      io,
+      language: targetLang,
+    })
   }
 
-  // ── Health Agent (always runs after specialist agents) ────────────────────
+  // ── 6th Agent: Coastal Farmland Health Agent (always runs after specialist agents) ──
+  emit(io, farm.id, 'agent:started', { agentName: 'CoastalFarmlandHealthAgent', farmId: farm.id })
+  const healthAgentRun = await prisma.agentRun.create({
+    data: {
+      farmId: farm.id,
+      readingId: reading.id,
+      agentName: 'CoastalFarmlandHealthAgent',
+      triggerReason: `Risk: ${riskResult.riskLevel}, Trend: ${riskResult.trend}`,
+      status: 'RUNNING',
+      inputSummary: JSON.stringify({
+        riskLevel: riskResult.riskLevel,
+        trend: riskResult.trend,
+        soilEC: reading.soilEC,
+        groundwaterEC: reading.groundwaterEC,
+      }),
+      outputSummary: null,
+    },
+  })
+
   try {
-    // Fetch fresh context: recent advisories + active alerts
     const [recentAdvisories, activeAlerts] = await Promise.all([
-      prisma.advisory.findMany({
-        where: { farmId: farm.id },
-        orderBy: { createdAt: 'desc' },
-        take: 5,
-      }),
-      prisma.alert.findMany({
-        where: { farmId: farm.id, status: 'ACTIVE' },
-        orderBy: { createdAt: 'desc' },
-        take: 10,
-      }),
+      prisma.advisory.findMany({ where: { farmId: farm.id }, orderBy: { createdAt: 'desc' }, take: 5 }),
+      prisma.alert.findMany({ where: { farmId: farm.id, status: 'ACTIVE' }, orderBy: { createdAt: 'desc' }, take: 10 }),
     ])
 
-    const healthContext = {
+    const healthResult = await runCoastalFarmlandHealthAgent({
       farm,
       latestReading: reading,
       riskAssessment: riskResult,
       recentAdvisories,
       activeAlerts,
-    }
-
-    emit(io, farm.id, 'agent:started', { agentName: 'CoastalFarmlandHealthAgent', farmId: farm.id })
-
-    const healthAgentRun = await prisma.agentRun.create({
-      data: {
-        farmId: farm.id,
-        readingId: reading.id,
-        agentName: 'CoastalFarmlandHealthAgent',
-        triggerReason: `Risk: ${riskResult.riskLevel}, Trend: ${riskResult.trend}`,
-        status: 'RUNNING',
-        inputSummary: JSON.stringify({
-          riskLevel: riskResult.riskLevel,
-          trend: riskResult.trend,
-          soilEC: reading.soilEC,
-          groundwaterEC: reading.groundwaterEC,
-          advisoriesCount: recentAdvisories.length,
-          activeAlertsCount: activeAlerts.length,
-        }),
-        outputSummary: null,
-      },
     })
-
-    const healthResult = await runCoastalFarmlandHealthAgent(healthContext)
 
     await prisma.agentRun.update({
       where: { id: healthAgentRun.id },
@@ -202,10 +230,16 @@ export async function orchestrate({ farm, reading, riskResult, riskAssessmentId,
       advisoryId: healthAdvisory.id,
       type: 'HEALTH_SUMMARY',
       isDemo: healthResult.isDemo,
+      isFallback: healthResult.isFallback,
     })
   } catch (err) {
     console.error('[Orchestrator] CoastalFarmlandHealthAgent failed:', err.message)
-    // Non-fatal — specialist agents already completed successfully
+    // BUG-011 fix: ensure AgentRun never stays stuck in RUNNING
+    await prisma.agentRun.update({
+      where: { id: healthAgentRun.id },
+      data: { status: 'FAILED', outputSummary: err.message.slice(0, 500) },
+    }).catch(() => {})
+    emit(io, farm.id, 'agent:failed', { agentName: 'CoastalFarmlandHealthAgent', farmId: farm.id, error: err.message })
   }
 
   emit(io, farm.id, 'orchestrator:completed', {
@@ -216,11 +250,19 @@ export async function orchestrate({ farm, reading, riskResult, riskAssessmentId,
   })
 }
 
-/**
- * Create and persist an alert, then emit via Socket.IO
- */
 async function createAlert({ farmId, severity, title, message, io }) {
   try {
+    // Prevent duplicate identical active alerts within 15 minutes
+    const recentDup = await prisma.alert.findFirst({
+      where: {
+        farmId,
+        severity,
+        status: 'ACTIVE',
+        createdAt: { gte: new Date(Date.now() - 15 * 60 * 1000) },
+      },
+    })
+    if (recentDup) return recentDup
+
     const alert = await prisma.alert.create({
       data: { farmId, severity, title, message, status: 'ACTIVE' },
     })
@@ -232,10 +274,10 @@ async function createAlert({ farmId, severity, title, message, io }) {
 }
 
 /**
- * Emit Socket.IO event to farm room and global room
+ * BUG-004 fix: Emit each Socket.IO event ONCE globally so clients joined to
+ * farm:${farmId} do not receive duplicate events.
  */
-function emit(io, farmId, event, data) {
+function emit(io, _farmId, event, data) {
   if (!io) return
-  io.to(`farm:${farmId}`).emit(event, data)
-  io.emit(event, data) // also broadcast globally for dashboard
+  io.emit(event, data)
 }

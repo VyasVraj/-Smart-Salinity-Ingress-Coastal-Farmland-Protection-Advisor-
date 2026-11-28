@@ -44,7 +44,7 @@ export function useActivityTimeline(farmId) {
       },
       'agent:completed': (data) => {
         if (data.farmId !== farmId) return
-        addEvent('✅', `${data.agentName} completed${data.isDemo ? ' (demo mode)' : ' — IBM Granite analysis done'}`, 'success')
+        addEvent('✅', `${data.agentName} completed${data.isDemo || data.isFallback ? ' (fallback mode)' : ' — AI analysis done'}`, 'success')
       },
       'agent:failed': (data) => {
         if (data.farmId !== farmId) return

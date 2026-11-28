@@ -50,11 +50,16 @@ const SEV_ORDER = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 }
 function GraniteStatusBadge() {
   const { data } = useQuery({
     queryKey: ['ai-health'],
-    queryFn: api.health.granite,
+    queryFn: api.analytics.aiHealth,
     refetchInterval: 30000,
     retry: false,
   })
-  const online = data?.status === 'ok' || data?.granite === true
+  const online = data?.ok === true || data?.status === 'connected'
+  const label = online
+    ? `AI Online (${data?.model || 'Ollama'})`
+    : data?.status === 'unavailable'
+      ? 'AI Fallback Mode'
+      : 'AI Connecting…'
   return (
     <span style={{
       display: 'inline-flex', alignItems: 'center', gap: '0.35rem',
@@ -66,7 +71,7 @@ function GraniteStatusBadge() {
       border: `1px solid ${online ? 'rgba(69,212,131,0.3)' : 'rgba(245,185,66,0.3)'}`,
     }}>
       <span style={{ width: 5, height: 5, borderRadius: '50%', background: 'currentColor', display: 'inline-block' }} />
-      {online ? 'IBM Granite Online' : 'AI Connecting…'}
+      {label}
     </span>
   )
 }
@@ -249,7 +254,7 @@ function FarmHealthPanel({ farms }) {
 function CoastalHealthCard({ farmId }) {
   const { data, isLoading } = useQuery({
     queryKey: ['coastal-health', farmId],
-    queryFn: () => api.analytics.health(farmId),
+    queryFn: () => api.analytics.healthSummary(farmId),
     enabled: !!farmId,
     staleTime: 5 * 60 * 1000,
     retry: false,
@@ -290,7 +295,7 @@ function CoastalHealthCard({ farmId }) {
       )}
       {!isLoading && !data && (
         <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', lineHeight: 1.6, margin: 0 }}>
-          Select a farm to generate an AI coastal health insight using IBM Granite.
+          Select a farm to generate an AI coastal health insight using Open-Source Local AI.
         </p>
       )}
     </div>
@@ -354,7 +359,7 @@ const PIPELINE_STAGES = [
   { label: 'DETECT',    icon: Eye,         color: '#45D483', desc: 'Anomaly scan' },
   { label: 'ASSESS',    icon: Shield,      color: '#F5B942', desc: 'Risk engine' },
   { label: 'FORECAST',  icon: TrendingUp,  color: '#A78BFA', desc: 'Projection' },
-  { label: 'RECOMMEND', icon: Cpu,         color: '#45D483', desc: 'IBM Granite' },
+  { label: 'RECOMMEND', icon: Cpu,         color: '#45D483', desc: 'Open-Source AI' },
   { label: 'ALERT',     icon: AlertTriangle, color: '#FF554D', desc: 'Notification' },
 ]
 

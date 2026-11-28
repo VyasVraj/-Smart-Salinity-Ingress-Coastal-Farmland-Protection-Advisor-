@@ -4,7 +4,7 @@
 import { useState } from 'react'
 import { Bell, CheckCircle, AlertTriangle, ChevronRight, Shield, Filter } from 'lucide-react'
 import { useFarms } from '../hooks/useFarm.js'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../lib/api.js'
 import { formatTime } from '../lib/utils.js'
@@ -31,10 +31,14 @@ export default function AlertsPage() {
   const queryClient = useQueryClient()
   const navigate    = useNavigate()
   const { data: farms = [] } = useFarms()
+  const { data: allAlerts = [] } = useQuery({
+    queryKey: ['alerts'],
+    queryFn: () => api.alerts.listAll(),
+    refetchInterval: 30_000,
+  })
   const [selectedFarmId, setSelectedFarmId] = useState('all')
   const [filterStatus, setFilterStatus]     = useState('ACTIVE')
 
-  const allAlerts = farms.flatMap(f => (f.alerts || []).map(a => ({ ...a, farmName: f.farmName, farmId: f.id })))
   const filtered  = allAlerts
     .filter(a => selectedFarmId === 'all' || a.farmId === selectedFarmId)
     .filter(a => filterStatus === 'all' || a.status === filterStatus)
@@ -48,7 +52,10 @@ export default function AlertsPage() {
 
   const resolveMutation = useMutation({
     mutationFn: (id) => api.alerts.resolve(id),
-    onSuccess: () => queryClient.invalidateQueries(['farms']),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['alerts'] })
+      queryClient.invalidateQueries({ queryKey: ['farms'] })
+    },
   })
 
   return (

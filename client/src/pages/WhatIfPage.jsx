@@ -217,7 +217,7 @@ export default function WhatIfPage() {
           {/* AI Explanation */}
           {result.graniteExplanation && (
             <div style={{ background: 'rgba(25,118,210,0.06)', border: '1px solid rgba(25,118,210,0.2)', borderRadius: 9, padding: '1.125rem' }}>
-              <div className="section-label" style={{ marginBottom: '0.5rem', color: 'var(--accent-blue)' }}>AI Analysis — IBM Granite</div>
+              <div className="section-label" style={{ marginBottom: '0.5rem', color: 'var(--accent-blue)' }}>AI Analysis</div>
               <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.7, whiteSpace: 'pre-wrap' }}>{result.graniteExplanation}</p>
             </div>
           )}

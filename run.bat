@@ -10,7 +10,7 @@ echo.
 if not exist "server\.env" (
   echo [WARNING] server\.env not found.
   echo  Copy server\.env.example to server\.env and configure it.
-  echo  Running in demo mode without IBM Granite AI.
+  echo  Running in fallback mode if Ollama is not running.
   echo.
 )
 

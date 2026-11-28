@@ -17,12 +17,15 @@ export const setDemoMode = (v) => { _demoMode = v }
 
 async function request(path, options = {}) {
   const res = await fetch(`${API_BASE}${path}`, {
+    credentials: 'include',
     headers: { 'Content-Type': 'application/json', ...options.headers },
     ...options,
   })
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: res.statusText }))
-    throw new Error(err.error || `API error ${res.status}`)
+    const error = new Error(err.error || `API error ${res.status}`)
+    error.status = res.status
+    throw error
   }
   return res.json()
 }
@@ -37,7 +40,12 @@ async function withFallback(apiFn, fallbackFn) {
     const result = await apiFn()
     _demoMode = false
     return result
-  } catch {
+  } catch (err) {
+    // Phase 10: never silently return static demo data in production builds
+    if (import.meta.env.PROD) {
+      _demoMode = false
+      throw err
+    }
     _demoMode = true
     return fallbackFn()
   }
@@ -112,7 +120,7 @@ function demoHealthSummary(farmId) {
         : urgency === 'MEDIUM'
           ? 'Weekly readings recommended.'
           : 'Bi-weekly readings are sufficient.',
-      confidenceNote: '[DEMO DATA] Configure IBM watsonx.ai for AI-powered analysis.',
+      confidenceNote: '[DEMO DATA] Start local AI provider (Ollama) for AI-powered analysis.',
       disclaimer: 'AI-generated health summary. Validate with field measurements and consult local agricultural experts.',
     },
   }
@@ -198,7 +206,7 @@ function demoRiskExplanation(farmId) {
     ],
     historyData: { soilEC: (DEMO_READINGS[farmId] ?? []).slice(-4).map(r => r.soilEC), groundwaterEC: (DEMO_READINGS[farmId] ?? []).slice(-4).map(r => r.groundwaterEC), timestamps: [] },
     reasoningSummary: ra?.reasoningSummary ?? '',
-    graniteExplanation: '[DEMO] Configure IBM watsonx.ai credentials for real AI explanations.',
+    graniteExplanation: '[DEMO] Start local AI provider (Ollama) for real AI explanations.',
     scoreBreakdown: { total: ra?.riskScore ?? 18 },
     farm: { id: farm.id, farmName: farm.farmName, district: farm.district },
   }
@@ -218,7 +226,7 @@ function demoWhatIf(farmId, scenarioId) {
     simulated: { soilEC: +(reading?.soilEC * 0.85).toFixed(2), groundwaterEC: +(reading?.groundwaterEC * 0.88).toFixed(2), tds: Math.round(reading?.tds * 0.82), soilPH: reading?.soilPH, moisture: reading?.moisture, riskScore: simScore, riskLevel: toLevel(simScore), farmHealth: 100 - simScore, cropVulnerability: toLevel(simScore), waterStress: simScore > 50 ? 'MEDIUM' : 'LOW' },
     delta: { riskScore: reduction, farmHealth: reduction, soilEC: +(reading?.soilEC * 0.15).toFixed(2), groundwaterEC: +(reading?.groundwaterEC * 0.12).toFixed(2) },
     improved: reduction > 0,
-    graniteExplanation: `[DEMO] The scenario "${scenarioId.replace(/_/g, ' ')}" could reduce modeled risk by approximately ${reduction} points based on simulated assumptions. Configure IBM watsonx.ai for real AI explanations.`,
+    graniteExplanation: `[DEMO] The scenario "${scenarioId.replace(/_/g, ' ')}" could reduce modeled risk by approximately ${reduction} points based on simulated assumptions. Start local AI provider (Ollama) for real AI explanations.`,
     disclaimer: '[DEMO DATA] This is a model simulation estimate using synthetic data.',
     scenarios: Object.keys(reductions).map(id => ({ id, label: id.replace(/_/g, ' '), description: '' })),
   }
@@ -248,6 +256,13 @@ function demoMapRisk() {
 
 // ---- Public API ----
 export const api = {
+  auth: {
+    me:       ()     => request('/auth/me'),
+    login:    (data) => request('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
+    register: (data) => request('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
+    logout:   ()     => request('/auth/logout', { method: 'POST', body: '{}' }),
+  },
+
   farms: {
     list:      ()        => withFallback(() => request('/farms'),                              demoFarmList),
     get:       (id)      => withFallback(() => request(`/farms/${id}`),                        () => demoFarm(id)),
@@ -265,10 +280,13 @@ export const api = {
   },
 
   alerts: {
+    listAll: (farmId = 'all', status = 'all') => withFallback(() => request(`/alerts?farmId=${farmId}&status=${status}`), () => []),
     resolve: (id) => request(`/alerts/${id}/resolve`, { method: 'PUT' }),
   },
 
   chat: {
+    history: (farmId) => withFallback(() => request(`/chat/${farmId}/history`), () => ({ farmId, messages: [] })),
+    reset:   (farmId) => request(`/chat/${farmId}/history`, { method: 'DELETE' }),
     ask: (data) => withFallback(
       () => request('/chat', { method: 'POST', body: JSON.stringify(data) }),
       () => ({ answer: `[DEMO MODE] Backend is not connected. Question received: "${data.question}"\n\nTo get real AI answers, start the backend server and ensure PostgreSQL is running.`, isDemo: true })
@@ -283,8 +301,26 @@ export const api = {
     mapRisk:         ()               => withFallback(() => request('/map/risk'),                           demoMapRisk),
     scenarios:       ()               => withFallback(() => request('/what-if/scenarios'),                  () => ({ scenarios: [{ id: 'IMPROVE_IRRIGATION', label: 'Improve Irrigation', description: 'Demo' }, { id: 'SWITCH_CROP', label: 'Switch Crop', description: 'Demo' }, { id: 'IMPROVE_DRAINAGE', label: 'Improve Drainage', description: 'Demo' }, { id: 'COMBINED', label: 'Combined', description: 'Demo' }] })),
     healthSummary:   (farmId)         => withFallback(() => request(`/farms/${farmId}/health-summary`),     () => demoHealthSummary(farmId)),
-    aiHealth:        ()               => withFallback(() => request('/ai/health'),                           () => ({ configured: false, status: 'unconfigured', provider: 'IBM watsonx.ai', model: 'not set', projectId: 'not set' })),
+    aiHealth:        ()               => withFallback(() => request('/ai/health'),                           () => ({ configured: false, ok: false, status: 'unavailable', provider: 'ollama', model: 'not set' })),
   },
 
-  health: () => withFallback(() => request('/health'), () => ({ status: 'demo', ibmConfigured: false, environment: 'demo' })),
+  iot: {
+    status:         ()            => request('/iot/status'),
+    sensorRegistry: ()            => request('/iot/sensor-registry'),
+    devices:        ()            => request('/iot/devices'),
+    farmDevices:    (farmId)      => request(`/farms/${farmId}/devices`),
+    registerDevice: (data)        => request('/iot/devices', { method: 'POST', body: JSON.stringify(data) }),
+    rotateKey:      (deviceId)    => request(`/iot/devices/${deviceId}/rotate-key`, { method: 'POST', body: '{}' }),
+    revokeDevice:   (deviceId)    => request(`/iot/devices/${deviceId}/revoke`, { method: 'PUT', body: '{}' }),
+    setStatus:      (deviceId, s) => request(`/iot/devices/${deviceId}/status`, { method: 'PUT', body: JSON.stringify({ status: s }) }),
+    calibrations:   (deviceId)    => request(`/iot/devices/${deviceId}/calibrations`),
+    addCalibration: (deviceId, d) => request(`/iot/devices/${deviceId}/calibrations`, { method: 'POST', body: JSON.stringify(d) }),
+  },
+
+  demo: {
+    reset: () => request('/demo/reset', { method: 'POST', body: JSON.stringify({ confirm: true }) }),
+    setVirtualDeviceStatus: (data) => request('/demo/virtual-device-status', { method: 'POST', body: JSON.stringify(data) }),
+  },
+
+  health: () => withFallback(() => request('/health'), () => ({ status: 'demo', aiConfigured: false, environment: 'demo' })),
 }

@@ -2,7 +2,7 @@
  * Salinity Shield AI — Deterministic Forecast Engine
  *
  * All forecasting uses linear regression on historical data.
- * IBM Granite is NOT used here — pure arithmetic only.
+ * AI/LLM is NOT used here — pure arithmetic only.
  * All outputs are clearly labeled as model estimates.
  */
 
@@ -95,11 +95,14 @@ export function computeForecast(readings) {
   const gwReg   = linearRegression(gwECValues)
   const tdsReg  = linearRegression(tdsValues)
 
-  // Average readings per day based on actual timestamps
+  // Average readings per day based on actual timestamps.
+  // BUG-014 fix: when rapid simulator bursts arrive within <1 day, cap readingsPerDay
+  // to avoid multiplying short-term bursts into unrealistic 90-day step counts.
   const first = new Date(ordered[0].timestamp)
   const last  = new Date(ordered[ordered.length - 1].timestamp)
-  const daySpan = Math.max(1, (last - first) / (1000 * 60 * 60 * 24))
-  const readingsPerDay = ordered.length / daySpan
+  const rawDaySpan = (last - first) / (1000 * 60 * 60 * 24)
+  const daySpan = Math.max(1, rawDaySpan)
+  const readingsPerDay = rawDaySpan < 1 ? 1 : Math.min(4, ordered.length / daySpan)
 
   // Current (latest) values
   const latest = ordered[ordered.length - 1]

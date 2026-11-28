@@ -2,7 +2,7 @@
  * Salinity Shield AI — Deterministic Risk Engine
  *
  * All risk calculations are deterministic and transparent.
- * IBM Granite is NOT used here — all calculations are pure arithmetic.
+ * AI/LLM is NOT used here — all calculations are pure arithmetic.
  */
 
 // ---- Thresholds (dS/m) ----
@@ -148,6 +148,25 @@ function buildReasoning(riskScore, riskLevel, trend, reading) {
  * @returns {{ riskLevel, riskScore, trend, trendChangePercent, severity, triggerAgents, reasoningSummary }}
  */
 export function calculateRisk(reading, history = []) {
+  const hasMissing =
+    typeof reading?.soilEC !== 'number' || Number.isNaN(reading.soilEC) ||
+    typeof reading?.groundwaterEC !== 'number' || Number.isNaN(reading.groundwaterEC) ||
+    typeof reading?.tds !== 'number' || Number.isNaN(reading.tds)
+
+  if (hasMissing) {
+    return {
+      riskLevel: 'INSUFFICIENT_DATA',
+      riskScore: 0,
+      trend: 'STABLE',
+      trendChangePercent: 0,
+      severity: 'LOW',
+      triggerAgents: false,
+      dataConfidence: 'INSUFFICIENT_DATA',
+      provisionalRuleVersion: '2026.1-provisional',
+      reasoningSummary: 'Insufficient sensor measurements (soilEC, groundwaterEC, or tds missing) to compute a deterministic risk score.',
+    }
+  }
+
   const soilScore = calcECScore(reading.soilEC, 'soilEC')
   const gwScore = calcECScore(reading.groundwaterEC, 'groundwaterEC')
   const tdsScore = calcECScore(reading.tds, 'tds')
@@ -163,7 +182,18 @@ export function calculateRisk(reading, history = []) {
   // Trigger agents for anything above LOW, or any worsening
   const triggerAgents = riskLevel !== 'LOW' || trend === 'WORSENING' || trend === 'RAPIDLY_WORSENING'
 
-  const reasoningSummary = buildReasoning(riskScore, riskLevel, trend, reading)
+  const qStatus = reading.qualityStatus || 'VALID'
+  const dataConfidence = (qStatus === 'UNCALIBRATED' || qStatus === 'STALE' || qStatus === 'SUSPECT')
+    ? 'LOW_DATA_CONFIDENCE'
+    : 'HIGH'
+
+  let reasoningSummary = buildReasoning(riskScore, riskLevel, trend, reading)
+  if (dataConfidence === 'LOW_DATA_CONFIDENCE') {
+    reasoningSummary += ` [Data Quality Notice: ${qStatus}]`
+  }
+  if (reading.isTdsDerived) {
+    reasoningSummary += ' [Note: TDS derived from EC — provisional rule 2026.1]'
+  }
 
   return {
     riskLevel,
@@ -172,6 +202,8 @@ export function calculateRisk(reading, history = []) {
     trendChangePercent: changePercent,
     severity,
     triggerAgents,
+    dataConfidence,
+    provisionalRuleVersion: '2026.1-provisional',
     reasoningSummary,
   }
 }

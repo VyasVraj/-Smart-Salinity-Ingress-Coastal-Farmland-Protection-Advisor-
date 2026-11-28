@@ -57,7 +57,7 @@ export const DEMO_FARMS = [
     advisories: [
       {
         id: 'adv2-1', type: 'MONITORING', language: 'en', createdAt: daysAgo(1),
-        content: JSON.stringify({ conditionSummary: '[DEMO] Farm Delta shows increasing salinity levels.', keyFindings: ['Soil EC trending upward', 'Groundwater quality deteriorating'], requiresIntervention: true, interventionUrgency: 'SOON', confidenceNote: '[DEMO] Configure IBM watsonx.ai for real AI analysis.' }),
+        content: JSON.stringify({ conditionSummary: '[DEMO] Farm Delta shows increasing salinity levels.', keyFindings: ['Soil EC trending upward', 'Groundwater quality deteriorating'], requiresIntervention: true, interventionUrgency: 'SOON', confidenceNote: '[DEMO] Start local AI provider (Ollama) for real AI analysis.' }),
       },
     ],
     agentRuns: [

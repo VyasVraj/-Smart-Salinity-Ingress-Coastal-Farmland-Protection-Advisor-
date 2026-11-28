@@ -11,13 +11,17 @@
     "db:seed": "node prisma/seed.js",
     "db:studio": "npx prisma studio",
     "db:generate": "npx prisma generate",
-    "test:risk": "node src/tests/riskEngine.test.js"
+    "db:migrate": "npx prisma migrate deploy",
+    "test:risk": "node src/tests/riskEngine.test.js",
+    "test:migration": "node src/tests/migrationRegression.test.mjs",
+    "test:ai": "node src/tests/aiProviderTest.mjs"
   },
   "dependencies": {
     "@fastify/cors": "^9.0.1",
     "@prisma/client": "^5.22.0",
     "dotenv": "^16.4.5",
     "fastify": "^4.28.1",
+    "mqtt": "^5.16.1",
     "socket.io": "^4.7.5",
     "zod": "^3.23.8"
   },

@@ -1,28 +1,34 @@
 /**
  * Farmer Alert & Advisory Agent
- * Produces multilingual farmer-friendly advisories
+ * Produces multilingual farmer-friendly advisories (en | hi | gu)
  */
 
-import { callGranite, generateFallback } from '../graniteService.js'
+import { generateStructuredAI, generateFallback } from '../aiService.js'
 import { buildFarmerAlertPrompt } from '../prompts/farmerAlertPrompt.js'
 
 /**
  * @param {object} ctx
- * @returns {Promise<{type: string, output: object, isDemo: boolean, language: string}>}
+ * @param {string} language - 'en' | 'hi' | 'gu'
  */
-export async function runFarmerAlertAgent(ctx, language = 'en') {
-  const ctxWithLang = { ...ctx, language }
+export async function runFarmerAlertAgent(ctx, language = ctx?.language || 'en') {
+  const lang = ['en', 'hi', 'gu'].includes(language) ? language : 'en'
+  const ctxWithLang = { ...ctx, language: lang }
   const prompt = buildFarmerAlertPrompt(ctxWithLang)
-  const result = await callGranite(prompt, { params: { max_new_tokens: 400 } })
+  // BUG-002 fix: 900 tokens prevents Hindi/Gujarati Unicode JSON truncation
+  const result = await generateStructuredAI('FarmerAlertAgent', prompt, { params: { max_new_tokens: 900 } })
 
   const output = result.success && result.data
-    ? result.data
-    : generateFallback('FarmerAlertAgent', ctx)
+    ? { ...result.data, language: lang }
+    : generateFallback('FarmerAlertAgent', ctxWithLang, lang)
 
   return {
     type: 'ALERT',
     output,
     isDemo: result.isDemo || !result.success,
-    language,
+    isFallback: !result.success,
+    provider: result.provider,
+    model: result.model,
+    latencyMs: result.latencyMs,
+    language: lang,
   }
 }

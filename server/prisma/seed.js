@@ -119,7 +119,13 @@ function generateReadings(farmId, pattern) {
 async function main() {
   console.log('🌱 Seeding Salinity Shield AI database...\n')
 
-  // Clean existing data
+  const existingFarms = await prisma.farm.count()
+  if (existingFarms > 0 && process.env.ALLOW_SEED_RESET !== 'true') {
+    console.log(`ℹ Database already contains ${existingFarms} farm(s). Skipping destructive reset (set ALLOW_SEED_RESET=true to force demo reset).`)
+    return
+  }
+
+  // Clean existing demo data only when explicitly allowed or empty DB
   await prisma.advisory.deleteMany()
   await prisma.alert.deleteMany()
   await prisma.agentRun.deleteMany()

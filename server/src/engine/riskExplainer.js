@@ -2,7 +2,7 @@
  * Salinity Shield AI — Explainable Risk Score
  *
  * Breaks down the risk score into contributing factors.
- * Purely deterministic — no IBM Granite here.
+ * Purely deterministic — no AI/LLM here.
  */
 
 import { THRESHOLDS } from './riskEngine.js'
@@ -52,39 +52,32 @@ export function explainRisk(reading, history = [], riskResult) {
     explanation: tdsLabel(reading.tds),
   })
 
-  // ---- Trend modifier ----
-  let trendContrib = 0
-  let trendDirection = 'neutral'
-  if (riskResult.trend === 'RAPIDLY_WORSENING') {
-    trendContrib = 5; trendDirection = 'negative'
-  } else if (riskResult.trend === 'WORSENING') {
-    trendContrib = 3; trendDirection = 'negative'
-  } else if (riskResult.trend === 'IMPROVING') {
-    trendContrib = -2; trendDirection = 'positive'
-  }
+  // ---- Trend modifier (qualitative, does not alter deterministic weighted EC score) ----
+  const trendDirection =
+    riskResult.trend === 'RAPIDLY_WORSENING' || riskResult.trend === 'WORSENING'
+      ? 'negative'
+      : riskResult.trend === 'IMPROVING'
+        ? 'positive'
+        : 'neutral'
   factors.push({
     factor: 'Salinity Trend',
     value: riskResult.trend,
     threshold: 'STABLE is baseline',
-    contribution: trendContrib,
+    contribution: 0,
+    isQualitativeModifier: true,
     direction: trendDirection,
     explanation: trendLabel(riskResult.trend, riskResult.trendChangePercent),
   })
 
-  // ---- pH modifier ----
-  let phContrib = 0
-  let phDirection = 'neutral'
-  if (reading.soilPH < THRESHOLDS.soilPH.MIN_OPTIMAL || reading.soilPH > THRESHOLDS.soilPH.MAX_OPTIMAL) {
-    phContrib = 3; phDirection = 'negative'
-  } else {
-    phContrib = -1; phDirection = 'positive'
-  }
+  // ---- pH modifier (qualitative, does not alter deterministic weighted EC score) ----
+  const phOptimal = reading.soilPH >= THRESHOLDS.soilPH.MIN_OPTIMAL && reading.soilPH <= THRESHOLDS.soilPH.MAX_OPTIMAL
   factors.push({
     factor: 'Soil pH',
     value: reading.soilPH,
     threshold: 'Optimal: 5.5 – 7.5',
-    contribution: phContrib,
-    direction: phDirection,
+    contribution: 0,
+    isQualitativeModifier: true,
+    direction: phOptimal ? 'positive' : 'negative',
     explanation: phLabel(reading.soilPH),
   })
 
@@ -111,8 +104,8 @@ export function explainRisk(reading, history = [], riskResult) {
       soilECContrib: soilContrib,
       gwECContrib:   gwContrib,
       tdsContrib,
-      trendContrib,
-      phContrib,
+      trendContrib:  0,
+      phContrib:     0,
       total: riskResult.riskScore,
     },
   }

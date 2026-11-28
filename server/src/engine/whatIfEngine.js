@@ -2,7 +2,7 @@
  * Salinity Shield AI — What-If Scenario Engine
  *
  * Deterministic scenario modelling only.
- * IBM Granite provides explanation, not arithmetic.
+ * AI provider provides explanation, not arithmetic.
  * All outputs are clearly labeled as model simulations.
  */
 
