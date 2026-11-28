@@ -10,22 +10,16 @@
  * Stores result as Advisory with type = 'HEALTH_SUMMARY'.
  */
 
-import { callGranite, generateFallback } from '../graniteService.js'
-import { isIBMConfigured } from '../../config/env.js'
+import { generateStructuredAI } from '../aiService.js'
 
 const AGENT_NAME = 'CoastalFarmlandHealthAgent'
 
-/**
- * Build a structured prompt for IBM Granite.
- * @param {object} ctx
- * @returns {string}
- */
 function buildHealthPrompt(ctx) {
   const { farm, latestReading, riskAssessment, recentAdvisories, activeAlerts } = ctx
 
   const advisorySummary = (recentAdvisories || [])
     .slice(0, 3)
-    .map(a => `- ${a.type}: ${JSON.stringify(a.content).slice(0, 120)}`)
+    .map(a => `- ${a.type}: ${String(a.content).slice(0, 120)}`)
     .join('\n') || 'None'
 
   const alertSummary = (activeAlerts || [])
@@ -57,14 +51,14 @@ Land Area: ${farm.landArea} ha
 Soil Type: ${farm.soilType}
 Irrigation: ${farm.irrigationSource}
 
-Latest Reading:
+Latest Reading (${latestReading?.source || 'UNKNOWN'}):
   Soil EC: ${latestReading?.soilEC ?? 'N/A'} dS/m
   Groundwater EC: ${latestReading?.groundwaterEC ?? 'N/A'} dS/m
   TDS: ${latestReading?.tds ?? 'N/A'} ppm
   Soil pH: ${latestReading?.soilPH ?? 'N/A'}
   Moisture: ${latestReading?.moisture ?? 'N/A'}%
 
-Risk Assessment:
+Risk Assessment (Deterministic):
   Risk Level: ${riskAssessment?.riskLevel ?? 'UNKNOWN'}
   Risk Score: ${riskAssessment?.riskScore ?? 'N/A'}/100
   Trend: ${riskAssessment?.trend ?? 'UNKNOWN'} (${riskAssessment?.trendChangePercent ?? 0}% change)
@@ -79,28 +73,21 @@ ${alertSummary}
 `
 }
 
-/**
- * Deterministic fallback — derived entirely from risk data, no fake AI text.
- * @param {object} ctx
- * @returns {object}
- */
 function buildDeterministicFallback(ctx) {
-  const { farm, latestReading, riskAssessment, activeAlerts } = ctx
+  const { latestReading, riskAssessment, activeAlerts } = ctx
   const riskLevel = riskAssessment?.riskLevel ?? 'UNKNOWN'
   const riskScore = riskAssessment?.riskScore ?? 50
   const trend     = riskAssessment?.trend     ?? 'STABLE'
 
-  // Map risk level → overall health
   const healthMap = {
-    LOW:      { overallHealth: 'GOOD',    healthScore: Math.max(65, 100 - riskScore), urgency: 'LOW' },
-    MEDIUM:   { overallHealth: 'WATCH',   healthScore: Math.max(40, 100 - riskScore), urgency: 'MEDIUM' },
-    HIGH:     { overallHealth: 'AT_RISK', healthScore: Math.max(15, 100 - riskScore), urgency: 'HIGH' },
-    CRITICAL: { overallHealth: 'CRITICAL',healthScore: Math.max(5,  100 - riskScore), urgency: 'CRITICAL' },
-    UNKNOWN:  { overallHealth: 'WATCH',   healthScore: 50,                            urgency: 'MEDIUM' },
+    LOW:      { overallHealth: 'GOOD',     healthScore: Math.max(65, 100 - riskScore), urgency: 'LOW' },
+    MEDIUM:   { overallHealth: 'WATCH',    healthScore: Math.max(40, 100 - riskScore), urgency: 'MEDIUM' },
+    HIGH:     { overallHealth: 'AT_RISK',  healthScore: Math.max(15, 100 - riskScore), urgency: 'HIGH' },
+    CRITICAL: { overallHealth: 'CRITICAL', healthScore: Math.max(5,  100 - riskScore), urgency: 'CRITICAL' },
+    UNKNOWN:  { overallHealth: 'WATCH',    healthScore: 50,                            urgency: 'MEDIUM' },
   }
 
   const { overallHealth, healthScore, urgency } = healthMap[riskLevel] || healthMap.UNKNOWN
-
   const soilEC = latestReading?.soilEC ?? 0
   const gwEC   = latestReading?.groundwaterEC ?? 0
   const tds    = latestReading?.tds ?? 0
@@ -113,11 +100,11 @@ function buildDeterministicFallback(ctx) {
         : `Soil EC ${soilEC} dS/m is critically elevated. Groundwater EC ${gwEC} dS/m indicates active salinity ingress.`
 
   const trendPhrases = {
-    IMPROVING:        'Salinity trend is improving — recent readings show decreasing levels.',
-    STABLE:           'Salinity trend is stable with no significant directional change.',
-    WORSENING:        'Salinity trend is worsening — levels are increasing over recent readings.',
-    RAPIDLY_WORSENING:'Salinity is increasing rapidly — urgent intervention required.',
-    UNKNOWN:          'Trend data insufficient.',
+    IMPROVING:         'Salinity trend is improving — recent readings show decreasing levels.',
+    STABLE:            'Salinity trend is stable with no significant directional change.',
+    WORSENING:         'Salinity trend is worsening — levels are increasing over recent readings.',
+    RAPIDLY_WORSENING: 'Salinity is increasing rapidly — urgent intervention required.',
+    UNKNOWN:           'Trend data insufficient.',
   }
 
   const mainRisk =
@@ -164,49 +151,29 @@ function buildDeterministicFallback(ctx) {
         : urgency === 'MEDIUM'
           ? 'Weekly readings recommended. Record after each irrigation event.'
           : 'Bi-weekly readings are sufficient under current conditions.',
-    confidenceNote: '[Deterministic fallback] Configure IBM watsonx.ai credentials for AI-powered analysis.',
+    confidenceNote: '[FALLBACK] Deterministic health summary (AI provider unavailable).',
     disclaimer: 'AI-generated health summary. Validate with field measurements and consult local agricultural experts.',
   }
 }
 
-/**
- * Run the CoastalFarmlandHealthAgent.
- *
- * @param {object} ctx - { farm, latestReading, riskAssessment, recentAdvisories, activeAlerts }
- * @returns {Promise<{type: string, agentName: string, output: object, isDemo: boolean, language: string}>}
- */
 export async function runCoastalFarmlandHealthAgent(ctx) {
-  let output
-  let isDemo = true
+  const prompt = buildHealthPrompt(ctx)
+  const result = await generateStructuredAI(AGENT_NAME, prompt, {
+    params: { max_new_tokens: 700, temperature: 0.3 },
+  })
 
-  if (isIBMConfigured()) {
-    const prompt = buildHealthPrompt(ctx)
-    const result = await callGranite(prompt, { params: { max_new_tokens: 600, temperature: 0.4 } })
-
-    if (result.success && result.data) {
-      // Validate required keys are present
-      const required = ['overallHealth', 'healthScore', 'salinityStatus', 'mainRisk', 'topActions', 'urgency']
-      const hasAllKeys = required.every(k => k in result.data)
-      if (hasAllKeys) {
-        output = result.data
-        isDemo = false
-      } else {
-        console.warn(`[${AGENT_NAME}] Granite response missing required keys — using deterministic fallback`)
-        output = buildDeterministicFallback(ctx)
-      }
-    } else {
-      console.warn(`[${AGENT_NAME}] Granite call failed [${result.errorType}]: ${result.error} — using deterministic fallback`)
-      output = buildDeterministicFallback(ctx)
-    }
-  } else {
-    output = buildDeterministicFallback(ctx)
-  }
+  const isSuccess = result.success && result.data
+  const output = isSuccess ? result.data : buildDeterministicFallback(ctx)
 
   return {
     type: 'HEALTH_SUMMARY',
     agentName: AGENT_NAME,
     output,
-    isDemo,
+    isDemo: result.isDemo || !isSuccess,
+    isFallback: !isSuccess,
+    provider: result.provider,
+    model: result.model,
+    latencyMs: result.latencyMs,
     language: 'en',
   }
 }

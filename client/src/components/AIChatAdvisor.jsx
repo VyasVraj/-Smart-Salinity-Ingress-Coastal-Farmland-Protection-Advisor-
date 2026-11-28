@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { Send, Bot, User } from 'lucide-react'
+import { Send, Bot, User, RotateCcw } from 'lucide-react'
 import { api } from '../lib/api.js'
 
 const LANG_CONFIG = {
@@ -47,13 +47,30 @@ function makeWelcomeMessage(lang, farmName) {
   return { role: 'assistant', content: cfg.welcome(farmName), isDemo: false }
 }
 
-export function AIChatAdvisor({ farmId, farmName }) {
+export function AIChatAdvisor({ farmId, farmName, externalQuestion }) {
   const [language, setLanguage] = useState('en')
   const [messages, setMessages] = useState(() => [makeWelcomeMessage('en', farmName)])
   const [input, setInput] = useState('')
   const bottomRef = useRef(null)
+  const lastExternalRef = useRef(null)
 
   const lang = LANG_CONFIG[language] || LANG_CONFIG.en
+
+  // Load persisted chat history when farm changes
+  useEffect(() => {
+    if (!farmId) return
+    let active = true
+    api.chat.history(farmId).then((res) => {
+      if (!active) return
+      const prior = (res?.messages || []).map(m => ({
+        role: m.role,
+        content: m.content,
+        isDemo: m.isFallback || false,
+      }))
+      setMessages([makeWelcomeMessage(language, farmName), ...prior])
+    }).catch(() => {})
+    return () => { active = false }
+  }, [farmId])
 
   // When language changes, update the welcome message (first message only)
   useEffect(() => {
@@ -84,12 +101,28 @@ export function AIChatAdvisor({ farmId, farmName }) {
   }, [messages])
 
   const send = (text) => {
-    const q = text || input.trim()
+    const q = (text || input).trim()
     if (!q || !farmId) return
     setMessages(prev => [...prev, { role: 'user', content: q }])
     setInput('')
     mutation.mutate({ farmId, question: q, language })
   }
+
+  // BUG-013 fix: listen for sidebar Suggested Questions & CommandBar externalQuestion
+  useEffect(() => {
+    const handler = (e) => {
+      if (e?.detail && farmId) send(e.detail)
+    }
+    window.addEventListener('advisory-question', handler)
+    return () => window.removeEventListener('advisory-question', handler)
+  }, [farmId, language])
+
+  useEffect(() => {
+    if (externalQuestion && externalQuestion !== lastExternalRef.current && farmId) {
+      lastExternalRef.current = externalQuestion
+      send(externalQuestion)
+    }
+  }, [externalQuestion, farmId])
 
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -100,11 +133,27 @@ export function AIChatAdvisor({ farmId, farmName }) {
 
   return (
     <div className="flex flex-col h-[600px]">
-      {/* Language selector */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.75rem', borderBottom: '1px solid var(--border)' }}>
+      {/* Language selector + New Chat */}
+      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', padding: '0.75rem', borderBottom: '1px solid var(--border)' }}>
         <Bot size={16} style={{ color: 'var(--accent-seafoam)' }} />
         <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>Advisory Language:</span>
-        <div style={{ display: 'flex', gap: '0.25rem', marginLeft: 'auto' }}>
+        <div style={{ display: 'flex', gap: '0.25rem', marginLeft: 'auto', alignItems: 'center' }}>
+          <button
+            type="button"
+            title="Start new conversation"
+            onClick={() => {
+              if (farmId) api.chat.reset(farmId).catch(() => {})
+              setMessages([makeWelcomeMessage(language, farmName)])
+            }}
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: '0.25rem',
+              padding: '0.25rem 0.5rem', borderRadius: 4, fontSize: '0.75rem',
+              background: 'var(--bg-elevated)', color: 'var(--text-muted)',
+              border: '1px solid var(--border)', cursor: 'pointer', marginRight: '0.25rem',
+            }}
+          >
+            <RotateCcw size={12} /> Clear
+          </button>
           {Object.entries(LANG_CONFIG).map(([code, cfg]) => (
             <button
               key={code}
@@ -161,7 +210,7 @@ export function AIChatAdvisor({ farmId, farmName }) {
                 ))}
               </div>
               {msg.isDemo && (
-                <span style={{ fontSize: '0.75rem', color: 'var(--risk-medium)', opacity: 0.7, paddingLeft: 4 }}>⚠ Demo mode — configure IBM credentials for real AI</span>
+                <span style={{ fontSize: '0.75rem', color: 'var(--risk-medium)', opacity: 0.7, paddingLeft: 4 }}>⚠ Fallback mode — verify local AI provider (Ollama)</span>
               )}
             </div>
           </div>

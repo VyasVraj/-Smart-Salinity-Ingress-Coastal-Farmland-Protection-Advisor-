@@ -2,25 +2,28 @@
  * Irrigation Advisory Agent
  */
 
-import { callGranite, generateFallback } from '../graniteService.js'
+import { generateStructuredAI, generateFallback } from '../aiService.js'
 import { buildIrrigationPrompt } from '../prompts/irrigationPrompt.js'
 
 /**
  * @param {object} ctx
- * @returns {Promise<{type: string, output: object, isDemo: boolean, language: string}>}
  */
 export async function runIrrigationAgent(ctx) {
   const prompt = buildIrrigationPrompt(ctx)
-  const result = await callGranite(prompt, { params: { max_new_tokens: 400 } })
+  const result = await generateStructuredAI('IrrigationAgent', prompt, { params: { max_new_tokens: 600 } })
 
   const output = result.success && result.data
     ? result.data
-    : generateFallback('IrrigationAgent', ctx)
+    : generateFallback('IrrigationAgent', ctx, 'en')
 
   return {
     type: 'IRRIGATION',
     output,
     isDemo: result.isDemo || !result.success,
+    isFallback: !result.success,
+    provider: result.provider,
+    model: result.model,
+    latencyMs: result.latencyMs,
     language: 'en',
   }
 }

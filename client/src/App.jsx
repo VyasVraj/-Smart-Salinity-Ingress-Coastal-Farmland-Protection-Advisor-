@@ -1,17 +1,24 @@
 ﻿import { useState, useEffect, useCallback, Component, useRef } from 'react'
-import { BrowserRouter, Routes, Route, NavLink, useNavigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, NavLink, useNavigate, Navigate } from 'react-router-dom'
 import {
   LayoutDashboard, MapPin, Activity, Cpu, Bell, Radio,
   Waves, AlertTriangle, RefreshCw, GitBranch, FlaskConical,
   Map, TrendingUp, Droplets, Sun, Moon, ChevronLeft, ChevronRight,
-  Search, Command, X, Menu,
+  Search, Command, X, Menu, LogOut, LogIn, UserCheck,
 } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { AuthProvider, useAuth } from './context/AuthContext.jsx'
+import { useFarms } from './hooks/useFarm.js'
+import { api, isDemoMode } from './lib/api.js'
+import LoginPage from './pages/LoginPage.jsx'
+import RegisterPage from './pages/RegisterPage.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import FarmsList from './pages/FarmsList.jsx'
 import FarmDetail from './pages/FarmDetail.jsx'
 import LiveMonitoring from './pages/LiveMonitoring.jsx'
 import AlertsPage from './pages/AlertsPage.jsx'
 import SimulatorPage from './pages/SimulatorPage.jsx'
+import IotDevicesPage from './pages/IotDevicesPage.jsx'
 import AIAdvisoryPage from './pages/AIAdvisoryPage.jsx'
 import DecisionTracePage from './pages/DecisionTracePage.jsx'
 import WhatIfPage from './pages/WhatIfPage.jsx'
@@ -113,8 +120,9 @@ const NAV_SECTIONS = [
   {
     title: 'Regional Intel',
     items: [
-      { path: '/heatmap',   label: 'Risk Heatmap',     icon: Map },
-      { path: '/simulator', label: 'Sensor Simulator', icon: Radio },
+      { path: '/heatmap',     label: 'Risk Heatmap',     icon: Map },
+      { path: '/iot-devices', label: 'IoT Devices',      icon: Cpu },
+      { path: '/simulator',   label: 'Sensor Simulator', icon: Radio },
     ],
   },
 ]
@@ -214,7 +222,7 @@ function CommandBar({ onClose }) {
         {/* Footer */}
         <div style={{ borderTop: '1px solid var(--border)', padding: '0.625rem 1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <span style={{ fontSize: '0.6875rem', color: 'var(--text-muted)' }}>Powered by</span>
-          <span style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--accent-cyan)' }}>IBM Granite AI</span>
+          <span style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--accent-cyan)' }}>Open-Source AI</span>
         </div>
       </div>
     </div>
@@ -222,6 +230,28 @@ function CommandBar({ onClose }) {
 }
 
 // ── Sidebar ───────────────────────────────────────────────────────────────────
+
+function SidebarAIStatus() {
+  const { data: aiHealth } = useQuery({
+    queryKey: ['ai-health'],
+    queryFn: api.analytics.aiHealth,
+    refetchInterval: 30_000,
+  })
+  const live = Boolean(aiHealth?.ok)
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem', padding: '0.5rem 0.625rem', background: live ? 'rgba(69,212,131,0.06)' : 'rgba(245,185,66,0.08)', border: `1px solid ${live ? 'rgba(69,212,131,0.18)' : 'rgba(245,185,66,0.25)'}`, borderRadius: 8 }}>
+      <span className="ai-dot" style={!live ? { background: '#F5B942', boxShadow: '0 0 6px #F5B942' } : undefined} />
+      <div style={{ overflow: 'hidden' }}>
+        <div style={{ fontSize: '0.6875rem', fontWeight: 700, color: live ? 'var(--accent-green-primary)' : '#F5B942', lineHeight: 1.2 }}>
+          {live ? 'LIVE LLM READY' : 'AI FALLBACK MODE'}
+        </div>
+        <div style={{ fontSize: '0.5625rem', color: 'var(--text-muted)', marginTop: 1 }}>
+          {live ? `${aiHealth?.provider || 'ollama'} · ${aiHealth?.model || ''}` : `${aiHealth?.provider || 'ollama'} offline`}
+        </div>
+      </div>
+    </div>
+  )
+}
 
 function Sidebar({ theme, onToggleTheme, collapsed, onToggleCollapse, mobileOpen, onCloseMobile }) {
   return (
@@ -233,7 +263,10 @@ function Sidebar({ theme, onToggleTheme, collapsed, onToggleCollapse, mobileOpen
           onClick={onCloseMobile}
         />
       )}
-      <aside className={`sidebar${collapsed ? ' collapsed' : ''}${mobileOpen ? ' mobile-open' : ''}`}>
+      <aside
+        className={`sidebar${collapsed ? ' collapsed' : ''}${mobileOpen ? ' mobile-open' : ''}`}
+        style={mobileOpen ? { zIndex: 200 } : undefined}
+      >
         {/* Logo */}
         <div style={{ padding: collapsed ? '1rem 0.75rem' : '1.25rem 1.25rem 1rem', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
           <div style={{ width: 34, height: 34, borderRadius: 9, background: 'rgba(69,212,131,0.1)', border: '1px solid rgba(69,212,131,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -288,15 +321,7 @@ function Sidebar({ theme, onToggleTheme, collapsed, onToggleCollapse, mobileOpen
         {/* Footer */}
         <div style={{ padding: collapsed ? '0.75rem 0.5rem' : '1rem 1.25rem', borderTop: '1px solid var(--border)' }}>
           {/* AI Status */}
-          {!collapsed && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem', padding: '0.5rem 0.625rem', background: 'rgba(69,212,131,0.06)', border: '1px solid rgba(69,212,131,0.12)', borderRadius: 8 }}>
-              <span className="ai-dot" />
-              <div style={{ overflow: 'hidden' }}>
-                <div style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--accent-green-primary)', lineHeight: 1.2 }}>AI SYSTEM ONLINE</div>
-                <div style={{ fontSize: '0.5625rem', color: 'var(--text-muted)', marginTop: 1 }}>IBM GRANITE</div>
-              </div>
-            </div>
-          )}
+          {!collapsed && <SidebarAIStatus />}
 
           {/* Theme + collapse */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: collapsed ? 'center' : 'space-between', gap: '0.5rem' }}>
@@ -309,6 +334,8 @@ function Sidebar({ theme, onToggleTheme, collapsed, onToggleCollapse, mobileOpen
               </button>
             )}
           </div>
+
+          {!collapsed && <SidebarUserFooter />}
 
           {collapsed && (
             <button onClick={onToggleCollapse} className="btn-ghost"
@@ -355,6 +382,37 @@ function CommandBarTrigger({ onOpen }) {
 
 // ── Top bar ────────────────────────────────────────────────────────────────�}
 
+function DataModeBadge() {
+  const { data: farms = [] } = useFarms()
+  const demo = isDemoMode()
+  const sources = new Set(farms.map(f => f.readings?.[0]?.source).filter(Boolean))
+
+  let label = 'NO DATA'
+  let color = 'var(--text-muted)'
+  if (demo) {
+    label = 'DEMO DATA'
+    color = '#F5B942'
+  } else if (sources.size > 1) {
+    label = 'MIXED DATA'
+    color = '#F5B942'
+  } else if (sources.has('SENSOR')) {
+    label = 'LIVE SENSOR DATA'
+    color = '#45D483'
+  } else if (sources.has('MANUAL')) {
+    label = 'MANUAL DATA'
+    color = 'var(--accent-cyan)'
+  } else if (sources.has('SIMULATOR')) {
+    label = 'SIMULATOR DATA'
+    color = '#F5B942'
+  }
+
+  return (
+    <span style={{ fontSize: '0.625rem', fontWeight: 700, letterSpacing: '0.05em', padding: '2px 8px', borderRadius: 999, border: `1px solid ${color}40`, color, background: `${color}14` }}>
+      {label}
+    </span>
+  )
+}
+
 function TopBar({ onOpenCommand, onToggleMobile }) {
   return (
     <div className="top-bar" style={{
@@ -382,6 +440,8 @@ function TopBar({ onOpenCommand, onToggleMobile }) {
 
       <div style={{ flex: 1 }} />
 
+      <DataModeBadge />
+
       {/* Live indicator */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.6875rem', color: '#45D483' }}>
         <span className="live-dot" />
@@ -393,15 +453,52 @@ function TopBar({ onOpenCommand, onToggleMobile }) {
 
 // ── Root App ──────────────────────────────────────────────────────────────────
 
+function SidebarUserFooter() {
+  const navigate = useNavigate()
+  const { user, logout } = useAuth()
+  if (user) {
+    return (
+      <div style={{ marginTop: '0.75rem', padding: '0.5rem 0.625rem', borderRadius: 8, background: 'var(--bg-elevated)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+        <div style={{ overflow: 'hidden' }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.name}</div>
+          <div style={{ fontSize: '0.625rem', color: 'var(--accent-cyan)', textTransform: 'uppercase' }}>{user.role}</div>
+        </div>
+        <button className="btn-ghost" title="Sign out" style={{ padding: '0.25rem 0.4rem' }} onClick={async () => { await logout(); navigate('/login') }}>
+          <LogOut size={13} />
+        </button>
+      </div>
+    )
+  }
+  return (
+    <button className="btn-ghost" style={{ width: '100%', justifyContent: 'center', marginTop: '0.75rem', fontSize: '0.75rem', gap: '0.375rem' }} onClick={() => navigate('/login')}>
+      <LogIn size={13} /> Sign In
+    </button>
+  )
+}
+
+function ProtectedShell() {
+  const { user, authRequired, loading } = useAuth()
+  if (loading) {
+    return <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>Restoring session…</div>
+  }
+  if (authRequired && !user) {
+    return <Navigate to="/login" replace />
+  }
+  return <AppShell />
+}
+
 export default function App() {
   return (
     <BrowserRouter>
       <ErrorBoundary>
-        {/* /landing = standalone page, no sidebar */}
-        <Routes>
-          <Route path="/landing" element={<LandingPage />} />
-          <Route path="/*"       element={<AppShell />} />
-        </Routes>
+        <AuthProvider>
+          <Routes>
+            <Route path="/landing"  element={<LandingPage />} />
+            <Route path="/login"    element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/*"        element={<ProtectedShell />} />
+          </Routes>
+        </AuthProvider>
       </ErrorBoundary>
     </BrowserRouter>
   )
@@ -457,8 +554,10 @@ function AppShell() {
                 <Route path="/farms/:id"      element={<ErrorBoundary><FarmDetail /></ErrorBoundary>} />
                 <Route path="/monitoring"     element={<ErrorBoundary><LiveMonitoring /></ErrorBoundary>} />
                 <Route path="/advisory"       element={<ErrorBoundary><AIAdvisoryPage /></ErrorBoundary>} />
+                <Route path="/ai-advisory"    element={<Navigate to="/advisory" replace />} />
                 <Route path="/alerts"         element={<ErrorBoundary><AlertsPage /></ErrorBoundary>} />
                 <Route path="/simulator"      element={<ErrorBoundary><SimulatorPage /></ErrorBoundary>} />
+                <Route path="/iot-devices"    element={<ErrorBoundary><IotDevicesPage /></ErrorBoundary>} />
                 <Route path="/decision-trace" element={<ErrorBoundary><DecisionTracePage /></ErrorBoundary>} />
                 <Route path="/what-if"        element={<ErrorBoundary><WhatIfPage /></ErrorBoundary>} />
                 <Route path="/heatmap"        element={<ErrorBoundary><HeatmapPage /></ErrorBoundary>} />

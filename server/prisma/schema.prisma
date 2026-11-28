@@ -11,11 +11,14 @@ model User {
   id                String   @id @default(cuid())
   name              String
   email             String   @unique
+  passwordHash      String?
+  role              String   @default("FARMER") // FARMER | AGRONOMIST | ADMIN
   preferredLanguage String   @default("en")
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
-  farms Farm[]
+  farms        Farm[]
+  chatMessages ChatMessage[]
 }
 
 model Farm {
@@ -31,6 +34,7 @@ model Farm {
   irrigationSource String
   latitude         Float
   longitude        Float
+  archivedAt       DateTime?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
@@ -40,19 +44,30 @@ model Farm {
   agentRuns        AgentRun[]
   advisories       Advisory[]
   alerts           Alert[]
+  chatMessages     ChatMessage[]
+  iotDevices       IotDevice[]
 }
 
 model SalinityReading {
   id              String   @id @default(cuid())
   farmId          String
+  deviceId        String?
   timestamp       DateTime @default(now())
+  ingestedAt      DateTime @default(now())
   soilEC          Float    // dS/m
   groundwaterEC   Float    // dS/m
   tds             Float    // ppm
   soilPH          Float
   moisture        Float    // percentage
   waterLevel      Float    // meters
-  source          String   @default("MANUAL") // MANUAL | SENSOR | SIMULATOR
+  source          String   @default("MANUAL") // MANUAL | SENSOR | SIMULATOR | EXTERNAL
+  qualityStatus   String   @default("VALID")  // VALID | SUSPECT | INVALID | UNCALIBRATED | STALE | DUPLICATE
+  validationFlags String?  // JSON array of validation flags
+  calibrationRef  String?
+  sequenceNumber  Int?
+  messageId       String?
+  isTdsDerived    Boolean  @default(false)
+  rawPayload      String?
   createdAt       DateTime @default(now())
 
   farm            Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
@@ -60,6 +75,7 @@ model SalinityReading {
   agentRuns       AgentRun[]
 
   @@index([farmId, timestamp])
+  @@index([farmId, deviceId, timestamp])
 }
 
 model RiskAssessment {
@@ -98,7 +114,7 @@ model Advisory {
   id               String   @id @default(cuid())
   farmId           String
   riskAssessmentId String?
-  type             String   // MONITORING | CROP | IRRIGATION | RECLAMATION | ALERT | CHAT
+  type             String   // MONITORING | CROP | IRRIGATION | RECLAMATION | ALERT | HEALTH_SUMMARY | CHAT
   language         String   @default("en")
   content          String
   createdAt        DateTime @default(now())
@@ -118,4 +134,67 @@ model Alert {
   resolvedAt  DateTime?
 
   farm        Farm      @relation(fields: [farmId], references: [id], onDelete: Cascade)
+}
+
+model ChatMessage {
+  id         String   @id @default(cuid())
+  farmId     String
+  userId     String?
+  role       String   // user | assistant
+  content    String
+  language   String   @default("en")
+  provider   String?
+  model      String?
+  isFallback Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  farm       Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([farmId, userId, createdAt])
+}
+
+model IotDevice {
+  id               String    @id @default(cuid())
+  deviceId         String    @unique
+  farmId           String
+  name             String
+  deviceType       String    @default("ESP32_LORAWAN")
+  protocol         String    @default("HTTP") // HTTP | MQTT | LORAWAN
+  sensorType       String    @default("SOIL_GW_EC_TDS")
+  supportedSensors String?   // JSON array of supported sensor IDs
+  firmwareVersion  String?
+  calibrationMeta  String?
+  apiKeyHash       String
+  status           String    @default("PENDING") // PENDING | ACTIVE | OFFLINE | DISABLED | REVOKED
+  batteryLevel     Float?
+  signalRssi       Int?
+  failureCount     Int       @default(0)
+  lastHeartbeatAt  DateTime?
+  lastSeenAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  farm             Farm                @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  calibrations     DeviceCalibration[]
+
+  @@index([farmId, status])
+}
+
+model DeviceCalibration {
+  id                String    @id @default(cuid())
+  deviceId          String
+  sensorField       String    // soilEC | groundwaterEC | tds | soilPH | moisture | waterLevel
+  calibratedAt      DateTime  @default(now())
+  method            String
+  referenceStandard String
+  result            String    // PASS | ADJUSTED | FAIL
+  nextReviewAt      DateTime?
+  operatorName      String
+  notes             String?
+  createdAt         DateTime  @default(now())
+
+  device            IotDevice @relation(fields: [deviceId], references: [deviceId], onDelete: Cascade)
+
+  @@index([deviceId, calibratedAt])
 }

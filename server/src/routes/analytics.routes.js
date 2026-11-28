@@ -12,13 +12,13 @@ import prisma from '../db/client.js'
 import { computeForecast } from '../engine/forecastEngine.js'
 import { runScenario, SCENARIOS } from '../engine/whatIfEngine.js'
 import { explainRisk } from '../engine/riskExplainer.js'
-import { callGranite } from '../ai/graniteService.js'
-import { isIBMConfigured } from '../config/env.js'
+import { generateChatAI } from '../ai/aiService.js'
+import { authenticate, canAccessFarm } from '../auth/authService.js'
 
 export async function analyticsRoutes(fastify) {
 
   // ── GET /api/farms/:id/risk/explanation ───────────────────────────────────
-  fastify.get('/api/farms/:id/risk/explanation', async (req, reply) => {
+  fastify.get('/api/farms/:id/risk/explanation', { preHandler: authenticate() }, async (req, reply) => {
     const { id } = req.params
 
     const [farm, latestRisk, readings] = await Promise.all([
@@ -32,6 +32,7 @@ export async function analyticsRoutes(fastify) {
     ])
 
     if (!farm)      return reply.code(404).send({ error: 'Farm not found' })
+    if (!canAccessFarm(farm, req.user)) return reply.code(403).send({ error: 'Forbidden' })
     if (!latestRisk) return reply.code(404).send({ error: 'No risk assessments yet' })
 
     const latestReading = readings[0]
@@ -40,43 +41,52 @@ export async function analyticsRoutes(fastify) {
     const history = readings.slice(1).reverse()
     const explanation = explainRisk(latestReading, history, latestRisk)
 
-    // Optionally get a Granite explanation
-    let graniteExplanation = null
-    if (isIBMConfigured()) {
-      const prompt = `<|system|>You are a concise agricultural risk analyst. In 2-3 sentences, explain to a farmer why their risk score is ${latestRisk.riskScore}/100 (${latestRisk.riskLevel}). Use the data provided. Be clear and farmer-friendly.<|user|>Soil EC: ${latestReading.soilEC} dS/m, Groundwater EC: ${latestReading.groundwaterEC} dS/m, TDS: ${latestReading.tds} ppm, Trend: ${latestRisk.trend}, Change: ${latestRisk.trendChangePercent}%<|assistant|>`
-      const r = await callGranite(prompt, { params: { max_new_tokens: 150, temperature: 0.4 } })
-      if (r.success) graniteExplanation = r.raw
-    }
+    // BUG-001 fix: use generateChatAI for plain-text risk explanation
+    let aiExplanation = null
+    const r = await generateChatAI(
+      'You are a concise agricultural risk analyst. Explain clearly in 2-3 farmer-friendly sentences.',
+      `Explain why the risk score is ${latestRisk.riskScore}/100 (${latestRisk.riskLevel}). Soil EC: ${latestReading.soilEC} dS/m, Groundwater EC: ${latestReading.groundwaterEC} dS/m, TDS: ${latestReading.tds} ppm, Trend: ${latestRisk.trend}, Change: ${latestRisk.trendChangePercent}%.`,
+      { params: { max_new_tokens: 180, temperature: 0.4 } }
+    )
+    if (r.success) aiExplanation = r.text
 
-    return { ...explanation, graniteExplanation, farm: { id: farm.id, farmName: farm.farmName, district: farm.district } }
+    return { ...explanation, graniteExplanation: aiExplanation, aiExplanation, farm: { id: farm.id, farmName: farm.farmName, district: farm.district } }
   })
 
   // ── GET /api/farms/:id/forecast ────────────────────────────────────────────
-  fastify.get('/api/farms/:id/forecast', async (req, reply) => {
+  fastify.get('/api/farms/:id/forecast', { preHandler: authenticate() }, async (req, reply) => {
     const { id } = req.params
+    const includeSimulator = req.query?.includeSimulator === 'true'
 
-    const [farm, readings] = await Promise.all([
-      prisma.farm.findUnique({ where: { id } }),
-      prisma.salinityReading.findMany({
-        where: { farmId: id },
-        orderBy: { timestamp: 'asc' },
-      }),
-    ])
-
+    const farm = await prisma.farm.findUnique({ where: { id } })
     if (!farm) return reply.code(404).send({ error: 'Farm not found' })
+    if (!canAccessFarm(farm, req.user)) return reply.code(403).send({ error: 'Forbidden' })
+
+    const genuineReadings = await prisma.salinityReading.findMany({
+      where: { farmId: id, qualityStatus: { not: 'INVALID' }, source: { not: 'SIMULATOR' } },
+      orderBy: { timestamp: 'asc' },
+    })
+
+    const readings = (genuineReadings.length >= 5 || !includeSimulator)
+      ? genuineReadings
+      : await prisma.salinityReading.findMany({
+          where: { farmId: id, qualityStatus: { not: 'INVALID' } },
+          orderBy: { timestamp: 'asc' },
+        })
 
     const forecast = computeForecast(readings)
-    return { farmId: id, farmName: farm.farmName, district: farm.district, ...forecast }
+    return { farmId: id, farmName: farm.farmName, district: farm.district, includesSimulator: genuineReadings.length < 5 && includeSimulator, ...forecast }
   })
 
   // ── GET /api/farms/:id/decision-trace ─────────────────────────────────────
-  fastify.get('/api/farms/:id/decision-trace', async (req, reply) => {
+  fastify.get('/api/farms/:id/decision-trace', { preHandler: authenticate() }, async (req, reply) => {
     const { id } = req.params
     const limit = Math.min(parseInt(req.query.limit || '50'), 100)
     const readingId = req.query.readingId // optional: filter by specific reading
 
     const farm = await prisma.farm.findUnique({ where: { id } })
     if (!farm) return reply.code(404).send({ error: 'Farm not found' })
+    if (!canAccessFarm(farm, req.user)) return reply.code(403).send({ error: 'Forbidden' })
 
     const where = { farmId: id }
     if (readingId) where.readingId = readingId
@@ -185,7 +195,7 @@ export async function analyticsRoutes(fastify) {
   })
 
   // ── POST /api/farms/:id/what-if ────────────────────────────────────────────
-  fastify.post('/api/farms/:id/what-if', async (req, reply) => {
+  fastify.post('/api/farms/:id/what-if', { preHandler: authenticate() }, async (req, reply) => {
     const { id } = req.params
     const { scenario: scenarioId, language = 'en' } = req.body || {}
 
@@ -203,31 +213,33 @@ export async function analyticsRoutes(fastify) {
     ])
 
     if (!farm) return reply.code(404).send({ error: 'Farm not found' })
+    if (!canAccessFarm(farm, req.user)) return reply.code(403).send({ error: 'Forbidden' })
 
     const result = runScenario(farm, latestReading, latestRisk, scenarioId)
     if (result.error) return reply.code(422).send(result)
 
-    // Get Granite explanation
-    let graniteExplanation = null
+    // BUG-001 fix: use generateChatAI for plain-text what-if explanation
+    let aiExplanation = null
     const scenario = SCENARIOS[scenarioId]
 
-    if (isIBMConfigured()) {
-      const langInstruction = language !== 'en' ? `Respond in ${language === 'hi' ? 'Hindi' : 'Gujarati'}.` : ''
-      const prompt = `<|system|>You are an agricultural advisor. Explain in 3-4 sentences why the scenario "${scenario.label}" could help this farm. Be practical, farmer-friendly, and honest about uncertainty. ${langInstruction}<|user|>Farm: ${farm.farmName} (${farm.district}). Crop: ${farm.currentCrop}. Current risk: ${result.current.riskLevel} (${result.current.riskScore}/100). Simulated risk after "${scenario.label}": ${result.simulated.riskLevel} (${result.simulated.riskScore}/100). Risk reduction: ${result.delta.riskScore} points. Scenario: ${scenario.description}<|assistant|>`
-      const r = await callGranite(prompt, { params: { max_new_tokens: 200, temperature: 0.5 } })
-      if (r.success) graniteExplanation = r.raw
-    }
+    const langInstruction = language !== 'en' ? `Respond in ${language === 'hi' ? 'Hindi' : 'Gujarati'}.` : ''
+    const r = await generateChatAI(
+      `You are an agricultural advisor. Explain in 3-4 sentences why the scenario "${scenario.label}" could help this farm. Be practical, farmer-friendly, and honest about uncertainty. ${langInstruction}`,
+      `Farm: ${farm.farmName} (${farm.district}). Crop: ${farm.currentCrop}. Current risk: ${result.current.riskLevel} (${result.current.riskScore}/100). Simulated risk after "${scenario.label}": ${result.simulated.riskLevel} (${result.simulated.riskScore}/100). Risk reduction: ${result.delta.riskScore} points. Scenario: ${scenario.description}`,
+      { params: { max_new_tokens: 220, temperature: 0.5 } }
+    )
+    if (r.success) aiExplanation = r.text
 
-    if (!graniteExplanation) {
+    if (!aiExplanation) {
       const langMap = {
         en: `The scenario "${scenario.label}" could reduce modeled risk from ${result.current.riskLevel} to ${result.simulated.riskLevel} based on simulated assumptions. ${scenario.description} This is a model estimate — validate with field measurements and consult local agricultural experts.`,
         hi: `"${scenario.label}" परिदृश्य के तहत, अनुमानित जोखिम ${result.current.riskLevel} से ${result.simulated.riskLevel} तक कम हो सकता है। ${scenario.description} यह एक मॉडल अनुमान है।`,
         gu: `"${scenario.label}" પરિસ્થિતિ હેઠળ, અનુમાનિત જોખમ ${result.current.riskLevel}થી ${result.simulated.riskLevel} સુધી ઘટી શકે છે। ${scenario.description} આ એક મોડેલ અંદાજ છે।`,
       }
-      graniteExplanation = langMap[language] || langMap.en
+      aiExplanation = langMap[language] || langMap.en
     }
 
-    return { ...result, graniteExplanation, scenarios: Object.values(SCENARIOS).map(s => ({ id: s.id, label: s.label, description: s.description })) }
+    return { ...result, graniteExplanation: aiExplanation, aiExplanation, scenarios: Object.values(SCENARIOS).map(s => ({ id: s.id, label: s.label, description: s.description })) }
   })
 
   // ── GET /api/what-if/scenarios ─────────────────────────────────────────────
@@ -238,8 +250,10 @@ export async function analyticsRoutes(fastify) {
   }))
 
   // ── GET /api/map/risk ──────────────────────────────────────────────────────
-  fastify.get('/api/map/risk', async () => {
+  fastify.get('/api/map/risk', { preHandler: authenticate() }, async (req) => {
+    const where = req.user?.role === 'FARMER' ? { userId: req.user.sub } : {}
     const farms = await prisma.farm.findMany({
+      where,
       include: {
         riskAssessments: { orderBy: { createdAt: 'desc' }, take: 1 },
         readings:        { orderBy: { timestamp:  'desc' }, take: 1 },

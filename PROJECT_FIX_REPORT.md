@@ -1,0 +1,22 @@
+# PROJECT FIX REPORT (`BUG-001` through `BUG-018`)
+
+| Bug ID | Original Issue | Root Cause | Fix Implemented | Files Changed | Before | After |
+|---|---|---|---|---|---|---|
+| **BUG-001** | Analytics `/risk/explanation` & `/what-if` failed LLM parsing | Called JSON-enforcing `callGranite()` on plain-text prompts | Switched both routes to `generateChatAI()` | `server/src/routes/analytics.routes.js` | FAIL | **FIXED** |
+| **BUG-002** | `FarmerAlertAgent` truncated `hi`/`gu` at 400 tokens & fell back to English | `max_new_tokens: 400` + English-only fallback + orchestrator omitted `language` | Raised to `900`, localized `hi`/`gu` fallbacks, passed `language` from orchestrator | `farmerAlertAgent.js`, `aiService.js`, `orchestrator.js` | FAIL | **FIXED** |
+| **BUG-003** | Pipeline fetched 10 oldest readings instead of latest 10 | `orderBy: { timestamp: 'asc' }, take: 10` | Query `desc` + `.reverse()` | `server/src/pipeline/readingPipeline.js` | FAIL | **FIXED** |
+| **BUG-004** | Socket.IO delivered every event twice | Emitted to both `io.to('farm:...')` and `io.emit()` | Single `io.emit()` broadcast | `readingPipeline.js`, `orchestrator.js` | FAIL | **FIXED** |
+| **BUG-005** | `Dashboard.jsx` called `api.health.granite` & `api.analytics.health` | Refactor mismatch with `api.js` | Updated to `api.analytics.aiHealth` & `api.analytics.healthSummary` | `client/src/pages/Dashboard.jsx` | FAIL | **FIXED** |
+| **BUG-006** | UTF-8 mojibake (`Â·`, `â€”`, `ðŸŒ±`) in `FarmDetail.jsx` | Double-encoded UTF-8 save | Replaced all corrupted sequences with clean UTF-8 | `client/src/pages/FarmDetail.jsx` | FAIL | **FIXED** |
+| **BUG-007** | Mobile `/` overflow & `/advisory` 2px crushed chat | Fixed inline `1fr 300px` & `repeat(4, 1fr)` grids | Replaced with responsive Tailwind grid classes | `AIAdvisoryPage.jsx`, `LiveMonitoring.jsx`, `AIChatAdvisor.jsx` | FAIL | **FIXED** (pending final browser check) |
+| **BUG-008** | Missing `DELETE /api/farms/:id` | Route not implemented | Implemented `DELETE /api/farms/:id` with `P2025`->404 | `server/src/routes/farm.routes.js` | NOT IMPL | **FIXED** |
+| **BUG-009** | `PUT /api/farms/:id` returned 500 on missing ID | Unhandled Prisma `P2025` | Caught `P2025` -> HTTP 404 | `server/src/routes/farm.routes.js` | FAIL | **FIXED** |
+| **BUG-010** | `HEALTH_SUMMARY` advisory card rendered empty | `AdvisoryCard` lacked `HEALTH_SUMMARY` fields | Added `HEALTH_SUMMARY` title & body rendering | `client/src/pages/FarmDetail.jsx` | FAIL | **FIXED** |
+| **BUG-011** | `CoastalFarmlandHealthAgent` stuck in `RUNNING` on error | Missing DB update in `catch` | Updated `healthAgentRun` to `FAILED` + emitted `agent:failed` | `server/src/ai/orchestrator.js` | FAIL | **FIXED** |
+| **BUG-012** | Alert Center `RESOLVED` filter always empty | `GET /api/farms` only returned `ACTIVE` alerts | Added `GET /api/alerts` and wired `AlertsPage.jsx` | `farm.routes.js`, `api.js`, `AlertsPage.jsx` | FAIL | **FIXED** |
+| **BUG-013** | Suggested questions & `⌘K` didn't trigger chat | `AIChatAdvisor` didn't listen to event or prop | Added `advisory-question` listener + `externalQuestion` prop | `AIAdvisoryPage.jsx`, `AIChatAdvisor.jsx` | FAIL | **FIXED** |
+| **BUG-014** | `ForecastEngine` inflated `readingsPerDay` on rapid bursts | `daySpan = Math.max(1, ...)` without burst cap | Capped `readingsPerDay` to `1` when `rawDaySpan < 1` | `server/src/engine/forecastEngine.js` | PARTIAL | **FIXED** |
+| **BUG-015** | `RiskExplainer` contributions didn't sum to `riskScore` | Added `trendContrib`/`phContrib` not in `riskEngine` | Marked trend/pH as qualitative modifiers (`contribution: 0`) | `server/src/engine/riskExplainer.js` | PARTIAL | **FIXED** |
+| **BUG-016** | `GET /api/farms/:id/readings` returned oldest `limit` readings | `orderBy: { timestamp: 'asc' }, take: limit` | Query `desc`, `take: limit`, `.reverse()` | `server/src/routes/farm.routes.js` | PARTIAL | **FIXED** |
+| **BUG-017** | Missing auth, rate limiting, security headers, CVEs | No auth/rate-limit middleware | Added `scrypt`+JWT auth, rate limiter, security headers; `npm audit` CVEs remain documented | `authService.js`, `rateLimiter.js`, `server.js` | FAIL | **PARTIAL** (`npm audit` CVEs open) |
+| **BUG-018** | Unrounded floats & CSS `@import` warning | Raw float interpolation & `@import` after `@tailwind` | Rounded moisture (`toFixed(1)`), moved `@import` to line 1 | `FarmDetail.jsx`, `index.css` | FAIL | **FIXED** |

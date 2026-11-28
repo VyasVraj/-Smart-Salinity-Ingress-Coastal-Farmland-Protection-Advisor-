@@ -1,18 +1,31 @@
 import dotenv from 'dotenv'
 dotenv.config()
 
+import { aiConfig, validateAIConfig } from '../ai/providers/aiConfig.js'
+
 export const config = {
   port: parseInt(process.env.PORT || '5000', 10),
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
   nodeEnv: process.env.NODE_ENV || 'development',
 
-  ibm: {
-    projectId:  process.env.IBM_PROJECT_ID      || '',
-    apiKey:     process.env.IBM_WATSON_API_KEY   || '',
-    aiUrl:      process.env.IBM_WATSON_AI_URL    || 'https://us-south.ml.cloud.ibm.com',
-    // Updated default: granite-3-8b-instruct is the current supported model.
-    // Override via IBM_GRANITE_MODEL_ID in .env
-    modelId:    process.env.IBM_GRANITE_MODEL_ID || 'ibm/granite-4-h-small',
+  ai: aiConfig,
+
+  auth: {
+    jwtSecret: process.env.JWT_SECRET || (
+      process.env.NODE_ENV === 'production'
+        ? (() => { throw new Error('JWT_SECRET must be set in production') })()
+        : 'dev-only-salinity-shield-secret-change-in-prod'
+    ),
+    requireAuth: process.env.REQUIRE_AUTH === 'true',
+    tokenTtlSeconds: parseInt(process.env.AUTH_TOKEN_TTL_SECONDS || '86400', 10),
+  },
+
+  mqtt: {
+    enabled: process.env.MQTT_ENABLED === 'true',
+    brokerUrl: process.env.MQTT_BROKER_URL || 'mqtt://localhost:1883',
+    username: process.env.MQTT_USERNAME || '',
+    password: process.env.MQTT_PASSWORD || '',
+    topicPrefix: process.env.MQTT_TOPIC_PREFIX || 'salinity-shield/devices',
   },
 
   database: {
@@ -20,23 +33,20 @@ export const config = {
   },
 }
 
-export const isIBMConfigured = () => {
-  return !!(
-    config.ibm.projectId && config.ibm.projectId.trim() &&
-    config.ibm.apiKey    && config.ibm.apiKey.trim()    &&
-    config.ibm.aiUrl     && config.ibm.aiUrl.trim()
-  )
+export function validateStartupConfig() {
+  validateAIConfig()
+  if (!config.database.url) {
+    throw new Error('[Config] DATABASE_URL is required')
+  }
 }
 
-/**
- * Print safe startup diagnostics (no secret values exposed).
- */
-export function logIBMDiagnostics() {
-  console.log('[IBM AI] --- Configuration Diagnostics ---')
-  console.log('[IBM AI] API key configured:    ', !!config.ibm.apiKey)
-  console.log('[IBM AI] Project ID configured: ', !!config.ibm.projectId)
-  console.log('[IBM AI] AI URL:                ', config.ibm.aiUrl)
-  console.log('[IBM AI] Model ID:              ', config.ibm.modelId)
-  console.log('[IBM AI] IBM ready:             ', isIBMConfigured())
-  console.log('[IBM AI] ---------------------------------')
+export function logAIDiagnostics() {
+  console.log('[AI] --- Configuration Diagnostics ---')
+  console.log('[AI] Provider:         ', config.ai.provider)
+  console.log('[AI] Ollama Base URL:  ', config.ai.ollama.baseUrl)
+  console.log('[AI] Ollama Model:     ', config.ai.ollama.model)
+  console.log('[AI] Timeout (ms):     ', config.ai.timeoutMs)
+  console.log('[AI] Max Retries:      ', config.ai.maxRetries)
+  console.log('[AI] Fallback Enabled: ', config.ai.enableFallback)
+  console.log('[AI] ---------------------------------')
 }

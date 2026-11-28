@@ -61,9 +61,9 @@ echo.
 echo  NEXT STEPS:
 echo  1. Copy server\.env.example to server\.env
 echo  2. Set DATABASE_URL in server\.env
-echo  3. Set IBM credentials in server\.env
-echo  4. Run: cd server && npx prisma db push
-echo  5. Run: cd server && node prisma/seed.js
+echo  3. Install Ollama (https://ollama.com) and run: ollama pull qwen2.5:3b
+echo  4. Run: cd server ^&^& npx prisma migrate deploy
+echo  5. Run: cd server ^&^& node prisma/seed.js
 echo  6. Double-click run.bat to start the app
 echo ================================================
 echo.

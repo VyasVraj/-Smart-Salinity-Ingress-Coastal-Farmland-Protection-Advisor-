@@ -65,7 +65,7 @@ export default function LiveMonitoring() {
 
       {/* Risk summary strip */}
       {selectedFarm && latestRisk && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.625rem', marginBottom: '1.25rem' }}>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 mb-5">
           <div className="card" style={{ padding: '0.875rem', textAlign: 'center', borderColor: `${col}30` }}>
             <div className="section-label" style={{ marginBottom: '0.5rem' }}>Risk Level</div>
             <RiskBadge level={latestRisk.riskLevel} size="lg" />

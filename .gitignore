@@ -7,3 +7,9 @@ server/prisma/*.db
 server/prisma/*.db-journal
 dist/
 client/.vite/
+*.dump
+server/backups/*.dump
+mosquitto/data/
+mosquitto/config/password.txt
+.DS_Store
+Thumbs.db

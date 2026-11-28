@@ -2,18 +2,23 @@
  * AI Farm Advisor — Salinity Shield Copilot (ENHANCED)
  */
 import { useState } from 'react'
+import { useLocation } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import { Cpu, Sparkles } from 'lucide-react'
 import { useFarms } from '../hooks/useFarm.js'
 import { AIChatAdvisor } from '../components/AIChatAdvisor.jsx'
 import { RiskBadge, TrendBadge } from '../components/ui/Badges.jsx'
 import { formatSensor } from '../lib/utils.js'
+import { api } from '../lib/api.js'
 
 function riskColor(level) {
   return { LOW: '#45D483', MEDIUM: '#F59E0B', HIGH: '#FF453A', CRITICAL: '#FF007A' }[level] || 'var(--text-muted)'
 }
 
 export default function AIAdvisoryPage() {
+  const location = useLocation()
   const { data: farms = [] } = useFarms()
+  const { data: aiHealth } = useQuery({ queryKey: ['ai-health'], queryFn: api.analytics.aiHealth, refetchInterval: 30_000 })
   const [farmId, setFarmId] = useState('')
   const activeFarmId = farmId || farms[0]?.id || ''
   const activeFarm   = farms.find(f => f.id === activeFarmId)
@@ -46,28 +51,36 @@ export default function AIAdvisoryPage() {
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', flexWrap: 'wrap' }}>
                 <span style={{ fontSize: '1.125rem', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>✦ SALINITY SHIELD COPILOT</span>
-                <span style={{ fontSize: '0.625rem', fontWeight: 700, color: '#45D483', background: 'rgba(69,212,131,0.1)', border: '1px solid rgba(69,212,131,0.2)', borderRadius: 999, padding: '2px 10px', letterSpacing: '0.05em' }}>● ONLINE</span>
+                {aiHealth?.ok ? (
+                  <span style={{ fontSize: '0.625rem', fontWeight: 700, color: '#45D483', background: 'rgba(69,212,131,0.1)', border: '1px solid rgba(69,212,131,0.2)', borderRadius: 999, padding: '2px 10px', letterSpacing: '0.05em' }}>
+                    ● LIVE LLM ({aiHealth.model})
+                  </span>
+                ) : (
+                  <span style={{ fontSize: '0.625rem', fontWeight: 700, color: '#F5B942', background: 'rgba(245,185,66,0.1)', border: '1px solid rgba(245,185,66,0.25)', borderRadius: 999, padding: '2px 10px', letterSpacing: '0.05em' }}>
+                    ◐ DETERMINISTIC FALLBACK ({aiHealth?.provider || 'ollama'} offline)
+                  </span>
+                )}
               </div>
               <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: '0.125rem 0 0', lineHeight: 1.5 }}>
-                AI Farm Advisor · Powered by IBM Granite · Context-aware responses using your farm data
+                AI Farm Advisor · Powered by Open-Source Local AI · Context-aware responses using your farm data
               </p>
             </div>
           </div>
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: '1.25rem', alignItems: 'start' }}>
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-5 items-start">
         {/* Chat panel */}
-        <div className="card" style={{ overflow: 'hidden' }}>
+        <div className="card min-w-0" style={{ overflow: 'hidden' }}>
           {/* Farm selector */}
           <div style={{ padding: '0.875rem 1.25rem', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
             <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>Farm:</span>
-            <select className="form-input" style={{ minWidth: 200, width: 'auto' }} value={activeFarmId} onChange={e => setFarmId(e.target.value)}>
+            <select className="form-input" style={{ minWidth: 200, width: 'auto', maxWidth: '100%' }} value={activeFarmId} onChange={e => setFarmId(e.target.value)}>
               {farms.map(f => <option key={f.id} value={f.id}>{f.farmName} ({f.district})</option>)}
             </select>
           </div>
           {activeFarm ? (
-            <AIChatAdvisor farmId={activeFarmId} farmName={activeFarm.farmName} />
+            <AIChatAdvisor farmId={activeFarmId} farmName={activeFarm.farmName} externalQuestion={location.state?.question} />
           ) : (
             <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.875rem' }}>
               <Cpu size={24} style={{ margin: '0 auto 0.75rem', opacity: 0.3 }} />
@@ -120,14 +133,14 @@ export default function AIAdvisoryPage() {
             </div>
           )}
 
-          {/* IBM Granite info */}
+          {/* Open-Source AI info */}
           <div className="card" style={{ padding: '1rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.625rem' }}>
               <span className="ai-dot" />
-              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--accent-cyan)' }}>IBM Granite AI</span>
+              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--accent-cyan)' }}>Open-Source Local AI</span>
             </div>
             <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', lineHeight: 1.6 }}>
-              Powered by IBM Granite LLM via watsonx.ai. When credentials are configured, AI uses your actual farm data, sensor readings, and risk history for contextual responses.
+              Powered by open-weight local LLM inference (Ollama). Uses your actual farm data, sensor readings, and risk history for contextual multi-turn responses.
             </p>
           </div>
 

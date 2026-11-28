@@ -28,7 +28,7 @@ function AdvisoryCard({ advisory }) {
   const titles = {
     MONITORING: 'Monitoring Analysis', CROP: 'Crop Advisory',
     IRRIGATION: 'Irrigation Guidance', RECLAMATION: 'Land Reclamation Plan',
-    ALERT: 'Farmer Alert', CHAT: 'Chat Response',
+    ALERT: 'Farmer Alert', HEALTH_SUMMARY: 'Coastal Farmland Health Summary', CHAT: 'Chat Response',
   }
 
   return (
@@ -41,6 +41,28 @@ function AdvisoryCard({ advisory }) {
         </div>
       </div>
       {content.conditionSummary && <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>{content.conditionSummary}</p>}
+      {content.overallHealth && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '0.15rem 0.5rem', borderRadius: 6, background: 'var(--bg-elevated)', color: 'var(--accent-cyan)' }}>
+              Health: {content.overallHealth} ({content.healthScore}/100)
+            </span>
+            {content.urgency && <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Urgency: {content.urgency}</span>}
+          </div>
+          {content.salinityStatus && <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>{content.salinityStatus}</p>}
+          {content.mainRisk && <p style={{ fontSize: '0.8125rem', color: 'var(--risk-medium)' }}>Primary Risk: {content.mainRisk}</p>}
+          {content.trendSummary && <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>{content.trendSummary}</p>}
+          {content.topActions?.length > 0 && (
+            <ul style={{ margin: '0.25rem 0 0', padding: 0, listStyle: 'none' }}>
+              {content.topActions.map((a, i) => (
+                <li key={i} style={{ display: 'flex', gap: '0.375rem', fontSize: '0.8125rem', color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                  <span style={{ color: 'var(--accent-seafoam)', flexShrink: 0 }}>{i + 1}.</span>{a}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       {content.recommendations && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: '0.5rem' }}>
           {content.recommendations.slice(0, 3).map((r, i) => (
@@ -58,7 +80,7 @@ function AdvisoryCard({ advisory }) {
         <ul style={{ margin: '0.5rem 0 0', padding: 0, listStyle: 'none' }}>
           {content.irrigationGuidance.slice(0, 4).map((g, i) => (
             <li key={i} style={{ display: 'flex', gap: '0.375rem', fontSize: '0.8125rem', color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
-              <span style={{ color: 'var(--accent-seafoam)', flexShrink: 0 }}>Â·</span>{g}
+              <span style={{ color: 'var(--accent-seafoam)', flexShrink: 0 }}>·</span>{g}
             </li>
           ))}
         </ul>
@@ -117,7 +139,7 @@ export default function FarmDetail() {
   })
 
   if (isLoading) return (
-    <div style={{ padding: '1.5rem', color: 'var(--text-muted)', fontSize: '0.875rem' }}>Loading farm dataâ€¦</div>
+    <div style={{ padding: '1.5rem', color: 'var(--text-muted)', fontSize: '0.875rem' }}>Loading farm data…</div>
   )
   if (!farm) return (
     <div style={{ padding: '1.5rem', color: 'var(--risk-high)', fontSize: '0.875rem' }}>Farm not found</div>
@@ -147,11 +169,11 @@ export default function FarmDetail() {
             </h1>
             <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-                <MapPin size={12} /> {farm.farmerName} Â· {farm.district}
+                <MapPin size={12} /> {farm.farmerName} · {farm.district}
               </span>
               {farm.currentCrop && (
                 <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-                  <Wheat size={12} /> {farm.currentCrop} Â· {farm.landArea} ha
+                  <Wheat size={12} /> {farm.currentCrop} · {farm.landArea} ha
                 </span>
               )}
             </div>
@@ -233,9 +255,17 @@ export default function FarmDetail() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.125rem' }}>
           {latestReading && (
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
                 <span className="section-label">Latest Reading</span>
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{formatTime(latestReading.timestamp)}</span>
+                <span style={{ fontSize: '0.6875rem', fontWeight: 600, padding: '1px 7px', borderRadius: 999, background: 'var(--bg-elevated)', border: '1px solid var(--border)', color: latestReading.source === 'SENSOR' ? '#45D483' : 'var(--accent-cyan)' }}>
+                  {latestReading.source}
+                </span>
+                {latestReading.qualityStatus && latestReading.qualityStatus !== 'VALID' && (
+                  <span style={{ fontSize: '0.6875rem', fontWeight: 600, padding: '1px 7px', borderRadius: 999, background: 'rgba(245,185,66,0.12)', border: '1px solid rgba(245,185,66,0.3)', color: '#F5B942' }}>
+                    {latestReading.qualityStatus}
+                  </span>
+                )}
                 {latestReading.source === 'SIMULATOR' && <DemoBadge />}
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '0.75rem' }}>
@@ -254,7 +284,7 @@ export default function FarmDetail() {
               <div className="section-label" style={{ marginBottom: '0.625rem' }}>Risk Assessment</div>
               <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>{latestRisk.reasoningSummary}</p>
               <div style={{ marginTop: '0.5rem', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-                Change: {latestRisk.trendChangePercent}% Â· Score: {latestRisk.riskScore}/100
+                Change: {latestRisk.trendChangePercent}% · Score: {latestRisk.riskScore}/100
               </div>
             </div>
           )}
@@ -279,7 +309,7 @@ export default function FarmDetail() {
 
       {tab === 'Digital Twin' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          {/* Farm Digital Twin â€” inline since the component file may still be creating */}
+          {/* Farm Digital Twin — inline since the component file may still be creating */}
           <div className="digital-twin">
             {/* Header */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
@@ -288,7 +318,7 @@ export default function FarmDetail() {
               </div>
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: '0.625rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--accent-cyan)' }}>Farm Digital Twin</div>
-                <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginTop: 2 }}>{farm.farmName} Â· {farm.district}</div>
+                <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginTop: 2 }}>{farm.farmName} · {farm.district}</div>
               </div>
               {latestRisk && (
                 <div style={{ textAlign: 'right' }}>
@@ -302,9 +332,9 @@ export default function FarmDetail() {
             <div className="digital-twin__grid">
               {[
                 {
-                  icon: 'ðŸŒ±',
+                  icon: '🌱',
                   label: 'Soil EC',
-                  value: latestReading?.soilEC != null ? `${formatSensor('soilEC', latestReading.soilEC)} dS/m` : 'â€”',
+                  value: latestReading?.soilEC != null ? `${formatSensor('soilEC', latestReading.soilEC)} dS/m` : '—',
                   sub: latestReading?.soilEC != null
                     ? (latestReading.soilEC < 2 ? 'Normal' : latestReading.soilEC < 4 ? 'Elevated' : latestReading.soilEC < 8 ? 'High' : 'Critical')
                     : 'No reading',
@@ -313,53 +343,53 @@ export default function FarmDetail() {
                     : 'var(--text-muted)',
                 },
                 {
-                  icon: 'ðŸ’§',
+                  icon: '💧',
                   label: 'Groundwater',
-                  value: latestReading?.groundwaterEC != null ? `${formatSensor('groundwaterEC', latestReading.groundwaterEC)} dS/m` : 'â€”',
+                  value: latestReading?.groundwaterEC != null ? `${formatSensor('groundwaterEC', latestReading.groundwaterEC)} dS/m` : '—',
                   sub: 'Groundwater EC',
                   color: 'var(--accent-cyan)',
                 },
                 {
-                  icon: 'ðŸŒ¾',
+                  icon: '🌾',
                   label: 'Crop',
-                  value: farm.currentCrop || 'â€”',
+                  value: farm.currentCrop || '—',
                   sub: farm.landArea ? `${farm.landArea} ha` : 'Area unknown',
                   color: '#45D483',
                 },
                 {
-                  icon: 'ðŸ“¡',
+                  icon: '📡',
                   label: 'Sensors',
                   value: latestReading ? 'LIVE' : 'NO DATA',
                   sub: latestReading ? formatTime(latestReading.timestamp) : 'Submit a reading',
                   color: latestReading ? '#45D483' : 'var(--text-muted)',
                 },
                 {
-                  icon: 'ðŸ”¬',
+                  icon: '🔬',
                   label: 'TDS',
-                  value: latestReading?.tds != null ? `${formatSensor('tds', latestReading.tds)} ppm` : 'â€”',
+                  value: latestReading?.tds != null ? `${formatSensor('tds', latestReading.tds)} ppm` : '—',
                   sub: latestReading?.tds != null ? (latestReading.tds < 1000 ? 'Normal' : latestReading.tds < 2000 ? 'Elevated' : 'High') : 'No reading',
                   color: latestReading?.tds != null
                     ? (latestReading.tds < 1000 ? '#45D483' : latestReading.tds < 2000 ? '#F5B942' : '#FF554D')
                     : 'var(--text-muted)',
                 },
                 {
-                  icon: 'ðŸ“Š',
+                  icon: '📊',
                   label: 'Risk Level',
                   value: level,
-                  sub: latestRisk?.trend?.replace(/_/g, ' ') || 'â€”',
+                  sub: latestRisk?.trend?.replace(/_/g, ' ') || '—',
                   color: riskCol(level),
                 },
                 {
-                  icon: 'ðŸŒŠ',
+                  icon: '🌊',
                   label: 'pH',
-                  value: latestReading?.soilPH != null ? latestReading.soilPH.toFixed(1) : 'â€”',
+                  value: latestReading?.soilPH != null ? latestReading.soilPH.toFixed(1) : '—',
                   sub: latestReading?.soilPH != null ? (latestReading.soilPH >= 5.5 && latestReading.soilPH <= 7.5 ? 'Optimal' : 'Watch') : 'No reading',
                   color: latestReading?.soilPH != null ? (latestReading.soilPH >= 5.5 && latestReading.soilPH <= 7.5 ? '#45D483' : '#F5B942') : 'var(--text-muted)',
                 },
                 {
-                  icon: 'ðŸ’¦',
+                  icon: '💦',
                   label: 'Moisture',
-                  value: latestReading?.moisture != null ? `${latestReading.moisture}%` : 'â€”',
+                  value: latestReading?.moisture != null ? `${Number(latestReading.moisture).toFixed(1)}%` : '—',
                   sub: 'Soil moisture',
                   color: 'var(--accent-blue)',
                 },
@@ -378,7 +408,7 @@ export default function FarmDetail() {
               <div style={{ marginTop: '1.25rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.625rem', color: 'var(--text-muted)', marginBottom: '0.375rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                   <span>Salinity Risk Index</span>
-                  <span style={{ color: riskCol(level), fontWeight: 700 }}>{latestRisk.riskScore}/100 â€” {level}</span>
+                  <span style={{ color: riskCol(level), fontWeight: 700 }}>{latestRisk.riskScore}/100 — {level}</span>
                 </div>
                 <div style={{ height: 6, background: 'var(--bg-base)', borderRadius: 99, overflow: 'hidden' }}>
                   <div style={{
@@ -465,7 +495,7 @@ export default function FarmDetail() {
                     {alert.status === 'ACTIVE' && (
                       <button className="btn-ghost" style={{ fontSize: '0.8125rem' }} onClick={() => resolveMutation.mutate(alert.id)}>Resolve</button>
                     )}
-                    {alert.status === 'RESOLVED' && <span style={{ fontSize: '0.75rem', color: 'var(--risk-low)' }}>âœ“ Resolved</span>}
+                    {alert.status === 'RESOLVED' && <span style={{ fontSize: '0.75rem', color: 'var(--risk-low)' }}>✓ Resolved</span>}
                   </div>
                 </div>
               </div>
@@ -488,7 +518,7 @@ export default function FarmDetail() {
                 {farm.agentRuns.slice(0, 15).map(run => (
                   <div key={run.id} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '0.8125rem', background: 'var(--bg-elevated)', borderRadius: 7, padding: '0.5rem 0.75rem' }}>
                     <span style={{ fontWeight: 600, color: run.status === 'COMPLETED' ? 'var(--risk-low)' : run.status === 'FAILED' ? 'var(--risk-high)' : 'var(--risk-medium)' }}>
-                      {run.status === 'COMPLETED' ? 'âœ“' : run.status === 'FAILED' ? 'âœ—' : 'âŸ³'} {run.agentName}
+                      {run.status === 'COMPLETED' ? '✓' : run.status === 'FAILED' ? '✗' : '⟳'} {run.agentName}
                     </span>
                     <span style={{ color: 'var(--text-muted)', flex: 1 }}>{run.triggerReason}</span>
                     <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>{formatTime(run.createdAt)}</span>
@@ -515,7 +545,7 @@ export default function FarmDetail() {
           <div style={{ padding: '0.875rem 1.25rem', borderBottom: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <MessageSquare size={15} style={{ color: 'var(--accent-seafoam)' }} />
             <span style={{ fontWeight: 600, fontSize: '0.875rem', color: 'var(--text-primary)' }}>AI Farm Advisor Chat</span>
-            <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>â€” answers based on your farm data</span>
+            <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>— answers based on your farm data</span>
           </div>
           <AIChatAdvisor farmId={id} farmName={farm.farmName} />
         </div>
