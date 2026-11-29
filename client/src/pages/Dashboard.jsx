@@ -206,44 +206,46 @@ function FarmHealthPanel({ farms }) {
   const healthScore = Math.max(0, 100 - avgScore)
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
         <Heart size={13} style={{ color: '#45D483' }} />
         <span className="section-label" style={{ color: '#45D483' }}>FARM HEALTH</span>
       </div>
 
-      {/* Health score */}
-      <div style={{ display: 'flex', alignItems: 'flex-end', gap: '0.625rem' }}>
-        <div style={{ fontSize: '2rem', fontWeight: 900, color: riskColor(overallLevel), lineHeight: 1, fontFamily: 'monospace' }}>
-          {healthScore}
-        </div>
-        <div style={{ marginBottom: 4 }}>
-          <div style={{ fontSize: '0.5625rem', color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>/100</div>
-          <RiskBadge level={overallLevel} />
-        </div>
-      </div>
-
-      {/* Distribution bar */}
-      <div className="health-bar-wrap">
-        {Object.entries(counts).map(([lvl, cnt]) => cnt > 0 && (
-          <div key={lvl} className="health-bar-seg"
-            style={{ flex: cnt, background: riskColor(lvl), opacity: 0.85 }}
-            title={`${lvl}: ${cnt} farm${cnt !== 1 ? 's' : ''}`}
-          />
-        ))}
-      </div>
-
-      {/* Legend */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-        {Object.entries(counts).map(([lvl, cnt]) => (
-          <div key={lvl} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
-              <span style={{ width: 7, height: 7, borderRadius: 2, background: riskColor(lvl), display: 'inline-block' }} />
-              <span style={{ color: 'var(--text-muted)', textTransform: 'uppercase', fontSize: '0.625rem', fontWeight: 600, letterSpacing: '0.05em' }}>{lvl}</span>
-            </div>
-            <span style={{ fontFamily: 'monospace', fontWeight: 700, color: cnt > 0 ? riskColor(lvl) : 'var(--text-disabled)' }}>{cnt}</span>
+      <div className="grid grid-cols-1 sm:grid-cols-[auto_1fr_140px] gap-3.5 items-center">
+        {/* Health score */}
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: '0.5rem' }}>
+          <div style={{ fontSize: '1.75rem', fontWeight: 900, color: riskColor(overallLevel), lineHeight: 1, fontFamily: 'monospace' }}>
+            {healthScore}
           </div>
-        ))}
+          <div style={{ marginBottom: 2 }}>
+            <div style={{ fontSize: '0.5625rem', color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>/100</div>
+            <RiskBadge level={overallLevel} />
+          </div>
+        </div>
+
+        {/* Distribution bar */}
+        <div className="health-bar-wrap" style={{ margin: 0 }}>
+          {Object.entries(counts).map(([lvl, cnt]) => cnt > 0 && (
+            <div key={lvl} className="health-bar-seg"
+              style={{ flex: cnt, background: riskColor(lvl), opacity: 0.85 }}
+              title={`${lvl}: ${cnt} farm${cnt !== 1 ? 's' : ''}`}
+            />
+          ))}
+        </div>
+
+        {/* Legend */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+          {Object.entries(counts).map(([lvl, cnt]) => (
+            <div key={lvl} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.7rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
+                <span style={{ width: 6, height: 6, borderRadius: 2, background: riskColor(lvl), display: 'inline-block' }} />
+                <span style={{ color: 'var(--text-muted)', textTransform: 'uppercase', fontSize: '0.6rem', fontWeight: 600, letterSpacing: '0.05em' }}>{lvl}</span>
+              </div>
+              <span style={{ fontFamily: 'monospace', fontWeight: 700, color: cnt > 0 ? riskColor(lvl) : 'var(--text-disabled)' }}>{cnt}</span>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   )
@@ -251,52 +253,197 @@ function FarmHealthPanel({ farms }) {
 
 // ── AI Insight Panel ──────────────────────────────────────────────────────────
 
-function CoastalHealthCard({ farmId }) {
-  const { data, isLoading } = useQuery({
-    queryKey: ['coastal-health', farmId],
-    queryFn: () => api.analytics.healthSummary(farmId),
+const INSIGHT_UI = {
+  en: {
+    analyzing: 'Analyzing farm conditions...',
+    whyMatters: 'Why it matters',
+    actions: 'Recommended actions',
+    askAI: 'Ask AI About This Insight',
+    aiOffline: 'AI explanation unavailable — showing verified deterministic analytics.',
+    insufficient: 'Insufficient farm data to generate a reliable insight.',
+    errorMsg: 'Unable to load farm insight.',
+    retry: 'Retry',
+    sourceLabels: {
+      SIMULATOR: 'SIMULATOR DATA',
+      SENSOR: 'LIVE SENSOR DATA',
+      MANUAL: 'MANUAL DATA',
+      NONE: 'ANALYTICS ONLY',
+    },
+  },
+  hi: {
+    analyzing: 'खेत की स्थिति का विश्लेषण हो रहा है...',
+    whyMatters: 'यह क्यों महत्वपूर्ण है',
+    actions: 'सुझाए गए कदम',
+    askAI: 'AI से इस अंतर्दृष्टि के बारे में पूछें',
+    aiOffline: 'AI व्याख्या उपलब्ध नहीं — सत्यापित डेटा विश्लेषण दिखाया जा रहा है।',
+    insufficient: 'विश्वसनीय अंतर्दृष्टि उत्पन्न करने के लिए पर्याप्त खेत डेटा उपलब्ध नहीं है।',
+    errorMsg: 'खेत की अंतर्दृष्टि लोड करने में असमर्थ।',
+    retry: 'पुनः प्रयास करें',
+    sourceLabels: {
+      SIMULATOR: 'सिम्युलेटर डेटा',
+      SENSOR: 'लाइव सेंसर डेटा',
+      MANUAL: 'मैनुअल डेटा',
+      NONE: 'केवल विश्लेषण',
+    },
+  },
+  gu: {
+    analyzing: 'ખેતરની સ્થિતિનું વિશ્લેષણ થઈ રહ્યું છે...',
+    whyMatters: 'તે કેમ મહત્વપૂર્ણ છે',
+    actions: 'ભલામણ કરેલ પગલાં',
+    askAI: 'આ માહિતી વિશે AI ને પૂછો',
+    aiOffline: 'AI સમજૂતી ઉપલબ્ધ નથી — ચકાસાયેલ વિશ્લેષણ બતાવવામાં આવે છે.',
+    insufficient: 'વિશ્વસનીય માહિતી તૈયાર કરવા માટે પૂરતો ખેતર ડેટા ઉપલબ્ધ નથી.',
+    errorMsg: 'ખેતરની માહિતી લોડ કરવામાં નિષ્ફળ.',
+    retry: 'ફરી પ્રયાસ કરો',
+    sourceLabels: {
+      SIMULATOR: 'સિમ્યુલેટર ડેટા',
+      SENSOR: 'લાઇવ સેન્સર ડેટા',
+      MANUAL: 'મેન્યુઅલ ડેટા',
+      NONE: 'ફક્ત વિશ્લેષણ',
+    },
+  },
+}
+
+function CoastalHealthCard({ farm, language = 'en', onAskAI }) {
+  const farmId = farm?.id
+  const latestReadingId = farm?.readings?.[0]?.id || 'none'
+  const latestRiskId = farm?.riskAssessments?.[0]?.id || 'none'
+  const ui = INSIGHT_UI[language] || INSIGHT_UI.en
+
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ['ai-insight', farmId, language, latestReadingId, latestRiskId],
+    queryFn: () => api.analytics.insight(farmId, language),
     enabled: !!farmId,
     staleTime: 5 * 60 * 1000,
-    retry: false,
+    retry: 1,
   })
 
   return (
     <div className="ai-insight-panel">
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.875rem' }}>
-        <span style={{ color: '#20D9C5', fontSize: '0.875rem' }}>✦</span>
-        <span className="section-label" style={{ color: '#20D9C5' }}>AI INSIGHT</span>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', marginBottom: '0.75rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <span style={{ color: '#20D9C5', fontSize: '0.875rem' }}>✦</span>
+          <span className="section-label" style={{ color: '#20D9C5' }}>AI INSIGHT</span>
+        </div>
+        {data?.priority && data.status !== 'INSUFFICIENT_DATA' && (
+          <RiskBadge level={data.priority} />
+        )}
       </div>
-      {isLoading && (
-        <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>Generating insight…</div>
+
+      {!farmId && (
+        <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', lineHeight: 1.55, margin: 0 }}>
+          {ui.insufficient}
+        </p>
       )}
-      {data && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          {data.summary && (
-            <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', lineHeight: 1.65, margin: 0 }}>
-              {data.summary}
-            </p>
-          )}
-          {data.recommendation && (
-            <div style={{ padding: '0.625rem 0.75rem', background: 'rgba(69,212,131,0.06)', border: '1px solid rgba(69,212,131,0.15)', borderRadius: 8 }}>
-              <div style={{ fontSize: '0.5625rem', fontWeight: 700, color: '#45D483', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: '0.25rem' }}>Recommended Action</div>
-              <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.6 }}>{data.recommendation}</p>
-            </div>
-          )}
-          {data.confidence != null && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{ fontSize: '0.6875rem', color: 'var(--text-muted)' }}>AI Confidence</span>
-              <div style={{ flex: 1, height: 3, background: 'var(--bg-elevated)', borderRadius: 99, overflow: 'hidden' }}>
-                <div style={{ height: '100%', background: '#20D9C5', width: `${data.confidence}%`, borderRadius: 99, transition: 'width 0.5s ease' }} />
-              </div>
-              <span style={{ fontFamily: 'monospace', fontSize: '0.75rem', color: '#20D9C5', fontWeight: 700 }}>{data.confidence}%</span>
-            </div>
-          )}
+
+      {farmId && isLoading && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
+          <Activity size={13} style={{ color: '#20D9C5', animation: 'spin 1s linear infinite' }} />
+          <span>{ui.analyzing}</span>
         </div>
       )}
-      {!isLoading && !data && (
-        <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', lineHeight: 1.6, margin: 0 }}>
-          Select a farm to generate an AI coastal health insight using Open-Source Local AI.
-        </p>
+
+      {farmId && isError && !isLoading && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8125rem', color: '#FF554D' }}>
+            <AlertCircle size={13} />
+            <span>{ui.errorMsg}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="btn-ghost"
+            style={{ alignSelf: 'flex-start', fontSize: '0.75rem', padding: '0.25rem 0.625rem' }}
+          >
+            {ui.retry}
+          </button>
+        </div>
+      )}
+
+      {farmId && !isLoading && !isError && data && (
+        <div className="grid grid-cols-1 sm:grid-cols-[1.15fr_1fr] gap-3 items-start">
+          {/* Left: Issue + Why it matters + Source/Timestamp */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', minWidth: 0 }}>
+            <div>
+              <div style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.3 }}>
+                {data.title}
+              </div>
+              {data.farm?.farmName && (
+                <div style={{ fontSize: '0.6875rem', color: '#20D9C5', fontWeight: 600, marginTop: 2 }}>
+                  {data.farm.farmName}{data.farm.district ? ` · ${data.farm.district}` : ''}
+                </div>
+              )}
+            </div>
+
+            <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
+              {data.whatHappened}
+            </p>
+
+            {data.whyItMatters && (
+              <div style={{ fontSize: '0.71875rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
+                <span style={{ fontWeight: 700, color: 'var(--text-secondary)' }}>{ui.whyMatters}: </span>
+                {data.whyItMatters}
+              </div>
+            )}
+
+            {!data.aiAvailable && data.status === 'OK' && (
+              <div style={{ fontSize: '0.6875rem', color: '#F5B942', lineHeight: 1.35 }}>
+                ⚠ {ui.aiOffline}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.375rem', paddingTop: '0.375rem', borderTop: '1px solid var(--border-subtle)' }}>
+              <span style={{
+                fontSize: '0.5625rem', fontWeight: 700, letterSpacing: '0.06em',
+                padding: '2px 6px', borderRadius: 4,
+                background: data.isSimulated ? 'rgba(245,185,66,0.12)' : 'rgba(32,217,197,0.1)',
+                color: data.isSimulated ? '#F5B942' : '#20D9C5',
+              }}>
+                {ui.sourceLabels[data.readingSource] || ui.sourceLabels.NONE}{data.isStale ? ' · STALE' : ''}
+              </span>
+              {data.lastUpdated && (
+                <span style={{ fontSize: '0.6875rem', color: 'var(--text-muted)' }}>
+                  {formatTime(data.lastUpdated)}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Right: Recommended actions + Ask AI CTA */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', minWidth: 0 }}>
+            {Array.isArray(data.actions) && data.actions.length > 0 && (
+              <div style={{ padding: '0.5rem 0.625rem', background: 'rgba(69,212,131,0.06)', border: '1px solid rgba(69,212,131,0.15)', borderRadius: 8 }}>
+                <div style={{ fontSize: '0.5625rem', fontWeight: 700, color: '#45D483', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
+                  {ui.actions}
+                </div>
+                <ul style={{ margin: 0, paddingLeft: '0.95rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                  {data.actions.slice(0, 3).map((act, i) => (
+                    <li key={i} style={{ fontSize: '0.71875rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                      {act}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {onAskAI && (
+              <button
+                type="button"
+                onClick={() => onAskAI(data.suggestedQuestion)}
+                className="btn-ghost"
+                style={{
+                  width: '100%', justifyContent: 'center', gap: '0.375rem',
+                  fontSize: '0.75rem', padding: '0.4rem 0.625rem',
+                  borderColor: 'rgba(32,217,197,0.25)', color: '#20D9C5',
+                }}
+              >
+                <Cpu size={12} />
+                <span>{ui.askAI}</span>
+                <ArrowUpRight size={11} />
+              </button>
+            )}
+          </div>
+        </div>
       )}
     </div>
   )
@@ -422,6 +569,24 @@ export default function Dashboard() {
   const { data: farms = [], isLoading } = useFarms()
   const [addOpen, setAddOpen]           = useState(false)
   const [selectedFarmId, setSelectedFarmId] = useState(null)
+  const [language, setLanguage] = useState(() => {
+    try { return localStorage.getItem('salinity-shield-lang') || 'en' } catch { return 'en' }
+  })
+
+  useEffect(() => {
+    const onLangEvent = (e) => {
+      if (e?.detail) setLanguage(e.detail)
+    }
+    const onStorage = (e) => {
+      if (e.key === 'salinity-shield-lang' && e.newValue) setLanguage(e.newValue)
+    }
+    window.addEventListener('advisory-language-change', onLangEvent)
+    window.addEventListener('storage', onStorage)
+    return () => {
+      window.removeEventListener('advisory-language-change', onLangEvent)
+      window.removeEventListener('storage', onStorage)
+    }
+  }, [])
 
   // most critical farm for AI insight
   const mostCritical = farms
@@ -434,29 +599,30 @@ export default function Dashboard() {
 
   const activeAlerts = farms.reduce((n, f) => n + (f.alerts?.filter(a => a.status === 'ACTIVE').length || 0), 0)
 
-  const insightFarmId = selectedFarmId || mostCritical?.id
+  const insightFarmId = selectedFarmId || mostCritical?.id || farms[0]?.id
+  const insightFarm = farms.find(f => f.id === insightFarmId) || null
 
   return (
     <div
       style={{
-        padding: '1.5rem',
+        padding: '1.125rem 1.25rem',
         minHeight: '100vh',
         background: 'radial-gradient(ellipse at 15% 40%, rgba(69,212,131,0.035) 0%, transparent 55%), radial-gradient(ellipse at 85% 10%, rgba(32,217,197,0.025) 0%, transparent 45%)',
       }}
       className="page-enter"
     >
       {/* ── Header ─────────────────────────────────────────────────────────── */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.5rem', gap: '1rem', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.875rem', gap: '1rem', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.875rem' }}>
           <div style={{
-            width: 44, height: 44, borderRadius: 12, flexShrink: 0,
+            width: 40, height: 40, borderRadius: 12, flexShrink: 0,
             background: 'rgba(69,212,131,0.1)', border: '1px solid rgba(69,212,131,0.2)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}>
-            <Waves size={20} style={{ color: '#45D483' }} />
+            <Waves size={18} style={{ color: '#45D483' }} />
           </div>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
               <h1 style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.03em' }}>Salinity Shield AI</h1>
               <GraniteStatusBadge />
             </div>
@@ -473,13 +639,13 @@ export default function Dashboard() {
 
       {/* ── Situation Hero ──────────────────────────────────────────────────── */}
       {!isLoading && (
-        <div style={{ marginBottom: '1.25rem' }}>
+        <div style={{ marginBottom: '0.875rem' }}>
           <SituationHero farms={farms} onNavigate={navigate} />
         </div>
       )}
 
       {/* ── Stats strip ────────────────────────────────────────────────────── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '0.625rem', marginBottom: '1.25rem' }}>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-3.5">
         {[
           { label: 'Total Farms', value: farms.length, color: '#45D483', icon: MapPin },
           { label: 'At Risk', value: farms.filter(f => ['HIGH','CRITICAL'].includes(f.riskAssessments?.[0]?.riskLevel)).length, color: '#FF554D', icon: AlertTriangle },
@@ -488,20 +654,24 @@ export default function Dashboard() {
         ].map(s => {
           const Icon = s.icon
           return (
-            <div key={s.label} className="stat-strip-item">
-              <Icon size={14} style={{ color: s.color, marginBottom: 2 }} />
-              <div className="stat-strip-value" style={{ color: s.color }}>{s.value}</div>
-              <div className="stat-strip-label">{s.label}</div>
+            <div key={s.label} className="stat-strip-item" style={{ padding: '0.75rem 1rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
+                <Icon size={16} style={{ color: s.color, flexShrink: 0 }} />
+                <div>
+                  <div className="stat-strip-value" style={{ color: s.color, lineHeight: 1.1 }}>{s.value}</div>
+                  <div className="stat-strip-label">{s.label}</div>
+                </div>
+              </div>
             </div>
           )
         })}
       </div>
 
-      {/* ── Map + Right Sidebar ─────────────────────────────────────────────── */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: '1rem', marginBottom: '1.25rem', alignItems: 'start' }}>
+      {/* ── Map + Right Intelligence (56% / 44%) ───────────────────────────── */}
+      <div className="grid grid-cols-1 lg:grid-cols-[56fr_44fr] gap-3.5 mb-4 items-stretch">
         {/* Map */}
-        <div className="card" style={{ height: 420, overflow: 'hidden', position: 'relative' }}>
-          <div style={{ position: 'absolute', top: '0.75rem', left: '0.75rem', zIndex: 10, display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
+        <div className="card min-h-[380px] lg:h-full" style={{ overflow: 'hidden', position: 'relative' }}>
+          <div style={{ position: 'absolute', top: '0.75rem', left: '3.25rem', zIndex: 10, pointerEvents: 'none', display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
             <span style={{ fontSize: '0.5625rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: '#45D483', background: 'rgba(9,26,21,0.85)', padding: '3px 8px', borderRadius: 999, border: '1px solid rgba(69,212,131,0.2)', backdropFilter: 'blur(4px)' }}>◈ LIVE RISK MAP</span>
           </div>
           <LeafletRiskMap
@@ -509,27 +679,31 @@ export default function Dashboard() {
             selectedFarm={selectedFarmId}
             onFarmSelect={(id) => setSelectedFarmId(id)}
             onViewDetails={(id) => navigate(`/farms/${id}`)}
-            style={{ height: '100%', width: '100%', borderRadius: 12 }}
+            style={{ height: '100%', minHeight: 380, width: '100%', borderRadius: 12 }}
           />
         </div>
 
         {/* Right sidebar panels */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', minWidth: 0 }}>
           {/* AI Insight */}
-          {insightFarmId && <CoastalHealthCard farmId={insightFarmId} />}
+          <CoastalHealthCard
+            farm={insightFarm}
+            language={language}
+            onAskAI={(question) => navigate('/advisory', { state: { farmId: insightFarmId, question } })}
+          />
 
           {/* Farm Health */}
-          <div className="card" style={{ padding: '1.125rem' }}>
+          <div className="card" style={{ padding: '0.875rem 1rem' }}>
             <FarmHealthPanel farms={farms} />
           </div>
 
           {/* Quick nav */}
-          <div className="card" style={{ padding: '1rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
+          <div className="card" style={{ padding: '0.875rem 1rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
               <BarChart2 size={13} style={{ color: '#45D483' }} />
               <span className="section-label" style={{ color: '#45D483' }}>QUICK ACCESS</span>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+            <div className="grid grid-cols-2 gap-1.5">
               {[
                 { icon: TrendingUp,   label: 'Salinity Forecast', path: '/forecast',       color: '#A78BFA' },
                 { icon: FlaskConical, label: 'What-If Simulator',  path: '/what-if',        color: '#20D9C5' },
@@ -540,13 +714,13 @@ export default function Dashboard() {
                 return (
                   <button key={item.path}
                     onClick={() => navigate(item.path)}
-                    style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', width: '100%', background: 'none', border: 'none', cursor: 'pointer', padding: '0.5rem 0.375rem', borderRadius: 7, textAlign: 'left', transition: 'background 0.1s' }}
+                    style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', width: '100%', background: 'none', border: 'none', cursor: 'pointer', padding: '0.375rem 0.375rem', borderRadius: 7, textAlign: 'left', transition: 'background 0.1s' }}
                     onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-elevated)'}
                     onMouseLeave={e => e.currentTarget.style.background = 'none'}
                   >
-                    <Icon size={13} style={{ color: item.color, flexShrink: 0 }} />
-                    <span style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>{item.label}</span>
-                    <ChevronRight size={11} style={{ color: 'var(--text-muted)', marginLeft: 'auto' }} />
+                    <Icon size={12} style={{ color: item.color, flexShrink: 0 }} />
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.label}</span>
+                    <ChevronRight size={10} style={{ color: 'var(--text-muted)', marginLeft: 'auto', flexShrink: 0 }} />
                   </button>
                 )
               })}
@@ -557,8 +731,8 @@ export default function Dashboard() {
 
       {/* ── Farm cards grid ─────────────────────────────────────────────────── */}
       {farms.length > 0 && (
-        <div style={{ marginBottom: '1.25rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.875rem' }}>
+        <div style={{ marginBottom: '1rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <Leaf size={13} style={{ color: '#45D483' }} />
               <span className="section-label" style={{ color: '#45D483' }}>FARM INTELLIGENCE</span>
@@ -567,7 +741,7 @@ export default function Dashboard() {
               View All <ChevronRight size={12} />
             </button>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '0.875rem' }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             {farms.slice(0, 4).map(farm => (
               <FarmCard key={farm.id} farm={farm} onNavigate={navigate} />
             ))}

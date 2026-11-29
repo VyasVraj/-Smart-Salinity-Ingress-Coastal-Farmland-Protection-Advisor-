@@ -19,8 +19,10 @@ export default function AIAdvisoryPage() {
   const location = useLocation()
   const { data: farms = [] } = useFarms()
   const { data: aiHealth } = useQuery({ queryKey: ['ai-health'], queryFn: api.analytics.aiHealth, refetchInterval: 30_000 })
-  const [language, setLanguage] = useState('en')
-  const [farmId, setFarmId] = useState('')
+  const [language, setLanguage] = useState(() => {
+    try { return localStorage.getItem('salinity-shield-lang') || 'en' } catch { return 'en' }
+  })
+  const [farmId, setFarmId] = useState(() => location.state?.farmId || '')
   const activeFarmId = farmId || farms[0]?.id || ''
   const activeFarm   = farms.find(f => f.id === activeFarmId)
   const risk    = activeFarm?.riskAssessments?.[0]

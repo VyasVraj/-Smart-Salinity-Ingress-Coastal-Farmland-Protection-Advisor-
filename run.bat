@@ -14,6 +14,18 @@ if not exist "server\.env" (
   echo.
 )
 
+echo Starting Ollama Local AI Server (port 11434)...
+where ollama >nul 2>&1
+if %errorlevel%==0 (
+  netstat -ano | findstr ":11434" >nul 2>&1
+  if errorlevel 1 (
+    start "Salinity Shield - Ollama" /min cmd /c "ollama serve"
+    timeout /t 2 /nobreak >nul
+  )
+) else (
+  echo [INFO] Ollama CLI not found in PATH. Backend will use fallback mode if Ollama is unavailable.
+)
+
 echo Starting Backend Server (port 5000)...
 start "Salinity Shield - Backend" cmd /k "cd /d %~dp0server && echo Starting backend... && node src/server.js"
 

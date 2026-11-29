@@ -9,16 +9,16 @@ import { AIProvider } from './AIProvider.js'
 import { aiConfig } from './aiConfig.js'
 import { getModelInfo } from './modelRegistry.js'
 
-function classifyOllamaError(err) {
+function classifyOllamaError(err, baseUrl = aiConfig.ollama.baseUrl, model = aiConfig.ollama.model, timeoutMs = aiConfig.timeoutMs) {
   const msg = err?.message || String(err)
   if (err?.name === 'AbortError' || msg.includes('timed out')) {
-    return { type: 'TIMEOUT', message: `Ollama request timed out after ${aiConfig.timeoutMs}ms` }
+    return { type: 'TIMEOUT', message: `Ollama request timed out after ${timeoutMs}ms` }
   }
   if (msg.includes('ECONNREFUSED') || msg.includes('fetch failed') || msg.includes('ENOTFOUND')) {
-    return { type: 'UNREACHABLE', message: `Cannot reach Ollama at ${aiConfig.ollama.baseUrl}` }
+    return { type: 'UNREACHABLE', message: `Cannot reach Ollama at ${baseUrl}. Start Ollama with: ollama serve` }
   }
   if (msg.includes('(404)') || msg.includes('not found')) {
-    return { type: 'MODEL_NOT_FOUND', message: `Model "${aiConfig.ollama.model}" not found in Ollama. Run: ollama pull ${aiConfig.ollama.model}` }
+    return { type: 'MODEL_NOT_FOUND', message: `Model "${model}" not found in Ollama. Run: ollama pull ${model}` }
   }
   return { type: 'PROVIDER_ERROR', message: msg.slice(0, 300) }
 }
@@ -67,12 +67,12 @@ export class OllamaProvider extends AIProvider {
         installedModels: models,
         details: modelAvailable
           ? `Ollama online with model ${this.model}`
-          : `Ollama online, but model "${this.model}" is not pulled yet`,
+          : `Ollama online, but model "${this.model}" is not pulled yet. Run: ollama pull ${this.model}`,
         latencyMs: Date.now() - start,
       }
     } catch (err) {
       clearTimeout(timer)
-      const classified = classifyOllamaError(err)
+      const classified = classifyOllamaError(err, this.baseUrl, this.model, 5000)
       return {
         ok: false,
         provider: 'ollama',
@@ -133,7 +133,7 @@ export class OllamaProvider extends AIProvider {
       }
       return { success: true, text, provider: 'ollama', model: this.model, latencyMs: Date.now() - start }
     } catch (err) {
-      const classified = classifyOllamaError(err)
+      const classified = classifyOllamaError(err, this.baseUrl, this.model, options.timeoutMs || this.timeoutMs)
       return { success: false, text: '', provider: 'ollama', model: this.model, latencyMs: Date.now() - start, error: classified.message, errorType: classified.type }
     }
   }
@@ -157,7 +157,7 @@ export class OllamaProvider extends AIProvider {
       }
       return { success: true, text, provider: 'ollama', model: this.model, latencyMs: Date.now() - start }
     } catch (err) {
-      const classified = classifyOllamaError(err)
+      const classified = classifyOllamaError(err, this.baseUrl, this.model, options.timeoutMs || this.timeoutMs)
       return { success: false, text: '', provider: 'ollama', model: this.model, latencyMs: Date.now() - start, error: classified.message, errorType: classified.type }
     }
   }
@@ -184,7 +184,7 @@ export class OllamaProvider extends AIProvider {
       const parsed = JSON.parse(jsonMatch[0])
       return { success: true, data: parsed, raw, provider: 'ollama', model: this.model, latencyMs: Date.now() - start }
     } catch (err) {
-      const classified = classifyOllamaError(err)
+      const classified = classifyOllamaError(err, this.baseUrl, this.model, options.timeoutMs || this.timeoutMs)
       return { success: false, data: null, raw: '', provider: 'ollama', model: this.model, latencyMs: Date.now() - start, error: classified.message, errorType: classified.type }
     }
   }

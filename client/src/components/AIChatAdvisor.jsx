@@ -48,16 +48,26 @@ function makeWelcomeMessage(lang, farmName) {
 }
 
 export function AIChatAdvisor({ farmId, farmName, externalQuestion, language: controlledLanguage, onLanguageChange }) {
-  const [internalLanguage, setInternalLanguage] = useState('en')
+  const [internalLanguage, setInternalLanguage] = useState(() => {
+    try { return localStorage.getItem('salinity-shield-lang') || 'en' } catch { return 'en' }
+  })
   const language = controlledLanguage !== undefined ? controlledLanguage : internalLanguage
   const setLanguage = (newLang) => {
     setInternalLanguage(newLang)
+    try {
+      localStorage.setItem('salinity-shield-lang', newLang)
+      window.dispatchEvent(new CustomEvent('advisory-language-change', { detail: newLang }))
+    } catch {}
     onLanguageChange?.(newLang)
   }
   const [messages, setMessages] = useState(() => [makeWelcomeMessage(language, farmName)])
   const [input, setInput] = useState('')
+  const [isClearing, setIsClearing] = useState(false)
+  const [clearError, setClearError] = useState(null)
   const bottomRef = useRef(null)
   const lastExternalRef = useRef(null)
+  const generationRef = useRef(0)
+  const abortControllerRef = useRef(null)
 
   const lang = LANG_CONFIG[language] || LANG_CONFIG.en
 
@@ -65,8 +75,10 @@ export function AIChatAdvisor({ farmId, farmName, externalQuestion, language: co
   useEffect(() => {
     if (!farmId) return
     let active = true
+    const reqGen = generationRef.current
+    setClearError(null)
     api.chat.history(farmId).then((res) => {
-      if (!active) return
+      if (!active || reqGen !== generationRef.current) return
       const prior = (res?.messages || []).map(m => ({
         role: m.role,
         content: m.content,
@@ -83,15 +95,17 @@ export function AIChatAdvisor({ farmId, farmName, externalQuestion, language: co
   }, [language, farmName])
 
   const mutation = useMutation({
-    mutationFn: (data) => api.chat.ask(data),
-    onSuccess: (data) => {
+    mutationFn: ({ payload, signal }) => api.chat.ask(payload, signal),
+    onSuccess: (data, variables) => {
+      if (variables.reqGen !== generationRef.current) return
       setMessages(prev => [...prev, {
         role: 'assistant',
         content: data.answer,
         isDemo: data.isDemo,
       }])
     },
-    onError: (err) => {
+    onError: (err, variables) => {
+      if (err?.name === 'AbortError' || variables?.reqGen !== generationRef.current) return
       setMessages(prev => [...prev, {
         role: 'assistant',
         content: `Error: ${err.message}`,
@@ -108,9 +122,43 @@ export function AIChatAdvisor({ farmId, farmName, externalQuestion, language: co
   const send = (text) => {
     const q = (text || input).trim()
     if (!q || !farmId) return
+    setClearError(null)
+    abortControllerRef.current?.abort()
+    const controller = new AbortController()
+    abortControllerRef.current = controller
+    const reqGen = generationRef.current
     setMessages(prev => [...prev, { role: 'user', content: q }])
     setInput('')
-    mutation.mutate({ farmId, question: q, language })
+    mutation.mutate({ payload: { farmId, question: q, language }, signal: controller.signal, reqGen })
+  }
+
+  const handleClear = async () => {
+    if (isClearing) return
+    setClearError(null)
+
+    // Step 1: Stop ongoing requests & invalidate any pending response
+    generationRef.current += 1
+    abortControllerRef.current?.abort()
+    abortControllerRef.current = null
+    mutation.reset()
+
+    if (!farmId) {
+      setInput('')
+      setMessages([makeWelcomeMessage(language, farmName)])
+      return
+    }
+
+    // Step 2: Clear persistent conversation history on backend before confirming reset
+    setIsClearing(true)
+    try {
+      await api.chat.reset(farmId)
+      setInput('')
+      setMessages([makeWelcomeMessage(language, farmName)])
+    } catch (err) {
+      setClearError(err?.message || 'Failed to clear conversation history.')
+    } finally {
+      setIsClearing(false)
+    }
   }
 
   // BUG-013 fix: listen for sidebar Suggested Questions & CommandBar externalQuestion
@@ -146,15 +194,14 @@ export function AIChatAdvisor({ farmId, farmName, externalQuestion, language: co
           <button
             type="button"
             title="Start new conversation"
-            onClick={() => {
-              if (farmId) api.chat.reset(farmId).catch(() => {})
-              setMessages([makeWelcomeMessage(language, farmName)])
-            }}
+            disabled={isClearing}
+            onClick={handleClear}
             style={{
               display: 'inline-flex', alignItems: 'center', gap: '0.25rem',
               padding: '0.25rem 0.5rem', borderRadius: 4, fontSize: '0.75rem',
               background: 'var(--bg-elevated)', color: 'var(--text-muted)',
-              border: '1px solid var(--border)', cursor: 'pointer', marginRight: '0.25rem',
+              border: '1px solid var(--border)', cursor: isClearing ? 'wait' : 'pointer',
+              opacity: isClearing ? 0.6 : 1, marginRight: '0.25rem',
             }}
           >
             <RotateCcw size={12} /> Clear
@@ -181,6 +228,16 @@ export function AIChatAdvisor({ farmId, farmName, externalQuestion, language: co
           ))}
         </div>
       </div>
+
+      {/* Clear error banner (if backend reset failed) */}
+      {clearError && (
+        <div style={{ padding: '0.5rem 0.75rem', background: 'rgba(228,87,86,0.1)', borderBottom: '1px solid rgba(228,87,86,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', fontSize: '0.75rem', color: 'var(--risk-high)' }}>
+          <span>Could not clear history: {clearError}</span>
+          <button type="button" onClick={handleClear} style={{ background: 'none', border: '1px solid currentColor', borderRadius: 4, padding: '2px 8px', color: 'inherit', cursor: 'pointer', fontSize: '0.7rem' }}>
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Messages */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">

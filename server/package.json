@@ -14,7 +14,9 @@
     "db:migrate": "npx prisma migrate deploy",
     "test:risk": "node src/tests/riskEngine.test.js",
     "test:migration": "node src/tests/migrationRegression.test.mjs",
-    "test:ai": "node src/tests/aiProviderTest.mjs"
+    "test:ai": "node src/tests/aiProviderTest.mjs",
+    "test:advisor": "node src/tests/chatAdvisorDomain.test.mjs",
+    "test:insight": "node src/tests/insightService.test.mjs"
   },
   "dependencies": {
     "@fastify/cors": "^9.0.1",

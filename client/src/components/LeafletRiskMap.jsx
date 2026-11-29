@@ -118,17 +118,17 @@ function buildPopupHTML(farm) {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export default function LeafletRiskMap({ farms, selectedFarm, onFarmSelect, onViewDetails }) {
+export default function LeafletRiskMap({ farms, selectedFarm, onFarmSelect, onViewDetails, style }) {
   const containerRef = useRef(null)   // DOM node for the map
   const mapRef       = useRef(null)   // L.Map instance
   const markersRef   = useRef({})     // { [farmId]: L.Marker }
 
   // ── Initialise map once ──────────────────────────────────────────────────────
   useEffect(() => {
-    if (mapRef.current) return            // already created
-    if (!containerRef.current) return
+    const el = containerRef.current
+    if (mapRef.current || !el) return
 
-    const map = L.map(containerRef.current, {
+    const map = L.map(el, {
       center:          GUJARAT_CENTER,
       zoom:            DEFAULT_ZOOM,
       zoomControl:     true,
@@ -142,7 +142,32 @@ export default function LeafletRiskMap({ farms, selectedFarm, onFarmSelect, onVi
 
     mapRef.current = map
 
+    // Ensure Leaflet measures final layout dimensions after initial paint
+    const rafId = requestAnimationFrame(() => {
+      if (mapRef.current) mapRef.current.invalidateSize({ animate: false })
+    })
+
+    // Sync Leaflet viewport whenever CSS Grid / parent container or window resizes
+    let lastW = el.clientWidth
+    let lastH = el.clientHeight
+    let observer = null
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver((entries) => {
+        const entry = entries[0]
+        if (!entry || !mapRef.current) return
+        const { width, height } = entry.contentRect
+        if (width > 0 && height > 0 && (Math.abs(width - lastW) > 1 || Math.abs(height - lastH) > 1)) {
+          lastW = width
+          lastH = height
+          mapRef.current.invalidateSize({ animate: false })
+        }
+      })
+      observer.observe(el)
+    }
+
     return () => {
+      cancelAnimationFrame(rafId)
+      observer?.disconnect()
       map.remove()
       mapRef.current  = null
       markersRef.current = {}
@@ -249,7 +274,7 @@ export default function LeafletRiskMap({ farms, selectedFarm, onFarmSelect, onVi
   return (
     <div
       ref={containerRef}
-      style={{ width: '100%', height: 440, borderRadius: 8, overflow: 'hidden', zIndex: 0 }}
+      style={{ width: '100%', height: 440, borderRadius: 8, overflow: 'hidden', zIndex: 0, ...style }}
     />
   )
 }

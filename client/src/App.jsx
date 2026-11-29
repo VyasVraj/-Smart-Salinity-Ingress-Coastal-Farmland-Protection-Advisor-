@@ -259,6 +259,7 @@ function Sidebar({ theme, onToggleTheme, collapsed, onToggleCollapse, mobileOpen
       {/* Mobile backdrop */}
       {mobileOpen && (
         <div
+          className="md:hidden"
           style={{ position: 'fixed', inset: 0, zIndex: 199, background: 'rgba(2,11,18,0.6)', backdropFilter: 'blur(2px)' }}
           onClick={onCloseMobile}
         />
@@ -423,9 +424,10 @@ function TopBar({ onOpenCommand, onToggleMobile }) {
     }}>
       {/* Mobile menu toggle */}
       <button
+        type="button"
+        className="flex md:hidden items-center justify-center"
         onClick={onToggleMobile}
         style={{
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
           background: 'none', border: '1px solid var(--border)',
           borderRadius: 8, padding: '0.375rem', cursor: 'pointer',
           color: 'var(--text-muted)',
@@ -518,10 +520,20 @@ function AppShell() {
         e.preventDefault()
         setCmdOpen(v => !v)
       }
-      if (e.key === 'Escape') setCmdOpen(false)
+      if (e.key === 'Escape') {
+        setCmdOpen(false)
+        setMobileOpen(false)
+      }
+    }
+    const onResize = () => {
+      if (window.innerWidth >= 768) setMobileOpen(false)
     }
     window.addEventListener('keydown', handler)
-    return () => window.removeEventListener('keydown', handler)
+    window.addEventListener('resize', onResize)
+    return () => {
+      window.removeEventListener('keydown', handler)
+      window.removeEventListener('resize', onResize)
+    }
   }, [])
 
   return (

@@ -16,10 +16,11 @@ export const isDemoMode = () => _demoMode
 export const setDemoMode = (v) => { _demoMode = v }
 
 async function request(path, options = {}) {
+  const defaultHeaders = options.body !== undefined ? { 'Content-Type': 'application/json' } : {}
   const res = await fetch(`${API_BASE}${path}`, {
     credentials: 'include',
-    headers: { 'Content-Type': 'application/json', ...options.headers },
     ...options,
+    headers: { ...defaultHeaders, ...options.headers },
   })
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: res.statusText }))
@@ -287,8 +288,8 @@ export const api = {
   chat: {
     history: (farmId) => withFallback(() => request(`/chat/${farmId}/history`), () => ({ farmId, messages: [] })),
     reset:   (farmId) => request(`/chat/${farmId}/history`, { method: 'DELETE' }),
-    ask: (data) => withFallback(
-      () => request('/chat', { method: 'POST', body: JSON.stringify(data) }),
+    ask: (data, signal) => withFallback(
+      () => request('/chat', { method: 'POST', body: JSON.stringify(data), ...(signal ? { signal } : {}) }),
       () => ({ answer: `[DEMO MODE] Backend is not connected. Question received: "${data.question}"\n\nTo get real AI answers, start the backend server and ensure PostgreSQL is running.`, isDemo: true })
     ),
   },
@@ -301,6 +302,7 @@ export const api = {
     mapRisk:         ()               => withFallback(() => request('/map/risk'),                           demoMapRisk),
     scenarios:       ()               => withFallback(() => request('/what-if/scenarios'),                  () => ({ scenarios: [{ id: 'IMPROVE_IRRIGATION', label: 'Improve Irrigation', description: 'Demo' }, { id: 'SWITCH_CROP', label: 'Switch Crop', description: 'Demo' }, { id: 'IMPROVE_DRAINAGE', label: 'Improve Drainage', description: 'Demo' }, { id: 'COMBINED', label: 'Combined', description: 'Demo' }] })),
     healthSummary:   (farmId)         => withFallback(() => request(`/farms/${farmId}/health-summary`),     () => demoHealthSummary(farmId)),
+    insight:         (farmId, lang = 'en') => request(`/farms/${farmId}/insight?lang=${encodeURIComponent(lang)}`),
     aiHealth:        ()               => withFallback(() => request('/ai/health'),                           () => ({ configured: false, ok: false, status: 'unavailable', provider: 'ollama', model: 'not set' })),
   },
 

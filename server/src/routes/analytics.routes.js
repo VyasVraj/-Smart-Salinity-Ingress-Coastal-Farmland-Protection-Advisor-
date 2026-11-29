@@ -13,6 +13,7 @@ import { computeForecast } from '../engine/forecastEngine.js'
 import { runScenario, SCENARIOS } from '../engine/whatIfEngine.js'
 import { explainRisk } from '../engine/riskExplainer.js'
 import { generateChatAI } from '../ai/aiService.js'
+import { getFarmInsight } from '../ai/insightService.js'
 import { authenticate, canAccessFarm } from '../auth/authService.js'
 
 export async function analyticsRoutes(fastify) {
@@ -293,5 +294,23 @@ export async function analyticsRoutes(fastify) {
     }
 
     return { features, regionalSummary: Object.values(byDistrict) }
+  })
+
+  // ── GET /api/farms/:id/insight ────────────────────────────────────────────
+  fastify.get('/api/farms/:id/insight', { preHandler: authenticate() }, async (req, reply) => {
+    const { id } = req.params
+    const lang = ['en', 'hi', 'gu'].includes(req.query?.lang) ? req.query.lang : 'en'
+
+    const farm = await prisma.farm.findUnique({ where: { id } })
+    if (!farm) return reply.code(404).send({ error: 'Farm not found' })
+    if (!canAccessFarm(farm, req.user)) return reply.code(403).send({ error: 'Forbidden' })
+
+    const [recentReadings, latestRisk, activeAlertsCount] = await Promise.all([
+      prisma.salinityReading.findMany({ where: { farmId: id }, orderBy: { timestamp: 'desc' }, take: 2 }),
+      prisma.riskAssessment.findFirst({ where: { farmId: id }, orderBy: { createdAt: 'desc' } }),
+      prisma.alert.count({ where: { farmId: id, status: 'ACTIVE' } }),
+    ])
+
+    return getFarmInsight({ farm, recentReadings, latestRisk, activeAlertsCount, language: lang })
   })
 }
