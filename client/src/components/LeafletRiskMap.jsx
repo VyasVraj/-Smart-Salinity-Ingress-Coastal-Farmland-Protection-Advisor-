@@ -118,7 +118,7 @@ function buildPopupHTML(farm) {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export default function LeafletRiskMap({ farms, selectedFarm, onFarmSelect, onViewDetails, style }) {
+export default function LeafletRiskMap({ farms, selectedFarm, onFarmSelect, onViewDetails, style, showPopup = true }) {
   const containerRef = useRef(null)   // DOM node for the map
   const mapRef       = useRef(null)   // L.Map instance
   const markersRef   = useRef({})     // { [farmId]: L.Marker }
@@ -228,11 +228,13 @@ export default function LeafletRiskMap({ farms, selectedFarm, onFarmSelect, onVi
         const marker = L.marker(pos, {
           icon: makeIcon(farm.riskLevel, selectedFarm?.id === farm.id),
         })
-        marker.bindPopup(buildPopupHTML(farm), {
-          closeButton:   true,
-          maxWidth:      280,
-          className:     'salinity-popup',
-        })
+        if (showPopup) {
+          marker.bindPopup(buildPopupHTML(farm), {
+            closeButton:   true,
+            maxWidth:      280,
+            className:     'salinity-popup',
+          })
+        }
         marker.on('click', () => onFarmSelect(farm))
         marker.addTo(map)
         markersRef.current[farm.id] = marker
@@ -268,8 +270,8 @@ export default function LeafletRiskMap({ farms, selectedFarm, onFarmSelect, onVi
     const marker = markersRef.current[selectedFarm.id]
     if (!marker) return
     map.setView([selectedFarm.latitude, selectedFarm.longitude], Math.max(map.getZoom(), 12))
-    marker.openPopup()
-  }, [selectedFarm])
+    if (showPopup) marker.openPopup()
+  }, [selectedFarm, showPopup])
 
   return (
     <div

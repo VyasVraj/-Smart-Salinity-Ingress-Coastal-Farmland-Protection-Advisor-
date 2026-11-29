@@ -281,7 +281,6 @@ function Sidebar({ theme, onToggleTheme, collapsed, onToggleCollapse, mobileOpen
               <div style={{ fontSize: '0.625rem', color: 'var(--text-muted)', marginTop: 2, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
                 Coastal Farmland Advisor
               </div>
-              <div style={{ fontSize: '0.5rem', color: 'rgba(69,212,131,0.5)', marginTop: 1, letterSpacing: '0.08em', textTransform: 'uppercase' }}>Gujarat Hackathon 2026</div>
             </div>
           )}
         </div>
