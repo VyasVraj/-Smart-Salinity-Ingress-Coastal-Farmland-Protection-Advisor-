@@ -56,7 +56,7 @@ for (const f of serverJs) {
   const patterns = [
     /(?:\.emit\s*\(|emit\s*\(\s*io\s*,[^,]+,\s*)['"]([a-zA-Z0-9:_-]+)['"]/g,
     /emitEvent\s*\(\s*io\s*,\s*['"]([a-zA-Z0-9:_-]+)['"]/g,
-    /emitToFarm\s*\(\s*io\s*,[^,]+,\s*['"]([a-zA-Z0-9:_-]+)['"]/g,
+    /emitToFarm\s*\([^,]+,[^,]+,\s*['"]([a-zA-Z0-9:_-]+)['"]/g,
   ]
   for (const re of patterns) {
     for (const m of content.matchAll(re)) {

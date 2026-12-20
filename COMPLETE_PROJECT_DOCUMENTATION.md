@@ -254,12 +254,16 @@ flowchart TB
 7. `20261221_000002_full_auto_opt_in_and_audit_log`
 8. `20261221_000003_validation_and_lab_samples`
 9. `20261221_000004_notifications`
+10. `20261221_000005_refresh_tokens`
+11. `20261221_000006_eca_calibration_fields`
+12. `20261221_000007_privacy_consent_and_deletion`
 
 ```mermaid
 erDiagram
   User ||--o{ Farm : owns
   User ||--o{ ChatMessage : writes
   User ||--o{ NotificationLog : receives
+  User ||--o{ RefreshToken : holds
   Farm ||--o{ SalinityReading : records
   Farm ||--o{ RiskAssessment : has
   Farm ||--o{ AgentRun : executes
@@ -291,24 +295,14 @@ erDiagram
 
 # PART 10 — COMPLETE BACKEND API & REAL-TIME SPECIFICATION
 
-- **Total Fastify REST Routes:** `77` across `server.js` (`3`) and `routes/*.js` (`74`):
-  - `server.js` (`3`): `GET /api/health`, `GET /api/ai/health`, `GET /api/ai/test`
-  - `auth.routes.js` (`8`): `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `POST /api/auth/logout-all`, `GET /api/auth/me`, `PUT /api/auth/me/notifications`, `GET /api/notifications`
-  - `farm.routes.js` (`12`): `GET/POST /api/farms`, `GET/PUT/DELETE /api/farms/:id`, `GET /api/alerts`, `PUT /api/alerts/:id/resolve`, `GET /api/farms/:id/readings`, `GET /api/farms/:id/health-summary`, `GET /api/farms/:id/advisories`, `GET /api/farms/:id/alerts`, `GET /api/farms/:id/agent-runs`
-  - `reading.routes.js` (`1`): `POST /api/readings`
-  - `analytics.routes.js` (`7`): `GET /api/farms/:id/risk/explanation`, `GET /api/farms/:id/forecast`, `GET /api/farms/:id/decision-trace`, `POST /api/farms/:id/what-if`, `GET /api/what-if/scenarios`, `GET /api/map/risk`, `GET /api/farms/:id/insight`
-  - `chat.routes.js` (`3`): `GET/DELETE /api/chat/:farmId/history`, `POST /api/chat`
-  - `iot.routes.js` (`13`): `GET /api/iot/status`, `GET /api/iot/sensor-registry`, `GET/POST /api/iot/devices`, `GET /api/farms/:id/devices`, `POST /api/iot/devices/:deviceId/rotate-key`, `PUT /api/iot/devices/:deviceId/revoke`, `PUT /api/iot/devices/:deviceId/status`, `GET/POST /api/iot/devices/:deviceId/calibrations`, `POST /api/iot/devices/:deviceId/heartbeat`, `POST /api/iot/telemetry`, `POST /api/iot/lorawan/uplink`
-  - `demo.routes.js` (`2`): `POST /api/demo/reset` (`ADMIN`), `POST /api/demo/virtual-device-status`
-  - `automation.routes.js` (`18`): `GET /api/farms/:id/actuators`, `PUT /api/farms/:id/autonomy-mode`, `PUT /api/actuators/:id/override`, `POST /api/actions/:executionId/approve`, `POST /api/actions/:executionId/reject`, `GET /api/farms/:id/economics`, `GET /api/farms/:id/schemes`, `GET /api/farms/:id/plume-alerts`, `PUT /api/plume-alerts/:id/acknowledge`, `GET /api/farms/:id/sensor-health`, `PUT /api/sensor-health/:id/resolve`, `POST /api/farms/:id/scan-shc`, `GET /api/farms/:id/audit-report.pdf`, `GET/POST /api/farms/:id/rules`, `DELETE /api/farms/:id/rules/:ruleId`, `GET /api/knowledge`, `PUT /api/advisories/:id/review`
-  - `v2.routes.js` (`10`): `POST /api/v2/water-quality/assess`, `GET /api/v2/measurement-methodology`, `GET /api/v2/regional/interpolate`, `GET /api/v2/ml/status`, `GET/POST /api/farms/:id/trials`, `GET /api/validation`, `PUT /api/validation/:id` (`AGRONOMIST`/`ADMIN`), `GET /api/farms/:id/lab-samples`, `POST /api/farms/:id/lab-samples/import`
+- **Total Fastify REST Routes:** `82` (`docs/openapi.json` exports `73` paths, `82` operations; `count-stats.mjs` counts `82` route registrations across `server.js` and `server/src/routes/*.js`).
 - **Total Unique Socket.IO Events (`19`):** `action:approval_required`, `action:executed`, `action:rejected`, `actuator:command`, `actuator:updated`, `agent:completed`, `agent:failed`, `agent:started`, `alert:created`, `device:status`, `error`, `farm:autonomy_updated`, `orchestrator:completed`, `orchestrator:started`, `plume:acknowledged`, `plume:warning`, `reading:received`, `risk:assessed`, `sensor_health:resolved`.
 
 ---
 
 # PART 11 — FRONTEND PAGES AND USER WORKFLOWS
 
-- **15 Lazy-Loaded Pages (`client/src/pages/`):** `LandingPage` (`/landing`), `LoginPage` (`/login`), `RegisterPage` (`/register`), `Dashboard` (`/`), `FarmsList` (`/farms`), `FarmDetail` (`/farms/:id`), `LiveMonitoring` (`/monitoring`), `AlertsPage` (`/alerts`), `AIAdvisoryPage` (`/advisory` + `/ai-advisory` redirect), `DecisionTracePage` (`/decision-trace`), `ForecastPage` (`/forecast`), `WhatIfPage` (`/what-if`), `HeatmapPage` (`/heatmap`), `IotDevicesPage` (`/iot-devices`), `SimulatorPage` (`/simulator`).
+- **16 Lazy-Loaded Pages (`client/src/pages/`):** `LandingPage` (`/landing`), `PrivacyPage` (`/privacy`), `LoginPage` (`/login`), `RegisterPage` (`/register`), `Dashboard` (`/`), `FarmsList` (`/farms`), `FarmDetail` (`/farms/:id`), `LiveMonitoring` (`/monitoring`), `AlertsPage` (`/alerts`), `AIAdvisoryPage` (`/advisory` + `/ai-advisory` redirect), `DecisionTracePage` (`/decision-trace`), `ForecastPage` (`/forecast`), `WhatIfPage` (`/what-if`), `HeatmapPage` (`/heatmap`), `IotDevicesPage` (`/iot-devices`), `SimulatorPage` (`/simulator`).
 - **Typical Farmer Journey:** Register/Login -> View Dashboard KPIs & Live Risk Map -> Submit manual reading (or offline queued reading) or run Virtual Simulator -> Deterministic Risk Engine scores & creates Alert -> 6+2 AI Agents + NotificationService dispatch advice/SMS -> Farmer views Explainable Risk Score, asks AI Farm Advisor in EN/HI/GU (voice or text) with grounded KB citations, and approves/rejects actuation in Digital Twin.
 
 ---
@@ -331,18 +325,22 @@ erDiagram
 
 # PART 14 — TESTING AND PERFORMANCE
 
-- **Verified Server Test Suite (`cd server ; npm run test:all` — 11 suites, 0 failures):**
+- **Verified Server Test Suite (`cd server ; npm run test:all` — 15 suites, 0 failures):**
   - `riskEngine.test.js` (`21` passed)
   - `migrationRegression.test.mjs` (`9` passed)
   - `insightService.test.mjs` (`7` passed)
   - `chatAdvisorDomain.test.mjs` (`33` passed)
   - `automation.test.mjs` (`13` passed)
   - `fullAutomation.test.mjs` (`14` passed)
-  - `mlAndSupervisor.test.mjs` (`5` passed)
-  - `v2Engines.test.mjs` (`6` passed)
-  - `authSession.test.mjs` (`4` passed)
+  - `mlAndSupervisor.test.mjs` (`6` passed)
+  - `v2Engines.test.mjs` (`8` passed)
+  - `authSession.test.mjs` (`7` passed)
   - `notifications.test.mjs` (`3` passed)
+  - `staleData.test.mjs` (passed)
+  - `privacyRetention.test.mjs` (passed)
+  - `metricsAuth.test.mjs` (passed)
   - `e2e/pipelineSmoke.e2e.mjs` (passed)
+  - `e2e/socketIsolation.e2e.mjs` (passed)
 - **Additional Suites:**
   - `node server/src/tests/domainClassifier.eval.mjs`: `30/30` domain classification passed (**classifier accuracy only, NOT language generation quality**).
   - `node server/src/tests/langEval.mjs`: generation-quality eval (`SKIPPED` when Ollama is offline).
@@ -408,7 +406,35 @@ flowchart LR
 
 # PART 20 — FINAL PROJECT STATUS AND TECHNOLOGY SUMMARY
 
-- **Summary:** Salinity Shield AI is a **funding/showcase-ready software prototype with hardware-ready architecture** (`77` Fastify routes, `23` Prisma models, `9` migrations, `8` AI agent modules, `19` Socket.IO events, `15` lazy-loaded React pages, `15` server test files).
+- **Summary:** Salinity Shield AI is a **funding/showcase-ready software prototype with hardware-ready architecture** (`82` Fastify routes, `24` Prisma models, `12` migrations, `8` AI agent modules, `19` Socket.IO events, `16` lazy-loaded React pages / `18` routes, `19` server test files).
+
+## 2026-12-20 Hardening Update (Phases 0–7)
+
+| Area | Status | Notes |
+|---|---|---|
+| **Security** | `VERIFIED` | `jose` HS256 JWT, `RefreshToken` rotation + family reuse detection (`REFRESH_REUSE_DETECTED`), `scrypt$131072$8$1` + transparent legacy rehash, CSRF origin check, `/api/ai/test` (`ADMIN`), `/api/ai/health` & `/api/iot/status` authenticated, `/api/health` stripped to `{ status, time }`. |
+| **Real-time Isolation** | `VERIFIED` | Room-scoped `emitToFarm(io, farmId, ...)` (`farm:<id>` + `staff`), auto-join rooms on connect, `plume:warning` scoped to source & target farms, verified by `socketIsolation.e2e.mjs`. |
+| **Privacy & Consent** | `VERIFIED` | `User.consentAt`/`consentVersion`/`deletedAt`, required consent checkbox, `/privacy` notice (EN/HI/GU, draft pending legal review), `GET /api/auth/me/export`, `DELETE /api/auth/me`, retention cleanup (`365d` chat / `180d` logs), WhatsApp template fallback to SMS. |
+| **Observability & OpenAPI** | `VERIFIED` | `@fastify/swagger` + `/api/docs` + `docs/openapi.json` (`73` paths, `82` operations), `X-Request-Id` + secret redaction, optional Sentry lazy-load, Prometheus `GET /api/metrics` (`ADMIN` or `METRICS_TOKEN`), `perf/k6-readings.js` (`NOT RUN`). |
+| **Deployment** | `IMPLEMENTED / NOT RUN` | `docker-compose.prod.yml`, `Caddyfile`, `docs/DEPLOY_VPS.md` (`NOT DEPLOYED` from this repo); `.github/workflows/ci.yml` (`workflow defined; first run pending`). |
+| **AI Language Quality** | `NOT RUN (Live)` | `domainClassifier.eval.mjs` (`30/30` classifier accuracy, NOT generation quality); `langEval.mjs` generation eval `SKIPPED (provider offline)`. |
+| **ML Validity** | `EXPERIMENTAL` | `FUTURE_OUTCOME` non-circular default (`buildFutureRiskLabels`), circular `RISK_ENGINE` blocked by default (`evaluationValid: false`), `CANDIDATE_NOT_DEPLOYED`. |
+| **Scientific Validation** | `IMPLEMENTED / PENDING` | `POST /api/farms/:id/eca-calibration` (min 10 pairs), forecast 30d/90d horizon gating + 95% PI (`seasonalityModeled: false`), reference citations + `StandardsValidation` (`PENDING` expert sign-off), Salinity Evidence Report PDF. |
+| **IoT & Firmware** | `TEMPLATE / NOT RUN` | HTTP/MQTT/LoRaWAN software-tested; `esp32_salinity_node.ino` is `TEMPLATE - NOT HIL TESTED`; encrypted backup/restore verified (`backup-db.mjs` / `restore-db.mjs`). |
+
+## Remaining Real-World Work
+
+| Work Item | Owner | Status |
+|---|---|---|
+| Real single-borewell 14-day sensor pilot (`docs/PILOT_RUNBOOK.md`) | TBD | `PENDING` |
+| Agronomist sign-off of `StandardsValidation` (`icar_sodic_ph_cutoff`, `bis_c1_c4_wording`, etc.) | TBD | `PENDING` |
+| Paired lab-sample collection (`docs/templates/lab_samples_template.csv`) | TBD | `PENDING` |
+| SHC OCR evaluation on real Gujarat Soil Health Card images (`eval-shc-ocr.mjs`) | TBD | `PENDING` |
+| Live Ollama `qwen2.5:7b` generation-quality evaluation (`langEval.mjs`) | TBD | `PENDING` |
+| Live Twilio credentials & India TRAI DLT sender/template approval (`docs/NOTIFICATIONS.md`) | TBD | `PENDING` |
+| Live VPS deployment (`docker-compose.prod.yml` + `Caddyfile` + `docs/DEPLOY_VPS.md`) | TBD | `PENDING` |
+| Hardware-in-the-loop (HIL) ESP32 + relay interlock test (`firmware/HARDWARE_SAFETY.md`) | TBD | `PENDING` |
+| Legal review of the EN/HI/GU `/privacy` notice | TBD | `PENDING` |
 - **Status Labels:**
   - **Deterministic Risk, Policy, Economics, Plume, OCR, PDF, Auth/RBAC:** `IMPLEMENTED AND TESTED`
   - **AI Chatbot + RAG + EN/HI/GU Classifier & UI i18n:** `IMPLEMENTED AND TESTED` (`30/30` domain classifier accuracy; live Ollama generation quality `NOT RUN` when Ollama daemon offline)
