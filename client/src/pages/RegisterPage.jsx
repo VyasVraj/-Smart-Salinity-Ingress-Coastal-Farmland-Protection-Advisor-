@@ -12,6 +12,7 @@ export default function RegisterPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [preferredLanguage, setPreferredLanguage] = useState('en')
+  const [consent, setConsent] = useState(false)
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
@@ -20,7 +21,7 @@ export default function RegisterPage() {
     setError('')
     setSubmitting(true)
     try {
-      await register({ name: name.trim(), email: email.trim(), password, preferredLanguage })
+      await register({ name: name.trim(), email: email.trim(), password, preferredLanguage, consent })
       navigate('/')
     } catch (err) {
       setError(err.message || 'Registration failed')
@@ -69,7 +70,17 @@ export default function RegisterPage() {
               <option value="gu">Gujarati (ગુજરાતી)</option>
             </select>
           </div>
-          <button type="submit" disabled={submitting} className="btn-primary" style={{ justifyContent: 'center', width: '100%' }}>
+          <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', fontSize: '0.75rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+            <input type="checkbox" required checked={consent} onChange={e => setConsent(e.target.checked)} style={{ marginTop: 2 }} />
+            <span>
+              I agree to the{' '}
+              <Link to="/privacy" style={{ color: 'var(--accent-cyan)', textDecoration: 'underline' }}>
+                Privacy &amp; Data Notice
+              </Link>{' '}
+              (farm telemetry, readings, and optional alert phone).
+            </span>
+          </label>
+          <button type="submit" disabled={submitting || !consent} className="btn-primary" style={{ justifyContent: 'center', width: '100%' }}>
             <UserPlus size={15} /> {submitting ? 'Creating account…' : t('auth.createAccount', 'Create Account')}
           </button>
         </form>

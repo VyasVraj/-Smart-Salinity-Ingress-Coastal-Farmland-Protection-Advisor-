@@ -38,5 +38,17 @@
   "auth.email": "Email",
   "auth.password": "Password",
   "auth.name": "Full Name",
-  "auth.continueDemo": "Continue in Demo Mode"
+  "auth.continueDemo": "Continue in Demo Mode",
+  "privacy.title": "Privacy & Data Notice",
+  "privacy.draftBanner": "Draft Notice — Pending formal legal review before public pilot launch.",
+  "privacy.collectedTitle": "1. Data We Collect",
+  "privacy.collectedBody": "Account profile (name, email, preferred language, optional phone number for SMS/WhatsApp alerts), farm profile (district, GPS coordinates, crop, soil texture), soil/groundwater sensor & manual readings, and AI Farm Advisor chat history.",
+  "privacy.purposeTitle": "2. Purpose of Processing",
+  "privacy.purposeBody": "To compute deterministic salinity risk scores, deliver localized agricultural advisories, send opted-in salinity alerts, and support farmer-approved irrigation/drainage actions.",
+  "privacy.retentionTitle": "3. Data Retention",
+  "privacy.retentionBody": "AI chat messages are retained for 365 days and notification logs for 180 days by default, after which automated retention cleanup removes expired records.",
+  "privacy.thirdPartyTitle": "4. Third-Party Services",
+  "privacy.thirdPartyBody": "Local AI inference runs on self-hosted Ollama (no external LLM cloud transmission). If SMS/WhatsApp alerts are enabled, Twilio receives your phone number and alert message. Open-Meteo receives farm coordinates only when weather pre-emption is queried.",
+  "privacy.rightsTitle": "5. Your Rights",
+  "privacy.rightsBody": "You can download a full JSON copy of your profile, farms, readings, and chat history (\"Download my data\") or permanently delete/anonymize your account (\"Delete my account\") from your account settings."
 }

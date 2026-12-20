@@ -27,6 +27,7 @@ const WhatIfPage        = lazy(() => import('./pages/WhatIfPage.jsx'))
 const HeatmapPage       = lazy(() => import('./pages/HeatmapPage.jsx'))
 const ForecastPage      = lazy(() => import('./pages/ForecastPage.jsx'))
 const LandingPage       = lazy(() => import('./pages/LandingPage.jsx'))
+const PrivacyPage       = lazy(() => import('./pages/PrivacyPage.jsx'))
 
 function RouteFallback() {
   return (
@@ -521,6 +522,39 @@ function SidebarUserFooter() {
   const [notifyMinSeverity, setNotifyMinSeverity] = useState(user?.notifyMinSeverity || 'HIGH')
   const [notifSaving, setNotifSaving] = useState(false)
   const [notifMsg, setNotifMsg] = useState('')
+  const [deleteConfirmText, setDeleteConfirmText] = useState('')
+  const [deleteFarms, setDeleteFarms] = useState(false)
+  const [deletingAcct, setDeletingAcct] = useState(false)
+
+  const handleExportData = async () => {
+    try {
+      const payload = await api.auth.exportData()
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `salinity-shield-export-${new Date().toISOString().slice(0, 10)}.json`
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      setNotifMsg(err?.message || 'Export failed')
+    }
+  }
+
+  const handleDeleteAccount = async () => {
+    if (deleteConfirmText.trim().toUpperCase() !== 'DELETE') return
+    setDeletingAcct(true)
+    try {
+      await api.auth.deleteAccount({ confirm: true, deleteFarms })
+      setNotifOpen(false)
+      await logout()
+      navigate('/login')
+    } catch (err) {
+      setNotifMsg(err?.message || 'Delete failed')
+    } finally {
+      setDeletingAcct(false)
+    }
+  }
 
   useEffect(() => {
     setPhone(user?.phone || '')
@@ -601,6 +635,40 @@ function SidebarUserFooter() {
                 <button type="button" className="btn-ghost" onClick={() => setNotifOpen(false)}>Cancel</button>
                 <button type="submit" className="btn-primary" disabled={notifSaving}>{notifSaving ? 'Saving...' : 'Save Preferences'}</button>
               </div>
+              <div style={{ borderTop: '1px solid var(--border)', paddingTop: '0.75rem', marginTop: '0.25rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <button type="button" className="btn-ghost" style={{ fontSize: '0.75rem' }} onClick={handleExportData}>
+                    Download my data
+                  </button>
+                  <NavLink to="/privacy" onClick={() => setNotifOpen(false)} style={{ fontSize: '0.72rem', color: 'var(--accent-cyan)' }}>
+                    Privacy Notice
+                  </NavLink>
+                </div>
+                <div style={{ padding: '0.5rem', borderRadius: 6, background: 'rgba(228,87,86,0.08)', border: '1px solid rgba(228,87,86,0.25)', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                    <input type="checkbox" checked={deleteFarms} onChange={(e) => setDeleteFarms(e.target.checked)} />
+                    Also delete my farms &amp; readings (otherwise archive/anonymize)
+                  </label>
+                  <div style={{ display: 'flex', gap: '0.4rem' }}>
+                    <input
+                      className="input"
+                      placeholder="Type DELETE to confirm"
+                      value={deleteConfirmText}
+                      onChange={(e) => setDeleteConfirmText(e.target.value)}
+                      style={{ fontSize: '0.72rem', flex: 1 }}
+                    />
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      disabled={deletingAcct || deleteConfirmText.trim().toUpperCase() !== 'DELETE'}
+                      onClick={handleDeleteAccount}
+                      style={{ fontSize: '0.72rem', color: 'var(--risk-high)', borderColor: 'rgba(228,87,86,0.4)' }}
+                    >
+                      {deletingAcct ? 'Deleting...' : 'Delete my account'}
+                    </button>
+                  </div>
+                </div>
+              </div>
             </form>
           </div>
         )}
@@ -633,6 +701,7 @@ export default function App() {
           <Suspense fallback={<RouteFallback />}>
             <Routes>
               <Route path="/landing"  element={<LandingPage />} />
+              <Route path="/privacy"  element={<PrivacyPage />} />
               <Route path="/login"    element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
               <Route path="/*"        element={<ProtectedShell />} />

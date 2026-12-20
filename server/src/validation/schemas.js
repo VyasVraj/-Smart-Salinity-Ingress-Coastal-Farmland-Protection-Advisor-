@@ -49,6 +49,8 @@ export const registerSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8).max(128),
   preferredLanguage: z.enum(['en', 'hi', 'gu']).default('en'),
+  consent: z.literal(true, { errorMap: () => ({ message: 'Privacy consent must be accepted' }) }),
+  consentVersion: z.string().max(40).default('2026-12-20-draft'),
 })
 
 export const loginSchema = z.object({

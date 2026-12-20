@@ -62,6 +62,9 @@ export default function LoginPage() {
 
         <div style={{ marginTop: '1.25rem', textAlign: 'center', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
           New farmer or agronomist? <Link to="/register" style={{ color: 'var(--accent-cyan)', fontWeight: 600 }}>{t('auth.createAccount', 'Create an account')}</Link>
+          <div style={{ marginTop: '0.5rem', fontSize: '0.75rem' }}>
+            <Link to="/privacy" style={{ color: 'var(--text-muted)', textDecoration: 'underline' }}>Privacy &amp; Data Notice</Link>
+          </div>
         </div>
       </div>
     </div>

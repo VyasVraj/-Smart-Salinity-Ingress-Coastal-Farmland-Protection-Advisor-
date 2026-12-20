@@ -8,6 +8,7 @@
  */
 
 import crypto from 'node:crypto'
+import { z } from 'zod'
 import prisma from '../db/client.js'
 import { registerSchema, loginSchema } from '../validation/schemas.js'
 import {
@@ -75,8 +76,10 @@ export async function authRoutes(fastify) {
         passwordHash: await hashPassword(parsed.data.password),
         role: 'FARMER',
         preferredLanguage: parsed.data.preferredLanguage,
+        consentAt: new Date(),
+        consentVersion: parsed.data.consentVersion || '2026-12-20-draft',
       },
-      select: { id: true, name: true, email: true, role: true, preferredLanguage: true, tokenVersion: true, createdAt: true },
+      select: { id: true, name: true, email: true, role: true, preferredLanguage: true, tokenVersion: true, consentAt: true, consentVersion: true, createdAt: true },
     })
 
     const { accessToken } = await setSessionCookies(reply, user, req)
@@ -249,5 +252,89 @@ export async function authRoutes(fastify) {
       take: 50,
     })
     return { logs }
+  })
+
+  // Phase 5.3: Account Data Export (JSON)
+  fastify.get('/api/auth/me/export', { preHandler: authenticate({ strict: true }) }, async (req, reply) => {
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.sub },
+      select: {
+        id: true, name: true, email: true, role: true, preferredLanguage: true,
+        phone: true, notifyChannel: true, notifyMinSeverity: true,
+        consentAt: true, consentVersion: true, createdAt: true, updatedAt: true,
+      },
+    })
+    if (!user) return reply.code(404).send({ error: 'User not found' })
+
+    const farms = await prisma.farm.findMany({
+      where: { userId: user.id },
+      include: {
+        readings: { orderBy: { timestamp: 'desc' } },
+        alerts: { orderBy: { createdAt: 'desc' } },
+      },
+    })
+    const [chatMessages, notificationLogs] = await Promise.all([
+      prisma.chatMessage.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'asc' } }),
+      prisma.notificationLog.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' } }),
+    ])
+
+    return {
+      exportedAt: new Date().toISOString(),
+      profile: user,
+      farms,
+      chatMessages,
+      notificationLogs,
+    }
+  })
+
+  // Phase 5.3: Account Deletion / Anonymization
+  const deleteAccountSchema = z.object({
+    confirm: z.literal(true),
+    deleteFarms: z.boolean().default(false),
+  })
+
+  fastify.delete('/api/auth/me', { preHandler: authenticate({ strict: true }) }, async (req, reply) => {
+    const parsed = deleteAccountSchema.safeParse(req.body)
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'Confirmation { confirm: true, deleteFarms: boolean } required' })
+    }
+    const userId = req.user.sub
+    const deleteFarms = parsed.data.deleteFarms
+
+    await prisma.$transaction(async (tx) => {
+      await tx.chatMessage.deleteMany({ where: { userId } })
+      await tx.notificationLog.deleteMany({ where: { userId } })
+      await tx.refreshToken.deleteMany({ where: { userId } })
+      if (deleteFarms) {
+        await tx.farm.deleteMany({ where: { userId } })
+      } else {
+        await tx.farm.updateMany({
+          where: { userId },
+          data: { archivedAt: new Date(), farmerName: 'Anonymized Farmer', userId: null },
+        })
+      }
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          name: 'Deleted User',
+          email: `deleted_${userId}@deleted.local`,
+          passwordHash: null,
+          phone: null,
+          notifyChannel: 'NONE',
+          deletedAt: new Date(),
+          tokenVersion: { increment: 1 },
+        },
+      })
+      await tx.auditLog.create({
+        data: {
+          userId,
+          action: 'ACCOUNT_DELETED',
+          detail: `deleteFarms=${deleteFarms}`,
+        },
+      })
+    })
+
+    clearSessionCookies(reply)
+    return { deleted: true, deleteFarms }
   })
 }

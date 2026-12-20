@@ -60,10 +60,17 @@ export async function dispatchAlertNotification({ farmId, alertId, severity, tit
       language: effectiveLang,
     })
 
+    let effectiveChannel = user.notifyChannel
+    let fallbackNote = null
+    if (effectiveChannel === 'WHATSAPP' && !process.env.TWILIO_WHATSAPP_TEMPLATE_SID) {
+      effectiveChannel = 'SMS'
+      fallbackNote = 'Fell back from WHATSAPP to SMS (TWILIO_WHATSAPP_TEMPLATE_SID not configured)'
+    }
+
     const provider = getNotificationProvider()
     const result = await provider.send({
       to: user.phone,
-      channel: user.notifyChannel,
+      channel: effectiveChannel,
       body,
     })
 
@@ -72,7 +79,7 @@ export async function dispatchAlertNotification({ farmId, alertId, severity, tit
         userId: user.id,
         farmId: farm.id,
         alertId: alertId || null,
-        channel: user.notifyChannel,
+        channel: effectiveChannel,
         recipient: user.phone,
         severity: String(severity),
         language: effectiveLang,
@@ -80,7 +87,7 @@ export async function dispatchAlertNotification({ farmId, alertId, severity, tit
         status: result.status || (result.ok ? 'SENT' : 'FAILED'),
         provider: provider.name,
         externalId: result.externalId || null,
-        error: result.error || null,
+        error: result.error || fallbackNote || null,
       },
     })
 

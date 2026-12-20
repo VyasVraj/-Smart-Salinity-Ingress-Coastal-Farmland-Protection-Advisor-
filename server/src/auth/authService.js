@@ -122,9 +122,9 @@ export async function verifyTokenWithDb(token) {
   try {
     const dbUser = await prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { tokenVersion: true },
+      select: { tokenVersion: true, deletedAt: true },
     })
-    if (!dbUser) return null
+    if (!dbUser || dbUser.deletedAt) return null
     if ((payload.tv ?? 0) !== dbUser.tokenVersion) return null
     return payload
   } catch {

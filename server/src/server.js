@@ -27,6 +27,7 @@ import { startMqttAdapter, stopMqttAdapter } from './iot/mqttAdapter.js'
 import { rateLimit } from './security/rateLimiter.js'
 import { verifyTokenWithDb, canAccessFarm, authenticate, requireRole, isAllowedCookieOrigin, cleanupExpiredRefreshTokens } from './auth/authService.js'
 import { joinAccessibleFarmRooms } from './realtime/socketRooms.js'
+import { runRetentionCleanup } from './services/retentionService.js'
 import prisma from './db/client.js'
 
 validateStartupConfig()
@@ -94,6 +95,13 @@ await ensureDemoVirtualDevices().catch((e) => fastify.log.warn(`[Demo] Virtual d
 await cleanupExpiredRefreshTokens()
 const refreshCleanupTimer = setInterval(() => { cleanupExpiredRefreshTokens() }, 24 * 60 * 60 * 1000)
 refreshCleanupTimer.unref()
+
+if (process.env.RETENTION_ENABLED !== 'false') {
+  const retentionTimer = setInterval(() => {
+    runRetentionCleanup().catch(err => fastify.log.warn(`[Retention] Cleanup error: ${err.message}`))
+  }, 24 * 60 * 60 * 1000)
+  retentionTimer.unref()
+}
 
 fastify.get('/api/health', async () => {
   return {
