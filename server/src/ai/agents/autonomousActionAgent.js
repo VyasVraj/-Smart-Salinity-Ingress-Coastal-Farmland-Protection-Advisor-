@@ -136,12 +136,33 @@ Return JSON matching: { planSummary, urgency ("IMMEDIATE"|"HIGH"|"NORMAL"), sequ
     }
   }
 
+  const fullAutoOptedIn = farm?.fullAutoEnabled === true
   const canAutoExecute =
     autonomyMode === 'FULL_AUTO' &&
+    fullAutoOptedIn &&
     verificationResult.passed === true &&
     verificationResult.downgradeToApprove !== true
 
+  const downgradeReason =
+    autonomyMode === 'FULL_AUTO' && !fullAutoOptedIn
+      ? 'FULL_AUTO_NOT_ENABLED'
+      : autonomyMode === 'FULL_AUTO' && !verificationResult.passed
+      ? 'VERIFICATION_FAILED'
+      : null
+
   if (!canAutoExecute) {
+    if (downgradeReason && prismaClient?.auditLog) {
+      try {
+        await prismaClient.auditLog.create({
+          data: {
+            farmId: farm.id,
+            action: 'FULL_AUTO_DOWNGRADED',
+            detail: { downgradeReason, verificationFlags: verificationResult.flags || [] },
+          },
+        })
+      } catch {}
+    }
+
     // APPROVE_TO_ACT or downgraded FULL_AUTO
     const pendingList = []
     for (const proposal of policyProposals) {
@@ -163,6 +184,7 @@ Return JSON matching: { planSummary, urgency ("IMMEDIATE"|"HIGH"|"NORMAL"), sequ
             priority: proposal.priority,
             verificationFlags: verificationResult.flags || [],
             downgradedFromAuto: autonomyMode === 'FULL_AUTO',
+            ...(downgradeReason ? { downgradeReason } : {}),
             explanation: agentOutput.farmerExplanation,
           },
         },

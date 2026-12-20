@@ -204,7 +204,7 @@ await test('AutonomousActionAgent in FULL_AUTO downgrades to PENDING_APPROVAL wh
   const events = []
   const io = { emit: (ev, payload) => events.push({ ev, payload }) }
   const res = await runAutonomousActionAgent({
-    farm: { id: 'f1', farmName: 'Test Farm', district: 'Kutch', autonomyMode: 'FULL_AUTO' },
+    farm: { id: 'f1', farmName: 'Test Farm', district: 'Kutch', autonomyMode: 'FULL_AUTO', fullAutoEnabled: true },
     reading: { id: 'r1', soilEC: 6.5, groundwaterEC: 5.2 },
     riskResult: { riskScore: 80, riskLevel: 'CRITICAL' },
     policyProposals: [{ priority: 1, command: 'STOP_BOREWELL_PUMP', actuator: baseActuators[0], nextState: 'OFF', reason: 'High GW EC' }],
@@ -217,12 +217,30 @@ await test('AutonomousActionAgent in FULL_AUTO downgrades to PENDING_APPROVAL wh
   assertEqual(mockPrisma.state.actuatorUpdates.length, 0)
 })
 
-await test('AutonomousActionAgent in FULL_AUTO executes and updates actuator when verified', async () => {
+await test('AutonomousActionAgent downgrades FULL_AUTO to APPROVE_TO_ACT when fullAutoEnabled is false', async () => {
   const mockPrisma = createMockPrisma()
   const events = []
   const io = { emit: (ev, payload) => events.push({ ev, payload }) }
   const res = await runAutonomousActionAgent({
-    farm: { id: 'f1', farmName: 'Test Farm', district: 'Kutch', autonomyMode: 'FULL_AUTO' },
+    farm: { id: 'f1', farmName: 'Test Farm', district: 'Kutch', autonomyMode: 'FULL_AUTO', fullAutoEnabled: false },
+    reading: { id: 'r1', soilEC: 6.5, groundwaterEC: 5.2 },
+    riskResult: { riskScore: 80, riskLevel: 'CRITICAL' },
+    policyProposals: [{ priority: 1, command: 'STOP_BOREWELL_PUMP', actuator: baseActuators[0], nextState: 'OFF', reason: 'High GW EC' }],
+    verificationResult: { passed: true, downgradeToApprove: false, flags: [] },
+    io,
+    prismaClient: mockPrisma,
+  })
+  assertEqual(res.effectiveMode, 'APPROVE_TO_ACT')
+  assertEqual(mockPrisma.state.executions[0].approvalStatus, 'PENDING_APPROVAL')
+  assertEqual(mockPrisma.state.executions[0].commandPayload.downgradeReason, 'FULL_AUTO_NOT_ENABLED')
+})
+
+await test('AutonomousActionAgent in FULL_AUTO executes and updates actuator when verified and opted-in', async () => {
+  const mockPrisma = createMockPrisma()
+  const events = []
+  const io = { emit: (ev, payload) => events.push({ ev, payload }) }
+  const res = await runAutonomousActionAgent({
+    farm: { id: 'f1', farmName: 'Test Farm', district: 'Kutch', autonomyMode: 'FULL_AUTO', fullAutoEnabled: true },
     reading: { id: 'r1', soilEC: 6.5, groundwaterEC: 5.2 },
     riskResult: { riskScore: 80, riskLevel: 'CRITICAL' },
     policyProposals: [{ priority: 1, command: 'STOP_BOREWELL_PUMP', actuator: baseActuators[0], nextState: 'OFF', reason: 'High GW EC' }],

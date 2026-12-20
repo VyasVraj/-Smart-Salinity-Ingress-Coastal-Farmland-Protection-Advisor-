@@ -341,7 +341,7 @@ export const api = {
 
   automation: {
     getActuators:    (farmId)               => request(`/farms/${farmId}/actuators`),
-    setAutonomyMode: (farmId, autonomyMode) => request(`/farms/${farmId}/autonomy-mode`, { method: 'PUT', body: JSON.stringify({ autonomyMode }) }),
+    setAutonomyMode: (farmId, autonomyMode, extra = {}) => request(`/farms/${farmId}/autonomy-mode`, { method: 'PUT', body: JSON.stringify({ autonomyMode, ...extra }) }),
     setOverride:     (actuatorId, data)     => request(`/actuators/${actuatorId}/override`, { method: 'PUT', body: JSON.stringify(data) }),
     approveAction:   (executionId)          => request(`/actions/${executionId}/approve`, { method: 'POST', body: '{}' }),
     rejectAction:    (executionId)          => request(`/actions/${executionId}/reject`, { method: 'POST', body: '{}' }),

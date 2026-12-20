@@ -10,6 +10,7 @@
 
 #include <WiFi.h>
 #include <HTTPClient.h>
+#include <esp_task_wdt.h>
 
 // ── Configuration (fill from IoT Device Onboarding page) ──
 const char* WIFI_SSID       = "YOUR_WIFI_SSID";
@@ -23,9 +24,11 @@ const char* DEVICE_API_KEY  = "YOUR_ONE_TIME_DEVICE_API_KEY";
 const unsigned long POLL_INTERVAL_MS = 300000; // 5 minutes
 const unsigned long OFFLINE_FAILSAFE_MS = 60000; // 60s offline threshold for edge fail-safe
 const unsigned long DRY_RUN_FAILSAFE_MS = 15000; // 15s zero-flow dry-run cut-off
+const unsigned long MAX_PUMP_ON_SECONDS = 1800;  // Hard cap: 30 min max continuous pump run
 unsigned long seqCounter = 1;
 unsigned long highSalinityOfflineStartMs = 0;
 unsigned long dryRunStartMs = 0;
+unsigned long pumpOnStartMs = 0;
 volatile unsigned long flowPulses = 0;
 
 // ── Relay / Actuator / Sensor Pin Definitions (adjust for your relay board) ──
@@ -83,6 +86,8 @@ void setup() {
   digitalWrite(PUMP_RELAY_PIN, HIGH);
   digitalWrite(INTAKE_VALVE_PIN, HIGH);
   digitalWrite(SSD_SUMP_RELAY_PIN, LOW);
+  esp_task_wdt_init(30, true);
+  esp_task_wdt_add(NULL);
 
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   Serial.print("Connecting Wi-Fi");
@@ -146,7 +151,22 @@ void evaluateOfflineEdgeFailSafe(float groundwaterEC) {
   }
 }
 
+void evaluateMaxPumpRunGuard() {
+  if (digitalRead(PUMP_RELAY_PIN) == HIGH) {
+    if (pumpOnStartMs == 0) pumpOnStartMs = millis();
+    if (millis() - pumpOnStartMs >= MAX_PUMP_ON_SECONDS * 1000UL) {
+      digitalWrite(PUMP_RELAY_PIN, LOW);
+      Serial.println("[FAIL-SAFE] MAX_PUMP_ON_SECONDS exceeded — Pump forced OFF.");
+    }
+  } else {
+    pumpOnStartMs = 0;
+  }
+}
+
 void loop() {
+  esp_task_wdt_reset();
+  evaluateDryRunFailSafe();
+  evaluateMaxPumpRunGuard();
   // PLACEHOLDER: Replace with actual RS485/Modbus sensor polling per probe datasheet
   float soilEC = 0.0;
   float groundwaterEC = 0.0;

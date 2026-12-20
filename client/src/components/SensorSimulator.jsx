@@ -154,6 +154,8 @@ export function SensorSimulator({ farms = [] }) {
     enabled: Boolean(farmId),
   })
   const [rulesOpen, setRulesOpen] = useState(false)
+  const [fullAutoModalOpen, setFullAutoModalOpen] = useState(false)
+  const [fullAutoAck, setFullAutoAck] = useState(false)
   const [newRule, setNewRule] = useState({
     name: 'High GW EC Pump Cut',
     metric: 'groundwaterEC',
@@ -395,12 +397,32 @@ export function SensorSimulator({ farms = [] }) {
 
   const handleAutonomyChange = async (mode) => {
     if (!farmId) return
+    if (mode === 'FULL_AUTO') {
+      setFullAutoAck(false)
+      setFullAutoModalOpen(true)
+      return
+    }
     try {
       await api.automation.setAutonomyMode(farmId, mode)
       queryClient.invalidateQueries({ queryKey: ['farm-actuators', farmId] })
       addLog(`Autonomy Mode set to ${mode}`, 'info')
     } catch (err) {
       addLog(`Failed to update autonomy mode: ${err.message}`, 'danger')
+    }
+  }
+
+  const confirmEnableFullAuto = async () => {
+    if (!farmId || !fullAutoAck) return
+    try {
+      await api.automation.setAutonomyMode(farmId, 'FULL_AUTO', {
+        confirmFullAuto: true,
+        acknowledgement: 'I understand actuators will run without approval',
+      })
+      setFullAutoModalOpen(false)
+      queryClient.invalidateQueries({ queryKey: ['farm-actuators', farmId] })
+      addLog('Autonomy Mode set to FULL_AUTO (explicit opt-in recorded)', 'warning')
+    } catch (err) {
+      addLog(`Failed to enable FULL_AUTO: ${err.message}`, 'danger')
     }
   }
 
@@ -756,6 +778,29 @@ export function SensorSimulator({ farms = [] }) {
               </div>
             )}
           </div>
+
+          {fullAutoModalOpen && (
+            <div style={{ background: 'rgba(255,85,77,0.08)', border: '1px solid rgba(255,85,77,0.4)', borderRadius: 8, padding: '0.875rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              <div style={{ fontWeight: 700, fontSize: '0.8125rem', color: '#FF554D' }}>
+                Confirm Explicit Opt-In for FULL_AUTO
+              </div>
+              <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', margin: 0 }}>
+                Warning: In FULL_AUTO mode, verified salinity triggers will automatically stop pumps and close/open valves without waiting for farmer approval.
+              </p>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.75rem', cursor: 'pointer' }}>
+                <input type="checkbox" checked={fullAutoAck} onChange={e => setFullAutoAck(e.target.checked)} />
+                <span>I understand actuators will run without approval</span>
+              </label>
+              <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <button type="button" className="btn-primary" disabled={!fullAutoAck} onClick={confirmEnableFullAuto} style={{ fontSize: '0.72rem', background: '#FF554D' }}>
+                  Enable FULL_AUTO
+                </button>
+                <button type="button" className="btn-ghost" onClick={() => setFullAutoModalOpen(false)} style={{ fontSize: '0.72rem' }}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

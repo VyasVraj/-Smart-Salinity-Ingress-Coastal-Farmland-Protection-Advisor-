@@ -36,6 +36,9 @@ model Farm {
   latitude         Float
   longitude        Float
   autonomyMode     String    @default("ADVISORY_ONLY") // ADVISORY_ONLY | APPROVE_TO_ACT | FULL_AUTO
+  fullAutoEnabled  Boolean   @default(false)
+  fullAutoEnabledAt DateTime?
+  fullAutoEnabledBy String?
   soilTexture      String    @default("MODERATE") // FINE | MODERATE | COARSE
   season           String    @default("RABI") // KHARIF | RABI | SUMMER
   pondCapacityLiters Float   @default(50000)
@@ -378,4 +381,16 @@ model FieldTrial {
   farm           Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
 
   @@index([farmId, status])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  farmId    String?
+  action    String
+  detail    Json
+  createdAt DateTime @default(now())
+
+  @@index([farmId, createdAt])
+  @@index([action, createdAt])
 }

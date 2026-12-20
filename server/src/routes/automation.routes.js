@@ -12,6 +12,8 @@ import { queryKnowledgeBase } from '../knowledge/agriKnowledgeBase.js'
 
 const autonomyModeSchema = z.object({
   autonomyMode: z.enum(['ADVISORY_ONLY', 'APPROVE_TO_ACT', 'FULL_AUTO']),
+  confirmFullAuto: z.boolean().optional(),
+  acknowledgement: z.string().optional(),
 })
 
 const overrideSchema = z.object({
@@ -109,19 +111,56 @@ export async function automationRoutes(fastify) {
     if (!farm) return reply.code(404).send({ error: 'Farm not found' })
     if (!canAccessFarm(farm, req.user)) return reply.code(403).send({ error: 'Forbidden' })
 
+    const targetMode = parsed.data.autonomyMode
+    const updateData = { autonomyMode: targetMode }
+
+    if (targetMode === 'FULL_AUTO') {
+      const isOwnerOrAdmin = !req.user || req.user.role === 'ADMIN' || farm.userId === req.user.sub
+      if (!isOwnerOrAdmin) {
+        return reply.code(403).send({ error: 'Only ADMIN or farm owner may enable FULL_AUTO' })
+      }
+      if (
+        parsed.data.confirmFullAuto !== true ||
+        parsed.data.acknowledgement !== 'I understand actuators will run without approval'
+      ) {
+        return reply.code(400).send({
+          error: 'Enabling FULL_AUTO requires confirmFullAuto=true and exact acknowledgement string.',
+        })
+      }
+      updateData.fullAutoEnabled = true
+      updateData.fullAutoEnabledAt = new Date()
+      updateData.fullAutoEnabledBy = req.user?.email || 'local-admin'
+    } else {
+      updateData.fullAutoEnabled = false
+    }
+
     const updated = await prisma.farm.update({
       where: { id: farm.id },
-      data: { autonomyMode: parsed.data.autonomyMode },
+      data: updateData,
+    })
+
+    await prisma.auditLog.create({
+      data: {
+        userId: req.user?.sub || null,
+        farmId: updated.id,
+        action: 'AUTONOMY_MODE_CHANGED',
+        detail: {
+          previousMode: farm.autonomyMode,
+          newMode: updated.autonomyMode,
+          fullAutoEnabled: updated.fullAutoEnabled,
+        },
+      },
     })
 
     if (fastify.io) {
       fastify.io.emit('farm:autonomy_updated', {
         farmId: updated.id,
         autonomyMode: updated.autonomyMode,
+        fullAutoEnabled: updated.fullAutoEnabled,
       })
     }
 
-    return { id: updated.id, autonomyMode: updated.autonomyMode }
+    return { id: updated.id, autonomyMode: updated.autonomyMode, fullAutoEnabled: updated.fullAutoEnabled }
   })
 
   // 3. PUT /api/actuators/:id/override
