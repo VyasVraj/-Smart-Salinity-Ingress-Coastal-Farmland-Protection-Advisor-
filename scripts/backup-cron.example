@@ -1,0 +1,3 @@
+# Salinity Shield AI — Linux Cron Backup Example (Docs Only)
+# Runs daily at 02:30 AM and writes timestamped pg_dump archives to server/backups/
+30 2 * * * cd /path/to/salinity-shield/server && /usr/bin/node scripts/backup-db.mjs >> backups/cron-backup.log 2>&1
