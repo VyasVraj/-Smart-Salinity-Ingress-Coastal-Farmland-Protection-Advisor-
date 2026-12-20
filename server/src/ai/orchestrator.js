@@ -12,6 +12,7 @@
 import prisma from '../db/client.js'
 import { selectAgents } from '../engine/riskEngine.js'
 import { dispatchAlertNotification } from '../notifications/notificationService.js'
+import { emitToFarm } from '../realtime/socketRooms.js'
 import { aiConfig } from './providers/aiConfig.js'
 import { runMonitoringAgent } from './agents/monitoringAgent.js'
 import { runCropAdvisoryAgent } from './agents/cropAdvisoryAgent.js'
@@ -394,7 +395,6 @@ async function createAlert({ farmId, severity, title, message, language, io }) {
  * BUG-004 fix: Emit each Socket.IO event ONCE globally so clients joined to
  * farm:${farmId} do not receive duplicate events.
  */
-function emit(io, _farmId, event, data) {
-  if (!io) return
-  io.emit(event, data)
+function emit(io, farmId, event, data) {
+  emitToFarm(io, farmId, event, data)
 }

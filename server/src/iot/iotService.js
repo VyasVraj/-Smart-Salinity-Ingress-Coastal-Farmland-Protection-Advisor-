@@ -11,6 +11,7 @@
 import crypto from 'node:crypto'
 import prisma from '../db/client.js'
 import { processReading } from '../pipeline/readingPipeline.js'
+import { emitToFarm } from '../realtime/socketRooms.js'
 import { SENSOR_REGISTRY } from './sensorRegistry.js'
 
 const OFFLINE_THRESHOLD_MS = parseInt(process.env.DEVICE_OFFLINE_THRESHOLD_MS || String(15 * 60_000), 10)
@@ -272,16 +273,14 @@ export async function ingestDeviceTelemetry({ deviceId, apiKey, skipApiKeyCheck 
     rawPayload: JSON.stringify(payload).slice(0, 4000),
   }, io)
 
-  if (io) {
-    io.emit('device:status', {
-      deviceId: device.deviceId,
-      farmId: device.farmId,
-      status: 'ACTIVE',
-      lastSeenAt: now,
-      batteryLevel: d.batteryLevel ?? device.batteryLevel,
-      signalRssi: d.signalRssi ?? device.signalRssi,
-    })
-  }
+  emitToFarm(io, device.farmId, 'device:status', {
+    deviceId: device.deviceId,
+    farmId: device.farmId,
+    status: 'ACTIVE',
+    lastSeenAt: now,
+    batteryLevel: d.batteryLevel ?? device.batteryLevel,
+    signalRssi: d.signalRssi ?? device.signalRssi,
+  })
 
   return {
     ok: check.valid,

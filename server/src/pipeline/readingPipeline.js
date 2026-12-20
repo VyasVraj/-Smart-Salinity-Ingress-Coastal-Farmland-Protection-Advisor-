@@ -10,6 +10,7 @@ import prisma from '../db/client.js'
 import { calculateRisk } from '../engine/riskEngine.js'
 import { orchestrate } from '../ai/orchestrator.js'
 import { evaluateSensorHealth } from '../iot/iotService.js'
+import { emitToFarm } from '../realtime/socketRooms.js'
 
 export function haversineKm(lat1, lon1, lat2, lon2) {
   const toRad = d => (d * Math.PI) / 180
@@ -48,12 +49,14 @@ export async function checkAndBroadcastPlumeAlerts(farm, reading, riskResult, io
         },
       })
       created.push(alert)
-      emitEvent(io, 'plume:warning', {
+      const plumePayload = {
         alert,
         sourceFarmName: farm.farmName,
         targetFarmId: target.id,
         targetFarmName: target.farmName,
-      })
+      }
+      emitToFarm(io, target.id, 'plume:warning', plumePayload)
+      emitToFarm(io, farm.id, 'plume:warning', plumePayload)
     }
   }
   return created
@@ -127,7 +130,7 @@ export async function processReading(data, io) {
     },
   })
 
-  emitEvent(io, 'reading:received', {
+  emitToFarm(io, farm.id, 'reading:received', {
     readingId: reading.id,
     farmId: farm.id,
     farmName: farm.farmName,
@@ -185,7 +188,7 @@ export async function processReading(data, io) {
     },
   })
 
-  emitEvent(io, 'risk:assessed', {
+  emitToFarm(io, farm.id, 'risk:assessed', {
     farmId: farm.id,
     farmName: farm.farmName,
     riskLevel: riskResult.riskLevel,
@@ -248,5 +251,5 @@ export async function processReading(data, io) {
 
 function emitEvent(io, event, data) {
   if (!io) return
-  io.emit(event, data)
+  if (data?.farmId) emitToFarm(io, data.farmId, event, data)
 }

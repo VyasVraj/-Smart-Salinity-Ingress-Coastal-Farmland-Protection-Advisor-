@@ -19,7 +19,7 @@
     "test:insight": "node src/tests/insightService.test.mjs",
     "test:automation": "node src/tests/automation.test.mjs",
     "test:e2e": "node src/tests/e2e/pipelineSmoke.e2e.mjs",
-    "test:all": "node src/tests/riskEngine.test.js && node src/tests/migrationRegression.test.mjs && node src/tests/insightService.test.mjs && node src/tests/chatAdvisorDomain.test.mjs && node src/tests/automation.test.mjs && node src/tests/fullAutomation.test.mjs && node src/tests/mlAndSupervisor.test.mjs && node src/tests/v2Engines.test.mjs && node src/tests/authSession.test.mjs && node src/tests/notifications.test.mjs && node src/tests/e2e/pipelineSmoke.e2e.mjs"
+    "test:all": "node src/tests/riskEngine.test.js && node src/tests/migrationRegression.test.mjs && node src/tests/insightService.test.mjs && node src/tests/chatAdvisorDomain.test.mjs && node src/tests/automation.test.mjs && node src/tests/fullAutomation.test.mjs && node src/tests/mlAndSupervisor.test.mjs && node src/tests/v2Engines.test.mjs && node src/tests/authSession.test.mjs && node src/tests/notifications.test.mjs && node src/tests/e2e/pipelineSmoke.e2e.mjs && node src/tests/e2e/socketIsolation.e2e.mjs"
   },
   "dependencies": {
     "@fastify/cors": "^9.0.1",

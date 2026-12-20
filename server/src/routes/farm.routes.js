@@ -8,6 +8,7 @@ import prisma from '../db/client.js'
 import { farmSchema } from '../validation/schemas.js'
 import { processReading } from '../pipeline/readingPipeline.js'
 import { authenticate, canAccessFarm } from '../auth/authService.js'
+import { syncUserFarmRoom } from '../realtime/socketRooms.js'
 
 export async function farmRoutes(fastify) {
   // GET /api/farms - list active (non-archived) farms scoped by role/ownership
@@ -120,6 +121,7 @@ export async function farmRoutes(fastify) {
         alerts: { where: { status: 'ACTIVE' }, orderBy: { createdAt: 'desc' }, take: 5 },
       },
     })
+    if (farm.userId) syncUserFarmRoom(fastify.io, farm.userId, farm.id, 'join')
     return reply.code(201).send(fullFarm)
   })
 
@@ -138,6 +140,10 @@ export async function farmRoutes(fastify) {
         where: { id: req.params.id },
         data: parsed.data,
       })
+      if (existing.userId && farm.userId && existing.userId !== farm.userId) {
+        syncUserFarmRoom(fastify.io, existing.userId, farm.id, 'leave')
+      }
+      if (farm.userId) syncUserFarmRoom(fastify.io, farm.userId, farm.id, 'join')
       return farm
     } catch (err) {
       if (err.code === 'P2025') return reply.code(404).send({ error: 'Farm not found' })
@@ -161,10 +167,12 @@ export async function farmRoutes(fastify) {
           where: { id: req.params.id },
           data: { archivedAt: new Date() },
         })
+        if (existing.userId) syncUserFarmRoom(fastify.io, existing.userId, existing.id, 'leave')
         return { archived: true, deleted: true, id: req.params.id }
       }
 
       await prisma.farm.delete({ where: { id: req.params.id } })
+      if (existing.userId) syncUserFarmRoom(fastify.io, existing.userId, existing.id, 'leave')
       return { deleted: true, archived: false, id: req.params.id }
     } catch (err) {
       if (err.code === 'P2025') return reply.code(404).send({ error: 'Farm not found' })

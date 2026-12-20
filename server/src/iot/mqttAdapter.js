@@ -9,6 +9,7 @@ import crypto from 'node:crypto'
 import prisma from '../db/client.js'
 import { config } from '../config/env.js'
 import { ingestDeviceTelemetry } from './iotService.js'
+import { emitToFarm } from '../realtime/socketRooms.js'
 
 let _mqttClient = null
 let _lastError = null
@@ -128,7 +129,7 @@ export async function startMqttAdapter(io) {
               lastAckAt: now,
             },
           })
-          io?.emit('actuator:updated', updatedActuator)
+          emitToFarm(io, updatedActuator.farmId, 'actuator:updated', updatedActuator)
         }
       } catch (err) {
         console.warn(`[MQTT] Malformed ack on ${topic}: ${err.message}`)

@@ -26,6 +26,7 @@ import { v2Routes } from './routes/v2.routes.js'
 import { startMqttAdapter, stopMqttAdapter } from './iot/mqttAdapter.js'
 import { rateLimit } from './security/rateLimiter.js'
 import { verifyTokenWithDb, canAccessFarm, authenticate, requireRole, isAllowedCookieOrigin, cleanupExpiredRefreshTokens } from './auth/authService.js'
+import { joinAccessibleFarmRooms } from './realtime/socketRooms.js'
 import prisma from './db/client.js'
 
 validateStartupConfig()
@@ -191,8 +192,11 @@ try {
     return next()
   })
 
-  io.on('connection', (socket) => {
+  io.on('connection', async (socket) => {
     fastify.log.info(`[Socket.IO] Client connected: ${socket.id}`)
+    await joinAccessibleFarmRooms(socket).catch((err) => {
+      fastify.log.warn(`[Socket.IO] Auto-join rooms failed for ${socket.id}: ${err.message}`)
+    })
     socket.on('join:farm', async (farmId) => {
       if (typeof farmId !== 'string' || farmId.length === 0 || farmId.length >= 64) return
       if (socket.user || config.auth.requireAuth) {

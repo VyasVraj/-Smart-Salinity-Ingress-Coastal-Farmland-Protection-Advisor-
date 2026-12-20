@@ -1,6 +1,7 @@
 import prismaDefault from '../../db/client.js'
 import { generateStructuredAI, generateFallback } from '../aiService.js'
 import { publishActuatorCommand } from '../../iot/mqttAdapter.js'
+import { emitToFarm } from '../../realtime/socketRooms.js'
 
 const LANG_NAMES = {
   en: 'English',
@@ -194,7 +195,7 @@ Return JSON matching: { planSummary, urgency ("IMMEDIATE"|"HIGH"|"NORMAL"), sequ
     }
 
     if (io && pendingList.length > 0) {
-      io.emit('action:approval_required', {
+      emitToFarm(io, farm.id, 'action:approval_required', {
         farmId: farm.id,
         farmName: farm.farmName,
         executions: pendingList,
@@ -261,7 +262,7 @@ Return JSON matching: { planSummary, urgency ("IMMEDIATE"|"HIGH"|"NORMAL"), sequ
     executions.push(exec)
 
     if (io) {
-      io.emit('actuator:command', {
+      emitToFarm(io, farm.id, 'actuator:command', {
         farmId: farm.id,
         actuatorId: updatedActuator.id,
         actuatorName: updatedActuator.name,
@@ -270,7 +271,7 @@ Return JSON matching: { planSummary, urgency ("IMMEDIATE"|"HIGH"|"NORMAL"), sequ
         state: updatedActuator.state,
         executionId: exec.id,
       })
-      io.emit('action:executed', {
+      emitToFarm(io, farm.id, 'action:executed', {
         farmId: farm.id,
         execution: exec,
         actuator: updatedActuator,

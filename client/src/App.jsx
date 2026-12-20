@@ -11,6 +11,7 @@ import { AuthProvider, useAuth } from './context/AuthContext.jsx'
 import { useFarms } from './hooks/useFarm.js'
 import { useT } from './hooks/useT.js'
 import { api, isDemoMode } from './lib/api.js'
+import { socket } from './lib/socket.js'
 const LoginPage         = lazy(() => import('./pages/LoginPage.jsx'))
 const RegisterPage      = lazy(() => import('./pages/RegisterPage.jsx'))
 const Dashboard         = lazy(() => import('./pages/Dashboard.jsx'))
@@ -433,6 +434,17 @@ function DataModeBadge() {
 
 function TopBar({ onOpenCommand, onToggleMobile }) {
   const { lang, setLang } = useT()
+  const [socketConnected, setSocketConnected] = useState(socket.connected)
+  useEffect(() => {
+    const onConn = () => setSocketConnected(true)
+    const onDisc = () => setSocketConnected(false)
+    socket.on('connect', onConn)
+    socket.on('disconnect', onDisc)
+    return () => {
+      socket.off('connect', onConn)
+      socket.off('disconnect', onDisc)
+    }
+  }, [])
   return (
     <div className="top-bar" style={{
       display: 'flex', alignItems: 'center', gap: '0.75rem',
@@ -488,10 +500,10 @@ function TopBar({ onOpenCommand, onToggleMobile }) {
 
       <DataModeBadge />
 
-      {/* Live indicator */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.6875rem', color: '#45D483' }}>
-        <span className="live-dot" />
-        <span style={{ fontWeight: 600, letterSpacing: '0.05em' }}>LIVE</span>
+      {/* Live / Reconnecting indicator */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.6875rem', color: socketConnected ? '#45D483' : '#F5B942' }}>
+        <span className="live-dot" style={!socketConnected ? { background: '#F5B942', boxShadow: '0 0 6px #F5B942' } : undefined} />
+        <span style={{ fontWeight: 600, letterSpacing: '0.05em' }}>{socketConnected ? 'LIVE' : 'RECONNECTING'}</span>
       </div>
     </div>
   )

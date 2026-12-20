@@ -9,6 +9,7 @@ import { matchGovernmentSchemes } from '../engine/schemeMatcherEngine.js'
 import { scanSoilHealthCard } from '../services/shcScannerService.js'
 import { generateAuditPdf } from '../services/auditReportService.js'
 import { queryKnowledgeBase } from '../knowledge/agriKnowledgeBase.js'
+import { emitToFarm } from '../realtime/socketRooms.js'
 
 const autonomyModeSchema = z.object({
   autonomyMode: z.enum(['ADVISORY_ONLY', 'APPROVE_TO_ACT', 'FULL_AUTO']),
@@ -152,13 +153,11 @@ export async function automationRoutes(fastify) {
       },
     })
 
-    if (fastify.io) {
-      fastify.io.emit('farm:autonomy_updated', {
-        farmId: updated.id,
-        autonomyMode: updated.autonomyMode,
-        fullAutoEnabled: updated.fullAutoEnabled,
-      })
-    }
+    emitToFarm(fastify.io, updated.id, 'farm:autonomy_updated', {
+      farmId: updated.id,
+      autonomyMode: updated.autonomyMode,
+      fullAutoEnabled: updated.fullAutoEnabled,
+    })
 
     return { id: updated.id, autonomyMode: updated.autonomyMode, fullAutoEnabled: updated.fullAutoEnabled }
   })
@@ -186,7 +185,7 @@ export async function automationRoutes(fastify) {
       data: updateData,
     })
 
-    if (fastify.io) fastify.io.emit('actuator:updated', updated)
+    emitToFarm(fastify.io, updated.farmId, 'actuator:updated', updated)
     return updated
   })
 
@@ -226,18 +225,16 @@ export async function automationRoutes(fastify) {
       }),
     ])
 
-    if (fastify.io) {
-      fastify.io.emit('actuator:command', {
-        farmId: exec.farmId,
-        actuatorId: updatedActuator.id,
-        actuatorName: updatedActuator.name,
-        actuatorType: updatedActuator.type,
-        command: exec.command,
-        state: updatedActuator.state,
-        executionId: updatedExec.id,
-      })
-      fastify.io.emit('action:executed', { farmId: exec.farmId, execution: updatedExec, actuator: updatedActuator })
-    }
+    emitToFarm(fastify.io, exec.farmId, 'actuator:command', {
+      farmId: exec.farmId,
+      actuatorId: updatedActuator.id,
+      actuatorName: updatedActuator.name,
+      actuatorType: updatedActuator.type,
+      command: exec.command,
+      state: updatedActuator.state,
+      executionId: updatedExec.id,
+    })
+    emitToFarm(fastify.io, exec.farmId, 'action:executed', { farmId: exec.farmId, execution: updatedExec, actuator: updatedActuator })
 
     return { execution: updatedExec, actuator: updatedActuator }
   })
@@ -257,7 +254,7 @@ export async function automationRoutes(fastify) {
       where: { id: exec.id },
       data: { approvalStatus: 'REJECTED' },
     })
-    if (fastify.io) fastify.io.emit('action:rejected', { farmId: exec.farmId, execution: updated })
+    emitToFarm(fastify.io, exec.farmId, 'action:rejected', { farmId: exec.farmId, execution: updated })
     return { execution: updated }
   })
 
@@ -376,7 +373,7 @@ export async function automationRoutes(fastify) {
       where: { id: alert.id },
       data: { status: 'ACKNOWLEDGED' },
     })
-    if (fastify.io) fastify.io.emit('plume:acknowledged', updated)
+    emitToFarm(fastify.io, updated.targetFarmId, 'plume:acknowledged', updated)
     return updated
   })
 
@@ -393,7 +390,7 @@ export async function automationRoutes(fastify) {
       where: { id: alert.id },
       data: { resolved: true },
     })
-    if (fastify.io) fastify.io.emit('sensor_health:resolved', updated)
+    emitToFarm(fastify.io, updated.farmId, 'sensor_health:resolved', updated)
     return updated
   })
 
