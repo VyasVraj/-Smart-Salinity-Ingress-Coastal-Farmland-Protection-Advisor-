@@ -15,13 +15,26 @@ let _demoMode = false
 export const isDemoMode = () => _demoMode
 export const setDemoMode = (v) => { _demoMode = v }
 
-async function request(path, options = {}) {
+async function request(path, options = {}, _retried = false) {
   const defaultHeaders = options.body !== undefined ? { 'Content-Type': 'application/json' } : {}
   const res = await fetch(`${API_BASE}${path}`, {
     credentials: 'include',
     ...options,
     headers: { ...defaultHeaders, ...options.headers },
   })
+  if (res.status === 401 && !_retried && !path.startsWith('/auth/')) {
+    try {
+      const refreshRes = await fetch(`${API_BASE}/auth/refresh`, { method: 'POST', credentials: 'include' })
+      if (refreshRes.ok) {
+        return request(path, options, true)
+      }
+    } catch {
+      // Refresh failed
+    }
+    if (typeof window !== 'undefined' && !['/login', '/register', '/landing'].includes(window.location.pathname)) {
+      window.location.assign('/login')
+    }
+  }
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: res.statusText }))
     const error = new Error(err.error || `API error ${res.status}`)
@@ -258,10 +271,12 @@ function demoMapRisk() {
 // ---- Public API ----
 export const api = {
   auth: {
-    me:       ()     => request('/auth/me'),
-    login:    (data) => request('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
-    register: (data) => request('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
-    logout:   ()     => request('/auth/logout', { method: 'POST', body: '{}' }),
+    me:        ()     => request('/auth/me'),
+    login:     (data) => request('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
+    register:  (data) => request('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
+    logout:    ()     => request('/auth/logout', { method: 'POST', body: '{}' }),
+    logoutAll: ()     => request('/auth/logout-all', { method: 'POST', body: '{}' }),
+    refresh:   ()     => request('/auth/refresh', { method: 'POST', body: '{}' }),
   },
 
   farms: {

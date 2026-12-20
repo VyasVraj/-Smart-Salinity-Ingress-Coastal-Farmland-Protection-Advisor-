@@ -128,6 +128,46 @@ async function executeAgent({ agentName, runner, agentContext, farm, reading, ri
   }
 }
 
+/**
+ * Supervisor Contradiction Detector:
+ * Surfaces scientific/operational conflicts between specialist agents without
+ * arbitrarily picking one as correct.
+ */
+export function detectAgentContradictions(advisoriesByType = {}, reading = {}, riskResult = {}) {
+  const contradictions = []
+  const crop = advisoriesByType.CROP || null
+  const irr = advisoriesByType.IRRIGATION || null
+  const rec = advisoriesByType.RECLAMATION || null
+
+  const cropLowStress = crop && (crop.stressRisk === 'LOW' || /continue|safe/i.test(crop.currentCropAssessment || ''))
+  const gwUnsuitable =
+    (typeof reading?.groundwaterEC === 'number' && reading.groundwaterEC >= 3.0) ||
+    (irr && /exceeds|unsuitable|saline|restrict|avoid/i.test(irr.waterQualityAssessment || ''))
+
+  if (cropLowStress && gwUnsuitable) {
+    contradictions.push({
+      code: 'CROP_VS_IRRIGATION_CONFLICT',
+      agents: ['CropAdvisoryAgent', 'IrrigationAgent'],
+      summary: `CropAdvisoryAgent assessed low/manageable crop stress, whereas IrrigationAgent/telemetry indicates unsuitable groundwater EC (${reading?.groundwaterEC ?? 'N/A'} dS/m). Consult an agricultural expert before continuing irrigation.`,
+    })
+  }
+
+  const severeReclamation =
+    (typeof reading?.soilEC === 'number' && reading.soilEC >= 8.0) ||
+    riskResult?.riskLevel === 'CRITICAL' ||
+    Boolean(rec?.whenExpertIsNeeded && /8\s*dS\/m|immediate|laboratory/i.test(rec.whenExpertIsNeeded))
+
+  if (cropLowStress && severeReclamation) {
+    contradictions.push({
+      code: 'CROP_VS_RECLAMATION_CONFLICT',
+      agents: ['CropAdvisoryAgent', 'LandReclamationAgent'],
+      summary: 'CropAdvisoryAgent indicated low crop stress, while LandReclamationAgent / soil salinity indicates severe reclamation need. Laboratory soil testing and agronomist review are required.',
+    })
+  }
+
+  return contradictions
+}
+
 export async function orchestrate({ farm, reading, riskResult, riskAssessmentId, history, io, language }) {
   const targetLang = language || farm.user?.preferredLanguage || 'en'
 
@@ -249,9 +289,17 @@ export async function orchestrate({ farm, reading, riskResult, riskAssessmentId,
 
   try {
     const [recentAdvisories, activeAlerts] = await Promise.all([
-      prisma.advisory.findMany({ where: { farmId: farm.id }, orderBy: { createdAt: 'desc' }, take: 5 }),
+      prisma.advisory.findMany({ where: { farmId: farm.id }, orderBy: { createdAt: 'desc' }, take: 6 }),
       prisma.alert.findMany({ where: { farmId: farm.id, status: 'ACTIVE' }, orderBy: { createdAt: 'desc' }, take: 10 }),
     ])
+
+    const advisoriesByType = {}
+    for (const adv of recentAdvisories) {
+      if (!advisoriesByType[adv.type]) {
+        try { advisoriesByType[adv.type] = JSON.parse(adv.content) } catch {}
+      }
+    }
+    const contradictions = detectAgentContradictions(advisoriesByType, reading, riskResult)
 
     const healthResult = await runCoastalFarmlandHealthAgent({
       farm,
@@ -261,11 +309,15 @@ export async function orchestrate({ farm, reading, riskResult, riskAssessmentId,
       activeAlerts,
     })
 
+    const consolidatedHealth = contradictions.length > 0
+      ? { ...healthResult.output, contradictions }
+      : healthResult.output
+
     await prisma.agentRun.update({
       where: { id: healthAgentRun.id },
       data: {
         status: 'COMPLETED',
-        outputSummary: JSON.stringify(healthResult.output).slice(0, 1000),
+        outputSummary: JSON.stringify(consolidatedHealth).slice(0, 1000),
       },
     })
 
@@ -275,7 +327,7 @@ export async function orchestrate({ farm, reading, riskResult, riskAssessmentId,
         riskAssessmentId,
         type: 'HEALTH_SUMMARY',
         language: 'en',
-        content: JSON.stringify(healthResult.output),
+        content: JSON.stringify(consolidatedHealth),
       },
     })
 

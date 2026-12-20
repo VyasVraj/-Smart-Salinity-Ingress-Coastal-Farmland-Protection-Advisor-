@@ -10,6 +10,7 @@
 import crypto from 'node:crypto'
 import { promisify } from 'node:util'
 import { config } from '../config/env.js'
+import prisma from '../db/client.js'
 
 const scryptAsync = promisify(crypto.scrypt)
 const SCRYPT_PARAMS = { N: 16384, r: 8, p: 1 }
@@ -41,11 +42,12 @@ function base64UrlDecode(input) {
   return Buffer.from(input, 'base64url').toString('utf8')
 }
 
-export function signToken(payload, ttlSeconds = config.auth.tokenTtlSeconds) {
+export function signToken(payload, ttlSeconds = config.auth.accessTtlSeconds) {
   const header = base64UrlEncode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))
   const now = Math.floor(Date.now() / 1000)
   const body = base64UrlEncode(JSON.stringify({
     ...payload,
+    tv: payload.tv ?? 0,
     iss: JWT_ISSUER,
     aud: JWT_AUDIENCE,
     iat: now,
@@ -58,7 +60,11 @@ export function signToken(payload, ttlSeconds = config.auth.tokenTtlSeconds) {
   return `${header}.${body}.${signature}`
 }
 
-export function verifyToken(token) {
+export function signRefreshToken(payload) {
+  return signToken({ ...payload, tokenType: 'refresh' }, config.auth.refreshTtlSeconds)
+}
+
+export function verifyToken(token, expectedTokenVersion = null) {
   if (!token || typeof token !== 'string') return null
   const parts = token.split('.')
   if (parts.length !== 3) return null
@@ -79,9 +85,27 @@ export function verifyToken(token) {
     if (!payload.exp || payload.exp < Math.floor(Date.now() / 1000)) return null
     if (payload.iss && payload.iss !== JWT_ISSUER) return null
     if (payload.aud && payload.aud !== JWT_AUDIENCE) return null
+    if (expectedTokenVersion !== null && (payload.tv ?? 0) !== expectedTokenVersion) return null
     return payload
   } catch {
     return null
+  }
+}
+
+export async function verifyTokenWithDb(token) {
+  const payload = verifyToken(token)
+  if (!payload) return null
+  if (!payload.sub) return null
+  try {
+    const dbUser = await prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: { tokenVersion: true },
+    })
+    if (!dbUser) return null
+    if ((payload.tv ?? 0) !== dbUser.tokenVersion) return null
+    return payload
+  } catch {
+    return payload
   }
 }
 
@@ -93,10 +117,16 @@ export function extractTokenFromRequest(req) {
   return match ? decodeURIComponent(match[1]) : null
 }
 
+export function extractRefreshTokenFromRequest(req) {
+  const cookieHeader = req.headers?.cookie || ''
+  const match = cookieHeader.match(/(?:^|;\s*)ss_refresh=([^;]+)/)
+  return match ? decodeURIComponent(match[1]) : null
+}
+
 export function authenticate(options = {}) {
   return async (req, reply) => {
     const token = extractTokenFromRequest(req)
-    const payload = token ? verifyToken(token) : null
+    const payload = token ? await verifyTokenWithDb(token) : null
     if (payload) {
       req.user = payload
       return

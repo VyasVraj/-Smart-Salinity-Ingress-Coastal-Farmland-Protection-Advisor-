@@ -22,9 +22,10 @@ import { authRoutes } from './routes/auth.routes.js'
 import { iotRoutes } from './routes/iot.routes.js'
 import { demoRoutes, ensureDemoVirtualDevices } from './routes/demo.routes.js'
 import { automationRoutes } from './routes/automation.routes.js'
+import { v2Routes } from './routes/v2.routes.js'
 import { startMqttAdapter, stopMqttAdapter } from './iot/mqttAdapter.js'
 import { rateLimit } from './security/rateLimiter.js'
-import { verifyToken, canAccessFarm } from './auth/authService.js'
+import { verifyTokenWithDb, canAccessFarm } from './auth/authService.js'
 import prisma from './db/client.js'
 
 validateStartupConfig()
@@ -79,6 +80,7 @@ await fastify.register(analyticsRoutes)
 await fastify.register(iotRoutes)
 await fastify.register(demoRoutes)
 await fastify.register(automationRoutes)
+await fastify.register(v2Routes)
 await ensureDemoVirtualDevices().catch((e) => fastify.log.warn(`[Demo] Virtual device ensure skipped: ${e.message}`))
 
 fastify.get('/api/health', async () => {
@@ -164,12 +166,15 @@ try {
 
   fastify.io = io
 
-  // Socket.IO authentication & room authorization (BUG-017)
-  io.use((socket, next) => {
+  // Socket.IO authentication & room authorization (BUG-017 + tokenVersion check)
+  io.use(async (socket, next) => {
+    const cookieHeader = socket.handshake?.headers?.cookie || ''
+    const cookieMatch = cookieHeader.match(/(?:^|;\s*)ss_token=([^;]+)/)
     const rawToken = socket.handshake?.auth?.token
       || (socket.handshake?.headers?.authorization || '').replace(/^Bearer\s+/i, '')
+      || (cookieMatch ? decodeURIComponent(cookieMatch[1]) : null)
       || null
-    const payload = rawToken ? verifyToken(rawToken) : null
+    const payload = rawToken ? await verifyTokenWithDb(rawToken) : null
     if (payload) {
       socket.user = payload
       return next()

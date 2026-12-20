@@ -16,8 +16,10 @@ export const config = {
         ? (() => { throw new Error('JWT_SECRET must be set in production') })()
         : 'dev-only-salinity-shield-secret-change-in-prod'
     ),
-    requireAuth: process.env.REQUIRE_AUTH === 'true',
-    tokenTtlSeconds: parseInt(process.env.AUTH_TOKEN_TTL_SECONDS || '86400', 10),
+    requireAuth: !((process.env.NODE_ENV || 'development') === 'development' && process.env.REQUIRE_AUTH === 'false'),
+    accessTtlSeconds: parseInt(process.env.JWT_ACCESS_TTL || process.env.AUTH_TOKEN_TTL_SECONDS || '3600', 10),
+    refreshTtlSeconds: parseInt(process.env.JWT_REFRESH_TTL || '604800', 10),
+    tokenTtlSeconds: parseInt(process.env.JWT_ACCESS_TTL || process.env.AUTH_TOKEN_TTL_SECONDS || '3600', 10),
   },
 
   mqtt: {
@@ -37,6 +39,9 @@ export function validateStartupConfig() {
   validateAIConfig()
   if (!config.database.url) {
     throw new Error('[Config] DATABASE_URL is required')
+  }
+  if (!config.auth.requireAuth) {
+    console.warn('⚠️  [SECURITY WARNING] Authentication is DISABLED (NODE_ENV=development & REQUIRE_AUTH=false). Never use this in production!')
   }
 }
 

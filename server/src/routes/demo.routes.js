@@ -7,7 +7,7 @@
 
 import crypto from 'node:crypto'
 import prisma from '../db/client.js'
-import { authenticate, canAccessFarm } from '../auth/authService.js'
+import { authenticate, canAccessFarm, requireRole } from '../auth/authService.js'
 import { calculateRisk } from '../engine/riskEngine.js'
 
 export const DEMO_FARMS_SPEC = [
@@ -153,8 +153,8 @@ export async function ensureDemoVirtualDevices() {
 }
 
 export async function demoRoutes(fastify) {
-  // POST /api/demo/reset — Safely resets ONLY designated demo farms' SIMULATOR data
-  fastify.post('/api/demo/reset', { preHandler: authenticate() }, async (req, reply) => {
+  // POST /api/demo/reset — Safely resets ONLY designated demo farms' SIMULATOR data (ADMIN only)
+  fastify.post('/api/demo/reset', { preHandler: [authenticate(), requireRole('ADMIN')] }, async (req, reply) => {
     if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DEMO_RESET !== 'true') {
       return reply.code(403).send({ error: 'Demo reset is disabled in production mode.' })
     }

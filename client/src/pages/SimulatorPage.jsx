@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Radio, AlertTriangle, RotateCcw, BookOpen, ChevronDown, ChevronUp } from 'lucide-react'
 import { useFarms } from '../hooks/useFarm.js'
+import { useAuth } from '../context/AuthContext.jsx'
 import { SensorSimulator } from '../components/SensorSimulator.jsx'
 import { api } from '../lib/api.js'
 
@@ -25,6 +26,8 @@ const DEMO_STEPS = [
 
 export default function SimulatorPage() {
   const queryClient = useQueryClient()
+  const { user, authRequired } = useAuth()
+  const canResetDemo = user?.role === 'ADMIN' || !authRequired
   const { data: farms = [] } = useFarms()
   const [showGuide, setShowGuide] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
@@ -63,7 +66,7 @@ export default function SimulatorPage() {
           <button className="btn-ghost" onClick={() => setShowGuide(v => !v)} style={{ fontSize: '0.8125rem', display: 'flex', alignItems: 'center', gap: 6 }}>
             <BookOpen size={14} /> Demo Guide {showGuide ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
           </button>
-          {!confirmReset ? (
+          {canResetDemo && (!confirmReset ? (
             <button className="btn-ghost" onClick={() => { setConfirmReset(true); setResetMsg('') }} style={{ fontSize: '0.8125rem', color: 'var(--risk-medium)', display: 'flex', alignItems: 'center', gap: 6 }}>
               <RotateCcw size={14} /> Reset Demo Data
             </button>
@@ -74,7 +77,7 @@ export default function SimulatorPage() {
               </button>
               <button className="btn-ghost" onClick={() => setConfirmReset(false)} style={{ fontSize: '0.75rem' }}>Cancel</button>
             </div>
-          )}
+          ))}
         </div>
       </div>
 

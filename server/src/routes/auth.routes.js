@@ -9,9 +9,36 @@
 
 import prisma from '../db/client.js'
 import { registerSchema, loginSchema } from '../validation/schemas.js'
-import { hashPassword, verifyPassword, signToken, authenticate } from '../auth/authService.js'
+import {
+  hashPassword,
+  verifyPassword,
+  signToken,
+  signRefreshToken,
+  verifyTokenWithDb,
+  extractRefreshTokenFromRequest,
+  authenticate,
+} from '../auth/authService.js'
 import { rateLimit } from '../security/rateLimiter.js'
 import { config } from '../config/env.js'
+
+function setSessionCookies(reply, user) {
+  const basePayload = { sub: user.id, email: user.email, role: user.role, tv: user.tokenVersion ?? 0 }
+  const accessToken = signToken(basePayload)
+  const refreshToken = signRefreshToken(basePayload)
+  const sec = config.nodeEnv === 'production' ? '; Secure' : ''
+  reply.header('Set-Cookie', [
+    `ss_token=${encodeURIComponent(accessToken)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${config.auth.accessTtlSeconds}${sec}`,
+    `ss_refresh=${encodeURIComponent(refreshToken)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${config.auth.refreshTtlSeconds}${sec}`,
+  ])
+  return { accessToken, refreshToken }
+}
+
+function clearSessionCookies(reply) {
+  reply.header('Set-Cookie', [
+    'ss_token=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0',
+    'ss_refresh=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0',
+  ])
+}
 
 export async function authRoutes(fastify) {
   const authLimiter = rateLimit({ windowMs: 15 * 60_000, max: 20, keyPrefix: 'auth' })
@@ -36,12 +63,11 @@ export async function authRoutes(fastify) {
         role: 'FARMER',
         preferredLanguage: parsed.data.preferredLanguage,
       },
-      select: { id: true, name: true, email: true, role: true, preferredLanguage: true, createdAt: true },
+      select: { id: true, name: true, email: true, role: true, preferredLanguage: true, tokenVersion: true, createdAt: true },
     })
 
-    const token = signToken({ sub: user.id, email: user.email, role: user.role })
-    reply.header('Set-Cookie', `ss_token=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${config.auth.tokenTtlSeconds}${config.nodeEnv === 'production' ? '; Secure' : ''}`)
-    return reply.code(201).send({ user, token })
+    const { accessToken } = setSessionCookies(reply, user)
+    return reply.code(201).send({ user, token: accessToken })
   })
 
   fastify.post('/api/auth/login', { preHandler: authLimiter }, async (req, reply) => {
@@ -57,17 +83,42 @@ export async function authRoutes(fastify) {
       return reply.code(401).send({ error: 'Invalid email or password' })
     }
 
-    const token = signToken({ sub: user.id, email: user.email, role: user.role })
-    reply.header('Set-Cookie', `ss_token=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${config.auth.tokenTtlSeconds}${config.nodeEnv === 'production' ? '; Secure' : ''}`)
+    const { accessToken } = setSessionCookies(reply, user)
     return {
       user: { id: user.id, name: user.name, email: user.email, role: user.role, preferredLanguage: user.preferredLanguage },
-      token,
+      token: accessToken,
     }
   })
 
+  fastify.post('/api/auth/refresh', { preHandler: authLimiter }, async (req, reply) => {
+    const refreshToken = extractRefreshTokenFromRequest(req)
+    const payload = refreshToken ? await verifyTokenWithDb(refreshToken) : null
+    if (!payload || payload.tokenType !== 'refresh') {
+      return reply.code(401).send({ error: 'Invalid or expired refresh token' })
+    }
+    const user = await prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: { id: true, name: true, email: true, role: true, preferredLanguage: true, tokenVersion: true },
+    })
+    if (!user || (payload.tv ?? 0) !== user.tokenVersion) {
+      return reply.code(401).send({ error: 'Session revoked' })
+    }
+    const { accessToken } = setSessionCookies(reply, user)
+    return { ok: true, token: accessToken, user }
+  })
+
   fastify.post('/api/auth/logout', async (_req, reply) => {
-    reply.header('Set-Cookie', 'ss_token=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0')
+    clearSessionCookies(reply)
     return { ok: true }
+  })
+
+  fastify.post('/api/auth/logout-all', { preHandler: [authLimiter, authenticate({ strict: true })] }, async (req, reply) => {
+    await prisma.user.update({
+      where: { id: req.user.sub },
+      data: { tokenVersion: { increment: 1 } },
+    })
+    clearSessionCookies(reply)
+    return { ok: true, revoked: true }
   })
 
   fastify.get('/api/auth/me', { preHandler: authenticate({ strict: true }) }, async (req, reply) => {

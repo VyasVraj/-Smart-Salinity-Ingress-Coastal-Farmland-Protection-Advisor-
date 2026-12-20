@@ -8,6 +8,7 @@ import { calculateEconomicImpact } from '../engine/economicsEngine.js'
 import { matchGovernmentSchemes } from '../engine/schemeMatcherEngine.js'
 import { scanSoilHealthCard } from '../services/shcScannerService.js'
 import { generateAuditPdf } from '../services/auditReportService.js'
+import { queryKnowledgeBase } from '../knowledge/agriKnowledgeBase.js'
 
 const autonomyModeSchema = z.object({
   autonomyMode: z.enum(['ADVISORY_ONLY', 'APPROVE_TO_ACT', 'FULL_AUTO']),
@@ -400,5 +401,52 @@ export async function automationRoutes(fastify) {
 
     await prisma.automationRule.delete({ where: { id: rule.id } })
     return { deleted: true, id: rule.id }
+  })
+
+  // 16. GET /api/knowledge
+  fastify.get('/api/knowledge', async (req) => {
+    const items = queryKnowledgeBase({
+      soilClass: req.query?.soilClass,
+      crop: req.query?.crop,
+      expertOnly: req.query?.expertOnly === 'true',
+    })
+    return { count: items.length, items }
+  })
+
+  // 17. PUT /api/advisories/:id/review (Expert Review Workflow)
+  const reviewSchema = z.object({
+    status: z.enum(['APPROVED', 'REJECTED', 'NEEDS_REVISION']),
+    comments: z.string().max(1000).optional(),
+  })
+
+  fastify.put('/api/advisories/:id/review', { preHandler: authenticate() }, async (req, reply) => {
+    const parsed = reviewSchema.safeParse(req.body)
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'Invalid review payload', details: parsed.error.flatten() })
+    }
+    const advisory = await prisma.advisory.findUnique({
+      where: { id: req.params.id },
+      include: { farm: true },
+    })
+    if (!advisory) return reply.code(404).send({ error: 'Advisory not found' })
+    if (!canAccessFarm(advisory.farm, req.user)) return reply.code(403).send({ error: 'Forbidden' })
+    if (req.user?.role === 'FARMER') {
+      return reply.code(403).send({ error: 'Only AGRONOMIST or ADMIN can submit expert reviews' })
+    }
+
+    let contentObj = {}
+    try { contentObj = JSON.parse(advisory.content) } catch { contentObj = { raw: advisory.content } }
+    contentObj.expertReview = {
+      status: parsed.data.status,
+      comments: parsed.data.comments || '',
+      reviewedBy: req.user?.email || 'agronomist',
+      reviewedAt: new Date().toISOString(),
+    }
+
+    const updated = await prisma.advisory.update({
+      where: { id: advisory.id },
+      data: { content: JSON.stringify(contentObj) },
+    })
+    return { advisory: updated, expertReview: contentObj.expertReview }
   })
 }

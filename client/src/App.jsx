@@ -456,16 +456,25 @@ function TopBar({ onOpenCommand, onToggleMobile }) {
 
 function SidebarUserFooter() {
   const navigate = useNavigate()
-  const { user, logout } = useAuth()
+  const { user, logout, logoutAll } = useAuth()
   if (user) {
     return (
-      <div style={{ marginTop: '0.75rem', padding: '0.5rem 0.625rem', borderRadius: 8, background: 'var(--bg-elevated)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-        <div style={{ overflow: 'hidden' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.name}</div>
-          <div style={{ fontSize: '0.625rem', color: 'var(--accent-cyan)', textTransform: 'uppercase' }}>{user.role}</div>
+      <div style={{ marginTop: '0.75rem', padding: '0.5rem 0.625rem', borderRadius: 8, background: 'var(--bg-elevated)', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '0.375rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+          <div style={{ overflow: 'hidden' }}>
+            <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.name}</div>
+            <div style={{ fontSize: '0.625rem', color: 'var(--accent-cyan)', textTransform: 'uppercase' }}>{user.role}</div>
+          </div>
+          <button className="btn-ghost" title="Sign out" style={{ padding: '0.25rem 0.4rem' }} onClick={async () => { await logout(); navigate('/login') }}>
+            <LogOut size={13} />
+          </button>
         </div>
-        <button className="btn-ghost" title="Sign out" style={{ padding: '0.25rem 0.4rem' }} onClick={async () => { await logout(); navigate('/login') }}>
-          <LogOut size={13} />
+        <button
+          className="btn-ghost"
+          style={{ width: '100%', justifyContent: 'center', fontSize: '0.6875rem', padding: '0.2rem 0.4rem', color: 'var(--text-muted)' }}
+          onClick={async () => { await logoutAll(); navigate('/login') }}
+        >
+          Sign out of all devices
         </button>
       </div>
     )

@@ -93,9 +93,26 @@ export function evaluateAutonomousActions({
   recentReadings = [],
   weatherContext = null,
   customRules = [],
+  emergencyStop = false,
 }) {
   const proposals = []
   const blocked = []
+
+  if (emergencyStop) {
+    const activeActuators = actuators.filter(a => a.state === 'ON' || a.state === 'OPEN')
+    for (const act of activeActuators) {
+      const isPump = act.type.includes('PUMP')
+      proposals.push({
+        priority: -1,
+        defenseStage: 'SAFETY_FAULT',
+        command: isPump ? 'STOP_BOREWELL_PUMP' : 'CLOSE_INTAKE_SLUICE_VALVE',
+        actuator: act,
+        nextState: isPump ? 'OFF' : 'CLOSED',
+        reason: 'EMERGENCY_STOP activated — immediate fail-safe shutdown of all active actuators.',
+      })
+    }
+    return { proposals, blocked, metrics: { emergencyStop: true } }
+  }
 
   if (!reading || !riskResult) return { proposals, blocked, metrics: {} }
 

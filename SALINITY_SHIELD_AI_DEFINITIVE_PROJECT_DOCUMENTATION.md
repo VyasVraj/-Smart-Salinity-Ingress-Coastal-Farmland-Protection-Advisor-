@@ -54,7 +54,7 @@ Coastal agricultural belts of Gujarat (Bhavnagar, Jamnagar, Kutch) face acute **
 - **`firmware/` (2 files):**
   - `firmware/esp32_salinity_node/esp32_salinity_node.ino` — ESP32/ESP32-S3 telemetry, 12-slot offline ring buffer, 60s offline salinity fail-safe, 15s dry-run cut-off, MQTT `/command` + `/ack` template.
   - `firmware/esp32_salinity_node/README.md` — ESP32 node wiring, pinout, and setup instructions.
-- **`server/` (`server/src/` = 59 files + Prisma/scripts/Docker):**
+- **`server/` (`server/src/` = 62 files + Prisma/scripts/Docker):**
   - `server/.env.example`, `server/Dockerfile`, `server/package.json`, `server/package-lock.json`
   - `server/backups/` — `backup.log` and `.dump` snapshots.
   - `server/scripts/` — `backup-db.mjs`, `restore-db.mjs`.
@@ -70,8 +70,10 @@ Coastal agricultural belts of Gujarat (Bhavnagar, Jamnagar, Kutch) face acute **
   - `server/src/ai/` — `aiService.js`, `domainClassifier.js`, `insightService.js`, `orchestrator.js`; `agents/` (`autonomousActionAgent.js`, `monitoringAgent.js`, `cropAdvisoryAgent.js`, `irrigationAgent.js`, `landReclamationAgent.js`, `farmerAlertAgent.js`, `coastalFarmlandHealthAgent.js`, `chatAdvisor.js`); `prompts/` (`monitoringPrompt.js`, `cropAdvisoryPrompt.js`, `irrigationPrompt.js`, `reclamationPrompt.js`, `farmerAlertPrompt.js`); `providers/` (`AIProvider.js`, `OllamaProvider.js`, `MockAIProvider.js`, `aiConfig.js`, `modelRegistry.js`, `providerFactory.js`).
   - `server/src/iot/` (4 files) — `iotService.js`, `mqttAdapter.js`, `lorawanAdapter.js`, `sensorRegistry.js`.
   - `server/src/services/` (3 files) — `weatherService.js`, `shcScannerService.js`, `auditReportService.js`.
+  - `server/src/ml/` (1 file) — `mlPipeline.js` (chronological dataset, leakage-free 70/15/15 split, baseline OLS + quantile classifier, MAE/RMSE/R²/F1/Confusion Matrix, versioning & rollback).
+  - `server/src/knowledge/` (1 file) — `agriKnowledgeBase.js` (5 cited BIS/ICAR-CSSRI/FAO/USDA records with `expertReviewRequired` flags).
   - `server/src/routes/` (8 files) — `auth.routes.js`, `farm.routes.js`, `reading.routes.js`, `analytics.routes.js`, `chat.routes.js`, `iot.routes.js`, `demo.routes.js`, `automation.routes.js`.
-  - `server/src/tests/` (7 files) — `riskEngine.test.js`, `migrationRegression.test.mjs`, `insightService.test.mjs`, `chatAdvisorDomain.test.mjs`, `automation.test.mjs`, `fullAutomation.test.mjs`, `aiProviderTest.mjs`.
+  - `server/src/tests/` (8 files) — `riskEngine.test.js`, `migrationRegression.test.mjs`, `insightService.test.mjs`, `chatAdvisorDomain.test.mjs`, `automation.test.mjs`, `fullAutomation.test.mjs`, `mlAndSupervisor.test.mjs`, `aiProviderTest.mjs`.
 - **`client/` (`client/src/` = 49 files + Docker/Vite/Tailwind):**
   - `client/.env.example`, `client/Dockerfile`, `client/nginx.conf`, `client/index.html`, `client/package.json`, `client/postcss.config.js`, `client/tailwind.config.js`, `client/vite.config.js`.
   - `client/src/App.jsx`, `client/src/main.jsx`, `client/src/index.css`.
@@ -229,7 +231,7 @@ $$\text{Yield Loss (\%)} = \begin{cases} 0, & EC_e \le EC_t \\ \min\left(100,\ (
 
 ## PART 8 — COMPLETE BACKEND API, SERVICES & REAL-TIME EVENT REFERENCE
 
-### 8.1 Complete REST API Endpoint Inventory (61 Endpoints)
+### 8.1 Complete REST API Endpoint Inventory (63 Endpoints)
 
 | # | Method | Path | Auth / Guard | Source File | Purpose |
 |---|---|---|---|---|---|
@@ -294,6 +296,8 @@ $$\text{Yield Loss (\%)} = \begin{cases} 0, & EC_e \le EC_t \\ \min\left(100,\ (
 | 59 | `GET` | `/api/farms/:id/rules` | `authenticate()` | `automation.routes.js` | List farm `AutomationRule` records |
 | 60 | `POST` | `/api/farms/:id/rules` | `authenticate()` | `automation.routes.js` | Create allowlisted `AutomationRule` |
 | 61 | `DELETE` | `/api/farms/:id/rules/:ruleId` | `authenticate()` | `automation.routes.js` | Delete `AutomationRule` |
+| 62 | `GET` | `/api/knowledge` | Public | `automation.routes.js` | Query cited `AGRI_KNOWLEDGE_BASE` records |
+| 63 | `PUT` | `/api/advisories/:id/review` | `authenticate()` (`AGRONOMIST`/`ADMIN`) | `automation.routes.js` | Expert review approval/rejection & comments |
 
 ### 8.2 Supporting Services & Socket.IO Events (18 Events)
 - **`weatherService.js`:** Fetches free Open-Meteo 24h precipitation & temperature forecast (`3.5s` timeout, 30-min cache, `OFFLINE_FALLBACK`).
@@ -362,9 +366,10 @@ $$\text{Yield Loss (\%)} = \begin{cases} 0, & EC_e \le EC_t \\ \min\left(100,\ (
 | `cd server && npm run test:advisor` | **32** | **0** | Domain classifier (`en`/`hi`/`gu`), injection guard, Ollama errors *(live Ollama skipped offline)* |
 | `cd server && npm run test:automation` | **12** | **0** | Sequencing, interlocks, anti-false-trigger, `AutonomousActionAgent` 3 modes |
 | `cd server && node src/tests/fullAutomation.test.mjs` | **14** | **0** | 7-Condition Matrix, Weather Pre-Emption, Sensor Health, 5 km Plume, 2026–27 MSP, Custom `AutomationRule`, Schemes, SHC Parser, PDF SHA-256 |
+| `cd server && node src/tests/mlAndSupervisor.test.mjs` | **5** | **0** | ML dataset builder, leakage-free 70/15/15 split, baseline training/eval/rollback, `detectAgentContradictions`, `AGRI_KNOWLEDGE_BASE` |
 | `cd client && npm run build` | **Pass** | **0** | Vite v5.4.21 (`2,487` modules) + `vite-plugin-pwa` v2.0.0 (`dist/sw.js` generated) |
 
-**Total Automated Server Assertions Passed:** **95 / 95 (100%)**.
+**Total Automated Server Assertions Passed:** **100 / 100 (100%)**.
 
 ---
 
@@ -554,12 +559,12 @@ flowchart LR
 
 ## PART 15 — FINAL AUDIT SIGN-OFF
 
-- **Total Backend Source Files (`server/src/`):** **59**
+- **Total Backend Source Files (`server/src/`):** **62**
 - **Total Frontend Source Files (`client/src/`):** **49**
 - **Total Firmware Files (`firmware/`):** **2** (`esp32_salinity_node.ino`, `README.md`)
 - **Total Prisma Models (`schema.prisma`):** **18 / 18**
 - **Total Seeded Demo Farms (`seed.js`):** **4**
-- **Total REST Endpoints:** **61 / 61**
+- **Total REST Endpoints:** **63 / 63**
 - **Total Socket.IO Events:** **18**
-- **Automated Test Assertions Passed:** **95 / 95 (100%)** across `test:risk` (21), `test:migration` (9), `test:insight` (7), `test:advisor` (32), `test:automation` (12), and `fullAutomation.test.mjs` (14)
+- **Automated Test Assertions Passed:** **100 / 100 (100%)** across `test:risk` (21), `test:migration` (9), `test:insight` (7), `test:advisor` (32), `test:automation` (12), `fullAutomation.test.mjs` (14), and `mlAndSupervisor.test.mjs` (5)
 - **Frontend Production Build:** **Passed** (`vite build` 2,487 modules + `vite-plugin-pwa` `dist/sw.js`)

@@ -48,8 +48,13 @@ export function AuthProvider({ children }) {
     setUser(null)
   }
 
+  const logoutAll = async () => {
+    try { await api.auth.logoutAll() } catch {}
+    setUser(null)
+  }
+
   return (
-    <AuthContext.Provider value={{ user, authRequired, loading, login, register, logout, restoreSession }}>
+    <AuthContext.Provider value={{ user, authRequired, loading, login, register, logout, logoutAll, restoreSession }}>
       {children}
     </AuthContext.Provider>
   )
