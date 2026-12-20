@@ -17,10 +17,9 @@
 const modelRegistryStore = new Map()
 const inferenceAuditLog = []
 
-export function buildMlDataset(readings = [], farm = {}) {
-  return [...readings]
+export function buildMlDataset(readings = [], farm = {}, { includeLabSamples = false, labSamples = [] } = {}) {
+  const sensorRows = [...readings]
     .filter(r => r && r.qualityStatus !== 'INVALID')
-    .sort((a, b) => new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime())
     .map(r => ({
       farmId: farm.id || r.farmId || null,
       timestamp: r.timestamp ? new Date(r.timestamp).toISOString() : null,
@@ -36,6 +35,28 @@ export function buildMlDataset(readings = [], farm = {}) {
       qualityStatus: r.qualityStatus || 'VALID',
       riskLevel: r.riskAssessment?.riskLevel || r.riskLevel || null,
     }))
+
+  const labRows = includeLabSamples
+    ? labSamples.map(s => ({
+        farmId: farm.id || s.farmId || null,
+        timestamp: s.sampledAt ? new Date(s.sampledAt).toISOString() : null,
+        soilEC: typeof s.soilEC === 'number' ? s.soilEC : null,
+        groundwaterEC: typeof s.groundwaterEC === 'number' ? s.groundwaterEC : null,
+        tds: typeof s.tds === 'number' ? s.tds : null,
+        soilPH: typeof s.soilPH === 'number' ? s.soilPH : null,
+        moisture: null,
+        waterLevel: null,
+        soilType: farm.soilType || null,
+        crop: farm.currentCrop || null,
+        source: `LAB_${s.method || 'ECe'}`,
+        qualityStatus: 'VALID',
+        riskLevel: s.labelRiskLevel || null,
+      }))
+    : []
+
+  return [...sensorRows, ...labRows].sort(
+    (a, b) => new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime()
+  )
 }
 
 export function preprocessDataset(rows = []) {

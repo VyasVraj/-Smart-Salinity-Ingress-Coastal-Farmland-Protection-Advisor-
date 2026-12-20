@@ -120,6 +120,15 @@ test('Emergency Stop immediately halts all active pumps and valves', () => {
   assert(proposals.every(p => p.priority === -1 && p.defenseStage === 'SAFETY_FAULT'))
 })
 
+test('ML buildMlDataset supports optional includeLabSamples without changing default behavior', () => {
+  const sensor = [{ timestamp: '2026-12-10T00:00:00Z', soilEC: 2.0, groundwaterEC: 1.0, tds: 640 }]
+  const lab = [{ sampledAt: '2026-12-12T00:00:00Z', method: 'ECe', soilEC: 4.5, groundwaterEC: 2.5, tds: 1600, labelRiskLevel: 'HIGH' }]
+  assertEqual(buildMlDataset(sensor, { id: 'f1' }).length, 1)
+  const combined = buildMlDataset(sensor, { id: 'f1' }, { includeLabSamples: true, labSamples: lab })
+  assertEqual(combined.length, 2)
+  assertEqual(combined[1].source, 'LAB_ECe')
+})
+
 console.log(`\n📊 V2.0 Results: ${passed} passed, ${failed} failed`)
 if (failed > 0) process.exit(1)
 console.log('✅ All V2.0 scientific, geospatial & ML tests passed!\n')

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import prisma from '../db/client.js'
-import { authenticate, canAccessFarm } from '../auth/authService.js'
+import { authenticate, canAccessFarm, requireRole } from '../auth/authService.js'
 import { evaluateMeasurementMethodology } from '../engine/measurementMethodology.js'
 import { assessIrrigationWaterQuality } from '../engine/waterQualityEngine.js'
 import { interpolateRegionalSalinity } from '../engine/geospatialEngine.js'
@@ -26,6 +26,44 @@ const fieldTrialSchema = z.object({
   targetSoilEC: z.number().optional(),
   notes: z.string().max(1000).optional(),
 })
+
+const validationUpdateSchema = z.object({
+  status: z.enum(['PENDING', 'APPROVED', 'REVISION_REQUESTED']),
+  reviewerName: z.string().min(2).max(120).optional(),
+  reviewerOrg: z.string().min(2).max(160).optional(),
+  notes: z.string().max(1000).optional(),
+})
+
+const labSampleRowSchema = z.object({
+  sampledAt: z.string().refine(v => !Number.isNaN(Date.parse(v)), 'Invalid sampledAt date'),
+  method: z.enum(['ECe', 'EC1_2_5', 'ECa']),
+  soilEC: z.number().min(0).max(50).optional(),
+  groundwaterEC: z.number().min(0).max(50).optional(),
+  tds: z.number().min(0).max(50000).optional(),
+  soilPH: z.number().min(3).max(11).optional(),
+  sar: z.number().min(0).max(100).optional(),
+  rsc: z.number().min(-20).max(50).optional(),
+  labName: z.string().max(160).optional(),
+  labelRiskLevel: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']).optional(),
+  notes: z.string().max(500).optional(),
+})
+
+function parseCsvRows(csvText) {
+  const lines = String(csvText || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean)
+  if (lines.length < 2) return []
+  const headers = lines[0].split(',').map(h => h.trim())
+  return lines.slice(1).map((line, idx) => {
+    const cols = line.split(',').map(c => c.trim())
+    const obj = {}
+    headers.forEach((h, i) => {
+      const val = cols[i]
+      if (val !== undefined && val !== '') {
+        obj[h] = ['soilEC', 'groundwaterEC', 'tds', 'soilPH', 'sar', 'rsc'].includes(h) ? Number(val) : val
+      }
+    })
+    return { rowNumber: idx + 2, data: obj }
+  })
+}
 
 export async function v2Routes(fastify) {
   // POST /api/v2/water-quality/assess
@@ -103,5 +141,88 @@ export async function v2Routes(fastify) {
       },
     })
     return reply.code(201).send(trial)
+  })
+
+  // GET /api/validation
+  fastify.get('/api/validation', { preHandler: authenticate() }, async () => {
+    const items = await prisma.standardsValidation.findMany({ orderBy: { createdAt: 'asc' } })
+    return { items }
+  })
+
+  // PUT /api/validation/:id (AGRONOMIST or ADMIN)
+  fastify.put('/api/validation/:id', { preHandler: [authenticate(), requireRole('AGRONOMIST', 'ADMIN')] }, async (req, reply) => {
+    const parsed = validationUpdateSchema.safeParse(req.body || {})
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'Invalid validation payload', details: parsed.error.flatten() })
+    }
+    const existing = await prisma.standardsValidation.findUnique({ where: { id: req.params.id } })
+    if (!existing) return reply.code(404).send({ error: 'Validation record not found' })
+
+    const updated = await prisma.standardsValidation.update({
+      where: { id: existing.id },
+      data: {
+        status: parsed.data.status,
+        reviewerName: parsed.data.reviewerName || req.user?.email || null,
+        reviewerOrg: parsed.data.reviewerOrg || null,
+        notes: parsed.data.notes || null,
+        reviewedAt: new Date(),
+      },
+    })
+    return updated
+  })
+
+  // GET /api/farms/:id/lab-samples
+  fastify.get('/api/farms/:id/lab-samples', { preHandler: authenticate() }, async (req, reply) => {
+    const farm = await prisma.farm.findUnique({ where: { id: req.params.id } })
+    if (!farm) return reply.code(404).send({ error: 'Farm not found' })
+    if (!canAccessFarm(farm, req.user)) return reply.code(403).send({ error: 'Forbidden' })
+
+    const samples = await prisma.labSample.findMany({
+      where: { farmId: farm.id },
+      orderBy: { sampledAt: 'desc' },
+    })
+    return { samples }
+  })
+
+  // POST /api/farms/:id/lab-samples/import (CSV max 1 MiB)
+  fastify.post('/api/farms/:id/lab-samples/import', { preHandler: authenticate() }, async (req, reply) => {
+    const farm = await prisma.farm.findUnique({ where: { id: req.params.id } })
+    if (!farm) return reply.code(404).send({ error: 'Farm not found' })
+    if (!canAccessFarm(farm, req.user)) return reply.code(403).send({ error: 'Forbidden' })
+
+    const csvText = typeof req.body === 'string' ? req.body : req.body?.csv
+    if (!csvText || typeof csvText !== 'string') {
+      return reply.code(400).send({ error: 'CSV payload required in { csv: "..." }' })
+    }
+    if (Buffer.byteLength(csvText, 'utf8') > 1048576) {
+      return reply.code(413).send({ error: 'CSV exceeds 1 MiB limit' })
+    }
+
+    const parsedRows = parseCsvRows(csvText)
+    const acceptedRecords = []
+    const errors = []
+
+    for (const row of parsedRows) {
+      const check = labSampleRowSchema.safeParse(row.data)
+      if (!check.success) {
+        errors.push({ rowNumber: row.rowNumber, issues: check.error.flatten().fieldErrors })
+      } else {
+        acceptedRecords.push({
+          farmId: farm.id,
+          ...check.data,
+          sampledAt: new Date(check.data.sampledAt),
+        })
+      }
+    }
+
+    if (acceptedRecords.length > 0) {
+      await prisma.labSample.createMany({ data: acceptedRecords })
+    }
+
+    return {
+      accepted: acceptedRecords.length,
+      rejected: errors.length,
+      errors,
+    }
   })
 }

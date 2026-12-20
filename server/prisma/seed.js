@@ -10,8 +10,24 @@ config({ path: new URL('../.env', import.meta.url) })
 
 import { PrismaClient } from '@prisma/client'
 import { calculateRisk } from '../src/engine/riskEngine.js'
+import { AGRI_KNOWLEDGE_BASE } from '../src/knowledge/agriKnowledgeBase.js'
 
 const prisma = new PrismaClient()
+
+async function ensureStandardsValidationSeeded() {
+  const entries = [
+    ...AGRI_KNOWLEDGE_BASE.map(kb => ({ standardKey: kb.id, parameter: kb.subject })),
+    { standardKey: 'ECa_to_ECe_conversion', parameter: 'Apparent EC (ECa) to Saturated Paste Extract (ECe) Conversion' },
+    { standardKey: 'risk_thresholds_2026', parameter: 'Composite Salinity Risk Weights & Thresholds (2026)' },
+  ]
+  for (const item of entries) {
+    await prisma.standardsValidation.upsert({
+      where: { standardKey: item.standardKey },
+      update: {},
+      create: { standardKey: item.standardKey, parameter: item.parameter, status: 'PENDING' },
+    })
+  }
+}
 
 // ---- Demo Farms ----
 const demoFarms = [
@@ -133,6 +149,7 @@ function generateReadings(farmId, pattern) {
 
 async function main() {
   console.log('🌱 Seeding Salinity Shield AI database...\n')
+  await ensureStandardsValidationSeeded()
 
   const existingFarms = await prisma.farm.count()
   if (existingFarms > 0 && process.env.ALLOW_SEED_RESET !== 'true') {

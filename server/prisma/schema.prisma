@@ -66,6 +66,7 @@ model Farm {
   shcScans         SoilHealthCardScan[]
   maintenanceAlerts SensorMaintenanceAlert[]
   fieldTrials      FieldTrial[]
+  labSamples       LabSample[]
 }
 
 model SalinityReading {
@@ -393,4 +394,37 @@ model AuditLog {
 
   @@index([farmId, createdAt])
   @@index([action, createdAt])
+}
+
+model StandardsValidation {
+  id           String    @id @default(cuid())
+  standardKey  String    @unique
+  parameter    String
+  status       String    @default("PENDING") // PENDING | APPROVED | REVISION_REQUESTED
+  reviewerName String?
+  reviewerOrg  String?
+  reviewedAt   DateTime?
+  notes        String?
+  createdAt    DateTime  @default(now())
+}
+
+model LabSample {
+  id             String   @id @default(cuid())
+  farmId         String
+  sampledAt      DateTime
+  method         String   // ECe | EC1_2_5 | ECa
+  soilEC         Float?
+  groundwaterEC  Float?
+  tds            Float?
+  soilPH         Float?
+  sar            Float?
+  rsc            Float?
+  labName        String?
+  labelRiskLevel String?
+  notes          String?
+  createdAt      DateTime @default(now())
+
+  farm           Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+
+  @@index([farmId, sampledAt])
 }

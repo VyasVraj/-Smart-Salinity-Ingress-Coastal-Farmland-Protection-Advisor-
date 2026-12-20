@@ -358,5 +358,15 @@ export const api = {
     deleteAutomationRule: (farmId, ruleId)  => request(`/farms/${farmId}/rules/${ruleId}`, { method: 'DELETE' }),
   },
 
+  validation: {
+    list:   ()         => withFallback(() => request('/validation'), () => ({ items: [] })),
+    update: (id, data) => request(`/validation/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  },
+
+  labSamples: {
+    list:      (farmId)      => request(`/farms/${farmId}/lab-samples`),
+    importCsv: (farmId, csv) => request(`/farms/${farmId}/lab-samples/import`, { method: 'POST', body: JSON.stringify({ csv }) }),
+  },
+
   health: () => withFallback(() => request('/health'), () => ({ status: 'demo', aiConfigured: false, environment: 'demo' })),
 }

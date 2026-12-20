@@ -93,6 +93,14 @@ export function ExplainableRiskScore({ farmId }) {
     refetchInterval: 30000,
   })
 
+  const { data: valData } = useQuery({
+    queryKey: ['standards-validation'],
+    queryFn: api.validation.list,
+    staleTime: 60000,
+  })
+  const thresholdVal = (valData?.items || []).find(v => v.standardKey === 'risk_thresholds_2026')
+  const isApproved = thresholdVal?.status === 'APPROVED'
+
   if (isLoading) return <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem', padding: '1rem 0', textAlign: 'center' }}>Loading risk analysis...</div>
   if (!data) return null
 
@@ -108,10 +116,20 @@ export function ExplainableRiskScore({ farmId }) {
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
           <div>
             <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.5rem' }}>Coastal Risk Score</p>
-            <div style={{ display: 'flex', alignItems: 'flex-end', gap: '0.75rem' }}>
+            <div style={{ display: 'flex', alignItems: 'flex-end', gap: '0.75rem', flexWrap: 'wrap' }}>
               <span style={{ fontSize: '3rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1 }}>{data.riskScore}</span>
               <span style={{ color: 'var(--text-muted)', marginBottom: 4 }}>/ 100</span>
               <RiskBadge level={data.riskLevel} size="lg" />
+              <span style={{
+                fontSize: '0.6875rem', fontWeight: 600, padding: '2px 8px', borderRadius: 999, marginBottom: 4,
+                background: isApproved ? 'rgba(69,212,131,0.12)' : 'rgba(245,185,66,0.12)',
+                color: isApproved ? '#45D483' : '#F5B942',
+                border: `1px solid ${isApproved ? 'rgba(69,212,131,0.3)' : 'rgba(245,185,66,0.3)'}`,
+              }}>
+                {isApproved && thresholdVal?.reviewerOrg
+                  ? `Validated by ${thresholdVal.reviewerOrg}, ${new Date(thresholdVal.reviewedAt).toLocaleDateString('en-IN')}`
+                  : 'Pending expert validation'}
+              </span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.5rem' }}>
               <TrendBadge trend={data.trend} />

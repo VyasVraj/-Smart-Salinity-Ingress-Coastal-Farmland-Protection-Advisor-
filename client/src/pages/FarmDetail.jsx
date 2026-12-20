@@ -563,6 +563,8 @@ function ShcAndSchemesPanel({ farmId }) {
   const [shcText, setShcText] = useState('Soil EC: 5.4 dS/m\npH: 8.6\nSAR: 12.4\nRSC: 2.8\nNitrogen: 180\nPhosphorus: 22\nPotassium: 240')
   const [scanResult, setScanResult] = useState(null)
   const [scanning, setScanning] = useState(false)
+  const [labCsv, setLabCsv] = useState('sampledAt,method,soilEC,groundwaterEC,tds,soilPH,labName,labelRiskLevel\n2026-12-15,ECe,4.8,2.9,1850,7.6,Navsari Soil Lab,HIGH')
+  const [labImportRes, setLabImportRes] = useState(null)
 
   const { data: schemesData } = useQuery({
     queryKey: ['farm-schemes', farmId],
@@ -659,6 +661,36 @@ function ShcAndSchemesPanel({ farmId }) {
             </div>
           </div>
         ))}
+      </div>
+
+      <div className="card lg:col-span-2" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+        <div className="section-label" style={{ color: 'var(--accent-cyan)' }}>LAB SAMPLES CSV IMPORT (FUTURE ML TRAINING DATA)</div>
+        <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0 }}>
+          Import verified laboratory samples (`sampledAt,method,soilEC,groundwaterEC,tds,soilPH,labName,labelRiskLevel`).
+        </p>
+        <textarea
+          className="form-input"
+          rows={3}
+          value={labCsv}
+          onChange={e => setLabCsv(e.target.value)}
+          style={{ fontFamily: 'monospace', fontSize: '0.75rem' }}
+        />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <button
+            className="btn-primary"
+            onClick={async () => {
+              const res = await api.labSamples.importCsv(farmId, labCsv)
+              setLabImportRes(res)
+            }}
+          >
+            Import Lab Samples CSV
+          </button>
+          {labImportRes && (
+            <span style={{ fontSize: '0.78rem', color: '#45D483' }}>
+              Accepted: {labImportRes.accepted} · Rejected: {labImportRes.rejected}
+            </span>
+          )}
+        </div>
       </div>
     </div>
   )
