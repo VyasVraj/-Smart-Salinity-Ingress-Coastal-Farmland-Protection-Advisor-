@@ -104,9 +104,21 @@ export async function v2Routes(fastify) {
 
   // GET /api/v2/ml/status
   fastify.get('/api/v2/ml/status', { preHandler: authenticate() }, async () => {
+    const models = listModelArtifacts()
+    const latest = models[models.length - 1] || null
+    const sampleCount = await prisma.salinityReading.count({ where: { qualityStatus: { not: 'INVALID' } } })
+    const labelSource = latest?.labelSource || 'FUTURE_OUTCOME'
+    const circular = latest?.circular ?? false
+    const evaluationValid = latest?.evaluationValid ?? false
     return {
       deterministicBaselineActive: true,
-      models: listModelArtifacts(),
+      status: 'CANDIDATE_NOT_DEPLOYED',
+      labelSource,
+      circular,
+      sampleCount,
+      evaluationValid,
+      ...(circular ? { circularWarning: 'Labels were derived from the deterministic engine; accuracy is not evidence of real predictive skill.' } : {}),
+      models,
       recentInferencesCount: getInferenceAuditLog().length,
     }
   })

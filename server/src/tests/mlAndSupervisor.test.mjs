@@ -5,6 +5,7 @@
 
 import {
   buildMlDataset,
+  buildFutureRiskLabels,
   preprocessDataset,
   trainBaselineModels,
   predictWithModel,
@@ -120,6 +121,41 @@ test('Agricultural Knowledge Base records include provenance & expertReviewRequi
   }
   const expertItems = queryKnowledgeBase({ expertOnly: true })
   assert(expertItems.length >= 2 && expertItems.every(i => i.expertReviewRequired === true))
+})
+
+test('ML Honesty: circular RISK_ENGINE labels blocked by default, flagged evaluationValid=false, and future labels have no leakage', () => {
+  const base = Date.parse('2026-12-01T00:00:00Z')
+  const rows = Array.from({ length: 12 }, (_, i) => ({
+    timestamp: new Date(base + i * 86400000).toISOString(),
+    soilEC: 1.5 + i * 0.7,
+    groundwaterEC: 1.0 + i * 0.3,
+    tds: 700 + i * 200,
+    soilPH: 7.2,
+    moisture: 40,
+    waterLevel: 4,
+    riskLevel: 'HIGH',
+  }))
+
+  const blocked = trainBaselineModels(rows, { labelSource: 'RISK_ENGINE' })
+  assertEqual(blocked.trained, false)
+  assertEqual(blocked.circular, true)
+  assertEqual(blocked.evaluationValid, false)
+
+  const allowed = trainBaselineModels(rows, { labelSource: 'RISK_ENGINE', allowCircularRiskEngineLabels: true })
+  assertEqual(allowed.trained, true)
+  assertEqual(allowed.circular, true)
+  assertEqual(allowed.evaluationValid, false)
+  assert(allowed.artifact.circularWarning.includes('not evidence of real predictive skill'))
+
+  const futureLabeled = buildFutureRiskLabels(rows, 7)
+  assertEqual(futureLabeled[0].soilEC, rows[0].soilEC)
+  assertEqual(futureLabeled[0].futureRiskLabel, 'HIGH')
+  assertEqual(futureLabeled[11].futureRiskLabel, null)
+
+  const def = trainBaselineModels(rows)
+  assertEqual(def.trained, true)
+  assertEqual(def.labelSource, 'FUTURE_OUTCOME')
+  assertEqual(def.circular, false)
 })
 
 console.log(`\n📊 ML & Supervisor Results: ${passed} passed, ${failed} failed`)

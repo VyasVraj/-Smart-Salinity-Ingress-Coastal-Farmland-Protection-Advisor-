@@ -59,6 +59,32 @@ export function buildMlDataset(readings = [], farm = {}, { includeLabSamples = f
   )
 }
 
+/**
+ * Build non-circular future-outcome risk labels at t + horizonDays.
+ * Features remain strictly at time t; only the target label comes from t + horizonDays.
+ */
+export function buildFutureRiskLabels(rows = [], horizonDays = 7) {
+  const ordered = [...rows].sort((a, b) => new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime())
+  const horizonMs = horizonDays * 24 * 60 * 60 * 1000
+  return ordered.map((row, idx) => {
+    const t0 = new Date(row.timestamp || 0).getTime()
+    let targetRow = null
+    for (let j = idx + 1; j < ordered.length; j++) {
+      const tj = new Date(ordered[j].timestamp || 0).getTime()
+      if (tj - t0 >= horizonMs) {
+        targetRow = ordered[j]
+        break
+      }
+    }
+    if (!targetRow || typeof targetRow.soilEC !== 'number') {
+      return { ...row, futureRiskLabel: null, labelSource: 'FUTURE_OUTCOME', horizonDays }
+    }
+    const ec = targetRow.soilEC
+    const futureRiskLabel = ec >= 8.0 ? 'CRITICAL' : ec >= 4.0 ? 'HIGH' : ec >= 2.0 ? 'MEDIUM' : 'LOW'
+    return { ...row, futureRiskLabel, labelSource: 'FUTURE_OUTCOME', horizonDays }
+  })
+}
+
 export function preprocessDataset(rows = []) {
   const numericFields = ['soilEC', 'groundwaterEC', 'tds', 'soilPH', 'moisture', 'waterLevel']
   const missingCounts = Object.fromEntries(numericFields.map(f => [f, 0]))
@@ -130,13 +156,37 @@ export function preprocessDataset(rows = []) {
  * Train baseline multivariate OLS regressor (predicting next soilEC) & threshold classifier.
  * Uses only trainRows to avoid data leakage.
  */
-export function trainBaselineModels(trainRows = [], { datasetVersion = 'v1-synthetic', modelVersion = '1.0.0' } = {}) {
+export function trainBaselineModels(trainRows = [], {
+  datasetVersion = 'v1-synthetic',
+  modelVersion = '1.0.0',
+  labelSource = 'FUTURE_OUTCOME',
+  allowCircularRiskEngineLabels = false,
+  horizonDays = 7,
+} = {}) {
+  if (labelSource === 'RISK_ENGINE' && !allowCircularRiskEngineLabels) {
+    return {
+      trained: false,
+      labelSource: 'RISK_ENGINE',
+      circular: true,
+      evaluationValid: false,
+      reason: 'Labels were derived from the deterministic engine; circular training requires allowCircularRiskEngineLabels: true.',
+    }
+  }
   if (trainRows.length < 4) {
     return {
       trained: false,
+      labelSource,
+      circular: labelSource === 'RISK_ENGINE',
+      evaluationValid: false,
       reason: `Insufficient training rows (${trainRows.length} < 4 minimum).`,
     }
   }
+
+  const labeledRows = labelSource === 'FUTURE_OUTCOME'
+    ? buildFutureRiskLabels(trainRows, horizonDays)
+    : trainRows
+  const isCircular = labelSource === 'RISK_ENGINE'
+  const evaluationValid = !isCircular && labeledRows.some(r => Boolean(r.futureRiskLabel || r.riskLevel))
 
   // Pairwise next-step supervision for soilEC(t+1) from [soilEC(t), groundwaterEC(t), tds(t)]
   const pairs = []
@@ -176,12 +226,16 @@ export function trainBaselineModels(trainRows = [], { datasetVersion = 'v1-synth
     trainedAt: new Date().toISOString(),
     trainingRowsCount: trainRows.length,
     activationStatus: 'CANDIDATE_NOT_DEPLOYED',
+    labelSource,
+    circular: isCircular,
+    evaluationValid,
+    ...(isCircular ? { circularWarning: 'Labels were derived from the deterministic engine; accuracy is not evidence of real predictive skill.' } : {}),
     weights: weights.map(w => Math.round(w * 10000) / 10000),
     classifierThresholds: { medCut, highCut, critCut },
   }
 
   modelRegistryStore.set(artifact.modelId, artifact)
-  return { trained: true, artifact }
+  return { trained: true, artifact, labelSource, circular: isCircular, evaluationValid }
 }
 
 export function predictWithModel(artifact, row) {
