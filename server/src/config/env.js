@@ -6,6 +6,12 @@ import { aiConfig, validateAIConfig } from '../ai/providers/aiConfig.js'
 export const config = {
   port: parseInt(process.env.PORT || '5000', 10),
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
+  allowedOrigins: Array.from(new Set([
+    process.env.CLIENT_URL || 'http://localhost:5173',
+    'http://localhost:5173',
+    'http://localhost:5174',
+    ...(process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean),
+  ])),
   nodeEnv: process.env.NODE_ENV || 'development',
 
   ai: aiConfig,

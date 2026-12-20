@@ -100,10 +100,10 @@ await test('Auth: async scrypt password hashing and JWT sign/verify', async () =
   const hash = await hashPassword('StrongPass123!')
   assert.ok(await verifyPassword('StrongPass123!', hash))
   assert.equal(await verifyPassword('WrongPass', hash), false)
-  const token = signToken({ sub: 'user-1', role: 'FARMER' }, 60)
-  const payload = verifyToken(token)
+  const token = await signToken({ sub: 'user-1', role: 'FARMER' }, 60)
+  const payload = await verifyToken(token)
   assert.equal(payload.sub, 'user-1')
-  assert.equal(verifyToken(token + 'tamper'), null)
+  assert.equal(await verifyToken(token + 'tamper'), null)
 })
 
 await test('IoT: device key hashing & telemetry validation', () => {

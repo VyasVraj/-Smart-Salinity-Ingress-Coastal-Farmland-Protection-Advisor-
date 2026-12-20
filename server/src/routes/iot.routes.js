@@ -21,7 +21,7 @@ import { rateLimit } from '../security/rateLimiter.js'
 export async function iotRoutes(fastify) {
   const telemetryLimiter = rateLimit({ windowMs: 60_000, max: 120, keyPrefix: 'iot' })
 
-  fastify.get('/api/iot/status', async () => ({
+  fastify.get('/api/iot/status', { preHandler: authenticate({ strict: true }) }, async () => ({
     mqtt: getMqttStatus(),
     httpIngestionEndpoint: '/api/iot/telemetry',
     lorawanWebhookEndpoint: '/api/iot/lorawan/uplink',

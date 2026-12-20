@@ -1,10 +1,23 @@
-# Salinity Shield AI — Security Dependency Upgrade Plan
+# Security Upgrade Plan (`npm audit` & Major-Version Roadmap)
 
-Per Phase 1.5, major-version framework/validator upgrades (`fastify`, `zod`, `react-router-dom`, `vite`) are deferred to avoid breaking changes during the hardening pass. Below is the planned upgrade roadmap for production advisories.
+Generated `2026-12-20`.
 
-| Package | Workspace | Current Version | Target Version | Breaking Changes to Check | Target Date |
-|---|---|---|---|---|---|
-| `fastify` + `@fastify/cors` | `server` | `^4.28.1` / `^9.0.1` | `^5.x` / `^10.x` | Route hook signatures, `fastify.decorate` strictness, `@fastify/cors` v10 | TBD by owner |
-| `zod` | `server` | `^3.23.8` | `^3.24.x+` / `^4.x` | Error formatting (`flatten()` vs `treeifyError` in v4) | TBD by owner |
-| `react-router-dom` | `client` | `^6.26.2` | `^7.x` | Future flags, `Navigate` & `useNavigate` data router APIs | TBD by owner |
-| `vite` + `vite-plugin-pwa` | `client` | `^5.4.5` / `^2.0.0` | `^6.x` | Rollup/Workbox plugin compatibility | TBD by owner |
+## 1. Current `npm audit --omit=dev` Snapshot
+- **Root (`package.json`):** `0` production vulnerabilities.
+- **Server (`server/package.json`):** `3` high production vulnerabilities (requires breaking major upgrades evaluated below).
+- **Client (`client/package.json`):** `2` production vulnerabilities (`1` moderate, `1` high).
+
+## 2. Proposed Major-Version Upgrade Schedule & Checklists
+
+| Package | Current | Target | Proposed Target Date | Breaking-Change Checklist |
+|---|---|---|---|---|
+| `fastify` + `@fastify/cors` | `^4.28.1` / `^9.0.1` | `5.x` / `10.x` | `2027-01-15` | Verify Fastify 5 plugin registration signatures, async `onRequest`/`onSend` hooks, `@fastify/swagger` v9 compatibility, and all `77` routes + Socket.IO attachment. |
+| `zod` | `^3.23.8` | `4.x` | `2027-01-22` | Re-test `server/src/validation/schemas.js`, `AGENT_OUTPUT_SCHEMAS` in `aiService.js`, `zod-to-json-schema` compatibility, and error `.issues` shape. |
+| `react-router-dom` | `^6.26.2` | `7.x` | `2027-02-01` | Verify `<BrowserRouter>`, `<Routes>`, `<Navigate>`, `useNavigate`, `useLocation`, and `React.lazy` route splits. |
+| `vite` + `vite-plugin-pwa` | `^5.4.5` / `^2.0.0` | `6.x` / `7.x` | `2027-02-10` | Verify Tailwind/PostCSS build, `vite-plugin-pwa` service worker generation, dev proxy, and `client/e2e/smoke.spec.mjs`. |
+
+## 3. Rollback Note
+Each major upgrade must be performed in an isolated branch with `npm run test:all` and `cd client && npm run build` passing before merge. If a regression occurs in production, revert the upgrade commit (`git revert <sha>`), restore `package-lock.json`, and re-run `npm ci`.
+
+## 4. JWT Migration Note (`jose` HS256)
+In Phase 1 (`2026-12-20`), JWT signing/verification migrated from custom HMAC code to `jose` (`HS256` with `iss` and `aud` validation) and `RefreshToken` rotation with family reuse detection. Existing pre-migration session cookies become invalid on deploy and require users to sign in again.

@@ -8,6 +8,7 @@ import {
   Leaf, Droplets, BarChart2, ArrowUpRight, IndianRupee, FileDown, Wrench
 } from 'lucide-react'
 import { useFarms } from '../hooks/useFarm.js'
+import { useAuth } from '../context/AuthContext.jsx'
 import { useT } from '../hooks/useT.js'
 import { AddFarmModal } from '../components/AddFarmModal.jsx'
 import { RiskBadge, TrendBadge, LiveBadge } from '../components/ui/Badges.jsx'
@@ -49,12 +50,15 @@ const SEV_ORDER = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 }
 // ── GraniteStatusBadge ────────────────────────────────────────────────────────
 
 function GraniteStatusBadge() {
+  const { user } = useAuth()
   const { data } = useQuery({
     queryKey: ['ai-health'],
     queryFn: api.analytics.aiHealth,
+    enabled: Boolean(user),
     refetchInterval: 30000,
     retry: false,
   })
+  if (!user || data?.unauthorized) return null
   const online = data?.ok === true || data?.status === 'connected'
   const label = online
     ? `AI Online (${data?.model || 'Ollama'})`

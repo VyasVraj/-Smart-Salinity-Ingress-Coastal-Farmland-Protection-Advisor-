@@ -25,7 +25,7 @@ import { automationRoutes } from './routes/automation.routes.js'
 import { v2Routes } from './routes/v2.routes.js'
 import { startMqttAdapter, stopMqttAdapter } from './iot/mqttAdapter.js'
 import { rateLimit } from './security/rateLimiter.js'
-import { verifyTokenWithDb, canAccessFarm } from './auth/authService.js'
+import { verifyTokenWithDb, canAccessFarm, authenticate, requireRole, isAllowedCookieOrigin, cleanupExpiredRefreshTokens } from './auth/authService.js'
 import prisma from './db/client.js'
 
 validateStartupConfig()
@@ -58,9 +58,16 @@ const fastify = Fastify({
 })
 
 await fastify.register(cors, {
-  origin: [config.clientUrl, 'http://localhost:5173', 'http://localhost:5174'],
-  methods: ['GET', 'POST', 'PUT', 'DELETE'],
+  origin: config.allowedOrigins,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
   credentials: true,
+})
+
+// CSRF / Origin check for cookie-authenticated state-changing requests
+fastify.addHook('onRequest', async (req, reply) => {
+  if (!isAllowedCookieOrigin(req)) {
+    return reply.code(403).send({ error: 'Cross-origin cookie mutation blocked' })
+  }
 })
 
 // Security headers (BUG-017)
@@ -83,20 +90,18 @@ await fastify.register(automationRoutes)
 await fastify.register(v2Routes)
 await ensureDemoVirtualDevices().catch((e) => fastify.log.warn(`[Demo] Virtual device ensure skipped: ${e.message}`))
 
+await cleanupExpiredRefreshTokens()
+const refreshCleanupTimer = setInterval(() => { cleanupExpiredRefreshTokens() }, 24 * 60 * 60 * 1000)
+refreshCleanupTimer.unref()
+
 fastify.get('/api/health', async () => {
-  const aiHealth = await getAIProvider().healthCheck()
   return {
     status: 'ok',
     time: new Date().toISOString(),
-    aiConfigured: aiHealth.ok,
-    aiProvider: aiHealth.provider,
-    aiModel: aiHealth.model,
-    authRequired: config.auth.requireAuth,
-    environment: config.nodeEnv,
   }
 })
 
-fastify.get('/api/ai/health', async () => {
+fastify.get('/api/ai/health', { preHandler: authenticate({ strict: true }) }, async () => {
   const provider = getAIProvider()
   const meta = provider.getMetadata()
   const health = await provider.healthCheck()
@@ -114,7 +119,7 @@ fastify.get('/api/ai/health', async () => {
 })
 
 const aiTestLimiter = rateLimit({ windowMs: 60_000, max: 10, keyPrefix: 'ai-test' })
-fastify.get('/api/ai/test', { preHandler: aiTestLimiter }, async () => {
+fastify.get('/api/ai/test', { preHandler: [authenticate({ strict: true }), requireRole('ADMIN'), aiTestLimiter] }, async () => {
   const result = await generateChatAI(
     'You are a helpful agricultural assistant. Respond in one concise sentence.',
     'What is soil salinity?',

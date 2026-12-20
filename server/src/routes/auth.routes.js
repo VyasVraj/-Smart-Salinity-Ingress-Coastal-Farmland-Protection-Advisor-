@@ -7,36 +7,49 @@
  * GET  /api/auth/me
  */
 
+import crypto from 'node:crypto'
 import prisma from '../db/client.js'
 import { registerSchema, loginSchema } from '../validation/schemas.js'
 import {
   hashPassword,
   verifyPassword,
+  needsPasswordRehash,
   signToken,
   signRefreshToken,
   verifyTokenWithDb,
+  hashRefreshJti,
+  createRefreshTokenSession,
   extractRefreshTokenFromRequest,
   authenticate,
 } from '../auth/authService.js'
 import { rateLimit } from '../security/rateLimiter.js'
 import { config } from '../config/env.js'
 
-function setSessionCookies(reply, user) {
+async function setSessionCookies(reply, user, req = null, { familyId = null } = {}) {
+  const jti = crypto.randomUUID()
   const basePayload = { sub: user.id, email: user.email, role: user.role, tv: user.tokenVersion ?? 0 }
-  const accessToken = signToken(basePayload)
-  const refreshToken = signRefreshToken(basePayload)
+  const accessToken = await signToken(basePayload)
+  const refreshToken = await signRefreshToken({ ...basePayload, jti })
+  const refreshRecord = await createRefreshTokenSession({
+    userId: user.id,
+    familyId,
+    jti,
+    userAgent: req?.headers?.['user-agent'] || null,
+    ip: req?.ip || null,
+  })
   const sec = config.nodeEnv === 'production' ? '; Secure' : ''
   reply.header('Set-Cookie', [
     `ss_token=${encodeURIComponent(accessToken)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${config.auth.accessTtlSeconds}${sec}`,
     `ss_refresh=${encodeURIComponent(refreshToken)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${config.auth.refreshTtlSeconds}${sec}`,
   ])
-  return { accessToken, refreshToken }
+  return { accessToken, refreshToken, refreshRecord }
 }
 
 function clearSessionCookies(reply) {
+  const sec = config.nodeEnv === 'production' ? '; Secure' : ''
   reply.header('Set-Cookie', [
-    'ss_token=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0',
-    'ss_refresh=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0',
+    `ss_token=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${sec}`,
+    `ss_refresh=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${sec}`,
   ])
 }
 
@@ -66,7 +79,7 @@ export async function authRoutes(fastify) {
       select: { id: true, name: true, email: true, role: true, preferredLanguage: true, tokenVersion: true, createdAt: true },
     })
 
-    const { accessToken } = setSessionCookies(reply, user)
+    const { accessToken } = await setSessionCookies(reply, user, req)
     return reply.code(201).send({ user, token: accessToken })
   })
 
@@ -83,7 +96,13 @@ export async function authRoutes(fastify) {
       return reply.code(401).send({ error: 'Invalid email or password' })
     }
 
-    const { accessToken } = setSessionCookies(reply, user)
+    // Transparently upgrade legacy scrypt hashes to current work factor
+    if (needsPasswordRehash(user.passwordHash)) {
+      const upgradedHash = await hashPassword(parsed.data.password)
+      await prisma.user.update({ where: { id: user.id }, data: { passwordHash: upgradedHash } })
+    }
+
+    const { accessToken } = await setSessionCookies(reply, user, req)
     return {
       user: { id: user.id, name: user.name, email: user.email, role: user.role, preferredLanguage: user.preferredLanguage },
       token: accessToken,
@@ -93,9 +112,43 @@ export async function authRoutes(fastify) {
   fastify.post('/api/auth/refresh', { preHandler: authLimiter }, async (req, reply) => {
     const refreshToken = extractRefreshTokenFromRequest(req)
     const payload = refreshToken ? await verifyTokenWithDb(refreshToken) : null
-    if (!payload || payload.tokenType !== 'refresh') {
+    if (!payload || payload.tokenType !== 'refresh' || !payload.jti) {
       return reply.code(401).send({ error: 'Invalid or expired refresh token' })
     }
+
+    const jtiHash = hashRefreshJti(payload.jti)
+    const stored = await prisma.refreshToken.findUnique({ where: { jtiHash } })
+    if (!stored || stored.userId !== payload.sub) {
+      return reply.code(401).send({ error: 'Invalid refresh token session' })
+    }
+
+    // Reuse detection: if a revoked token is presented again, revoke entire family + bump tokenVersion
+    if (stored.revokedAt) {
+      await prisma.$transaction([
+        prisma.refreshToken.updateMany({
+          where: { familyId: stored.familyId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        }),
+        prisma.user.update({
+          where: { id: stored.userId },
+          data: { tokenVersion: { increment: 1 } },
+        }),
+        prisma.auditLog.create({
+          data: {
+            userId: stored.userId,
+            action: 'REFRESH_REUSE_DETECTED',
+            detail: `familyId=${stored.familyId} ip=${req.ip || 'unknown'}`,
+          },
+        }),
+      ])
+      clearSessionCookies(reply)
+      return reply.code(401).send({ error: 'Refresh token reuse detected; session family revoked' })
+    }
+
+    if (stored.expiresAt < new Date()) {
+      return reply.code(401).send({ error: 'Refresh token expired' })
+    }
+
     const user = await prisma.user.findUnique({
       where: { id: payload.sub },
       select: { id: true, name: true, email: true, role: true, preferredLanguage: true, tokenVersion: true },
@@ -103,20 +156,42 @@ export async function authRoutes(fastify) {
     if (!user || (payload.tv ?? 0) !== user.tokenVersion) {
       return reply.code(401).send({ error: 'Session revoked' })
     }
-    const { accessToken } = setSessionCookies(reply, user)
+
+    const { accessToken, refreshRecord } = await setSessionCookies(reply, user, req, { familyId: stored.familyId })
+    await prisma.refreshToken.update({
+      where: { id: stored.id },
+      data: { revokedAt: new Date(), replacedById: refreshRecord.id },
+    })
     return { ok: true, token: accessToken, user }
   })
 
-  fastify.post('/api/auth/logout', async (_req, reply) => {
+  fastify.post('/api/auth/logout', async (req, reply) => {
+    const refreshToken = extractRefreshTokenFromRequest(req)
+    const payload = refreshToken ? await verifyTokenWithDb(refreshToken) : null
+    if (payload?.jti) {
+      const stored = await prisma.refreshToken.findUnique({ where: { jtiHash: hashRefreshJti(payload.jti) } })
+      if (stored?.familyId) {
+        await prisma.refreshToken.updateMany({
+          where: { familyId: stored.familyId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        })
+      }
+    }
     clearSessionCookies(reply)
     return { ok: true }
   })
 
   fastify.post('/api/auth/logout-all', { preHandler: [authLimiter, authenticate({ strict: true })] }, async (req, reply) => {
-    await prisma.user.update({
-      where: { id: req.user.sub },
-      data: { tokenVersion: { increment: 1 } },
-    })
+    await prisma.$transaction([
+      prisma.refreshToken.updateMany({
+        where: { userId: req.user.sub, revokedAt: null },
+        data: { revokedAt: new Date() },
+      }),
+      prisma.user.update({
+        where: { id: req.user.sub },
+        data: { tokenVersion: { increment: 1 } },
+      }),
+    ])
     clearSessionCookies(reply)
     return { ok: true, revoked: true }
   })

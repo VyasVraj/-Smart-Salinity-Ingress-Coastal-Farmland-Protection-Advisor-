@@ -245,11 +245,15 @@ function CommandBar({ onClose }) {
 // ── Sidebar ───────────────────────────────────────────────────────────────────
 
 function SidebarAIStatus() {
+  const { user } = useAuth()
   const { data: aiHealth } = useQuery({
     queryKey: ['ai-health'],
     queryFn: api.analytics.aiHealth,
+    enabled: Boolean(user),
     refetchInterval: 30_000,
+    retry: false,
   })
+  if (!user || aiHealth?.unauthorized) return null
   const live = Boolean(aiHealth?.ok)
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem', padding: '0.5rem 0.625rem', background: live ? 'rgba(69,212,131,0.06)' : 'rgba(245,185,66,0.08)', border: `1px solid ${live ? 'rgba(69,212,131,0.18)' : 'rgba(245,185,66,0.25)'}`, borderRadius: 8 }}>

@@ -322,7 +322,10 @@ export const api = {
     scenarios:       ()               => withFallback(() => request('/what-if/scenarios'),                  () => ({ scenarios: [{ id: 'IMPROVE_IRRIGATION', label: 'Improve Irrigation', description: 'Demo' }, { id: 'SWITCH_CROP', label: 'Switch Crop', description: 'Demo' }, { id: 'IMPROVE_DRAINAGE', label: 'Improve Drainage', description: 'Demo' }, { id: 'COMBINED', label: 'Combined', description: 'Demo' }] })),
     healthSummary:   (farmId)         => withFallback(() => request(`/farms/${farmId}/health-summary`),     () => demoHealthSummary(farmId)),
     insight:         (farmId, lang = 'en') => request(`/farms/${farmId}/insight?lang=${encodeURIComponent(lang)}`),
-    aiHealth:        ()               => withFallback(() => request('/ai/health'),                           () => ({ configured: false, ok: false, status: 'unavailable', provider: 'ollama', model: 'not set' })),
+    aiHealth:        ()               => request('/ai/health').catch((err) => {
+      if (err?.status === 401 || err?.status === 403) return { unauthorized: true }
+      return { configured: false, ok: false, status: 'unavailable', provider: 'ollama', model: 'not set' }
+    }),
   },
 
   iot: {
