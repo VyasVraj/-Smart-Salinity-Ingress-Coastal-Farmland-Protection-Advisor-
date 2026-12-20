@@ -53,8 +53,15 @@ const serverJs = walkJs(path.join(root, 'server/src'))
 const socketEvents = new Set()
 for (const f of serverJs) {
   const content = fs.readFileSync(f, 'utf8')
-  for (const m of content.matchAll(/(?:\.emit\s*\(|emit\s*\(\s*io\s*,[^,]+,\s*)['"]([a-zA-Z0-9:_-]+)['"]/g)) {
-    socketEvents.add(m[1])
+  const patterns = [
+    /(?:\.emit\s*\(|emit\s*\(\s*io\s*,[^,]+,\s*)['"]([a-zA-Z0-9:_-]+)['"]/g,
+    /emitEvent\s*\(\s*io\s*,\s*['"]([a-zA-Z0-9:_-]+)['"]/g,
+    /emitToFarm\s*\(\s*io\s*,[^,]+,\s*['"]([a-zA-Z0-9:_-]+)['"]/g,
+  ]
+  for (const re of patterns) {
+    for (const m of content.matchAll(re)) {
+      socketEvents.add(m[1])
+    }
   }
 }
 
