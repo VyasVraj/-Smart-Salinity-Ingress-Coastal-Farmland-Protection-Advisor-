@@ -670,7 +670,7 @@ export default function Dashboard() {
               className="btn-ghost"
               style={{ gap: '0.375rem', fontSize: '0.8125rem', display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}
             >
-              <FileDown size={14} /> Download PMFBY Audit PDF
+              <FileDown size={14} /> Download Salinity Evidence Report
             </a>
           )}
           <button className="btn-primary" style={{ gap: '0.375rem', fontSize: '0.8125rem' }} onClick={() => setAddOpen(true)}>
@@ -823,13 +823,35 @@ export default function Dashboard() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 mb-4">
           {economicsData && (
             <div className="card" style={{ padding: '0.875rem 1rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.5rem', flexWrap: 'wrap', gap: '0.4rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', color: '#45D483', fontWeight: 700, fontSize: '0.75rem', letterSpacing: '0.06em' }}>
                   <IndianRupee size={14} /> LIVE ECONOMIC IMPACT (₹) — {economicsData.crop?.toUpperCase()}
                 </div>
-                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: economicsData.roiPercent >= 0 ? '#45D483' : '#F5B942' }}>
-                  ROI: {economicsData.roiPercent}%
-                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                  <span style={{
+                    fontSize: '0.625rem', fontWeight: 700, padding: '2px 7px', borderRadius: 999,
+                    background: economicsData.measurementConfidence === 'SITE_CALIBRATED' ? 'rgba(69,212,131,0.12)' : 'rgba(245,185,66,0.12)',
+                    color: economicsData.measurementConfidence === 'SITE_CALIBRATED' ? '#45D483' : '#F5B942',
+                    border: `1px solid ${economicsData.measurementConfidence === 'SITE_CALIBRATED' ? 'rgba(69,212,131,0.3)' : 'rgba(245,185,66,0.3)'}`,
+                  }}>
+                    {economicsData.measurementConfidence === 'SITE_CALIBRATED'
+                      ? 'Site calibrated'
+                      : 'Sensor EC not calibrated to lab ECe — indicative only'}
+                  </span>
+                  {economicsData.dataMeta?.effectiveFrom && (
+                    <span style={{ fontSize: '0.625rem', color: 'var(--text-muted)' }}>
+                      Rates as of {economicsData.dataMeta.effectiveFrom}
+                    </span>
+                  )}
+                  {economicsData.dataMeta?.reviewDue && new Date(economicsData.dataMeta.reviewDue) < new Date() && (
+                    <span style={{ fontSize: '0.625rem', fontWeight: 700, padding: '2px 6px', borderRadius: 999, background: 'rgba(245,185,66,0.15)', color: '#F5B942' }}>
+                      Review due
+                    </span>
+                  )}
+                  <span style={{ fontSize: '0.72rem', fontWeight: 700, color: economicsData.roiPercent >= 0 ? '#45D483' : '#F5B942' }}>
+                    ROI: {economicsData.roiPercent}%
+                  </span>
+                </div>
               </div>
               <div className="grid grid-cols-3 gap-2" style={{ fontSize: '0.78rem' }}>
                 <div style={{ background: 'var(--bg-elevated)', padding: '0.5rem', borderRadius: 8 }}>

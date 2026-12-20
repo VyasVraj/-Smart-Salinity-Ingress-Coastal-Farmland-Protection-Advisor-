@@ -98,6 +98,20 @@ export function ExplainableRiskScore({ farmId }) {
     queryFn: api.validation.list,
     staleTime: 60000,
   })
+  const { data: farmData } = useQuery({
+    queryKey: ['farm', farmId],
+    queryFn: () => api.farms.get(farmId),
+    enabled: !!farmId,
+  })
+  const { data: knowledgeData } = useQuery({
+    queryKey: ['knowledge-list'],
+    queryFn: api.knowledge.list,
+    staleTime: 60000,
+  })
+  const cropMeta = (knowledgeData?.cropThresholds || []).find(c =>
+    farmData?.currentCrop && farmData.currentCrop.toLowerCase().includes(c.crop.toLowerCase())
+  )
+  const isSiteCalibrated = Number(farmData?.ecaToEceSamples) >= 10 && Boolean(farmData?.ecaToEceCalibratedAt)
   const thresholdVal = (valData?.items || []).find(v => v.standardKey === 'risk_thresholds_2026')
   const isApproved = thresholdVal?.status === 'APPROVED'
 
@@ -130,6 +144,24 @@ export function ExplainableRiskScore({ farmId }) {
                   ? `Validated by ${thresholdVal.reviewerOrg}, ${new Date(thresholdVal.reviewedAt).toLocaleDateString('en-IN')}`
                   : 'Pending expert validation'}
               </span>
+              <span style={{
+                fontSize: '0.6875rem', fontWeight: 600, padding: '2px 8px', borderRadius: 999, marginBottom: 4,
+                background: isSiteCalibrated ? 'rgba(69,212,131,0.12)' : 'rgba(245,185,66,0.12)',
+                color: isSiteCalibrated ? '#45D483' : '#F5B942',
+                border: `1px solid ${isSiteCalibrated ? 'rgba(69,212,131,0.3)' : 'rgba(245,185,66,0.3)'}`,
+              }}>
+                {isSiteCalibrated
+                  ? `Site calibrated (${farmData.ecaToEceSamples} samples, R² ${Number(farmData.ecaToEceR2 || 0).toFixed(2)})`
+                  : 'Sensor EC not calibrated to lab ECe — indicative only'}
+              </span>
+              {cropMeta?.needsCitation && (
+                <span style={{
+                  fontSize: '0.6875rem', fontWeight: 600, padding: '2px 8px', borderRadius: 999, marginBottom: 4,
+                  background: 'rgba(245,185,66,0.12)', color: '#F5B942', border: '1px solid rgba(245,185,66,0.3)',
+                }}>
+                  Citation needed ({cropMeta.crop})
+                </span>
+              )}
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.5rem' }}>
               <TrendBadge trend={data.trend} />

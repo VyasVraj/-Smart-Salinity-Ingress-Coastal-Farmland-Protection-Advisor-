@@ -5,16 +5,24 @@
  * to compute potential loss, automated containment savings, and reclamation ROI.
  */
 
+export const MSP_DATA_META = {
+  dataVersion: '2026-27',
+  effectiveFrom: '2026-04-01',
+  reviewDue: '2027-04-01',
+  sourceNote: 'GoI MSP 2026-27 / Gujarat Mandi reference',
+  sourceUrl: 'https://cacp.dacnet.nic.in/',
+}
+
 export const GUJARAT_CROP_ECONOMICS = {
-  groundnut:      { crop: 'Groundnut',     mspPerQuintalINR: 7517, avgYieldQuintalPerHa: 22 },
-  cotton:         { crop: 'Cotton',        mspPerQuintalINR: 8267, avgYieldQuintalPerHa: 24 },
-  wheat:          { crop: 'Wheat',         mspPerQuintalINR: 2585, avgYieldQuintalPerHa: 38 },
-  'pearl millet': { crop: 'Pearl Millet',  mspPerQuintalINR: 2900, avgYieldQuintalPerHa: 24 },
-  bajra:          { crop: 'Bajra',         mspPerQuintalINR: 2900, avgYieldQuintalPerHa: 24 },
-  mustard:        { crop: 'Mustard',       mspPerQuintalINR: 6200, avgYieldQuintalPerHa: 18 },
-  rice:           { crop: 'Rice',          mspPerQuintalINR: 2441, avgYieldQuintalPerHa: 40 },
-  barley:         { crop: 'Barley',        mspPerQuintalINR: 2150, avgYieldQuintalPerHa: 32 },
-  'date palm':    { crop: 'Date Palm',     mspPerQuintalINR: 8500, avgYieldQuintalPerHa: 65 },
+  groundnut:      { crop: 'Groundnut',     mspPerQuintalINR: 7517, avgYieldQuintalPerHa: 22, source: 'GoI MSP 2026-27', citation: 'CACP Kharif 2026-27 MSP', verifiedAt: null, needsCitation: false },
+  cotton:         { crop: 'Cotton',        mspPerQuintalINR: 8267, avgYieldQuintalPerHa: 24, source: 'GoI MSP 2026-27', citation: 'CACP Kharif 2026-27 MSP', verifiedAt: null, needsCitation: false },
+  wheat:          { crop: 'Wheat',         mspPerQuintalINR: 2585, avgYieldQuintalPerHa: 38, source: 'GoI MSP 2026-27', citation: 'CACP Rabi 2026-27 MSP', verifiedAt: null, needsCitation: false },
+  'pearl millet': { crop: 'Pearl Millet',  mspPerQuintalINR: 2900, avgYieldQuintalPerHa: 24, source: 'Provisional / Reference', citation: null, verifiedAt: null, needsCitation: true },
+  bajra:          { crop: 'Bajra',         mspPerQuintalINR: 2900, avgYieldQuintalPerHa: 24, source: 'Provisional / Reference', citation: null, verifiedAt: null, needsCitation: true },
+  mustard:        { crop: 'Mustard',       mspPerQuintalINR: 6200, avgYieldQuintalPerHa: 18, source: 'GoI MSP Reference', citation: null, verifiedAt: null, needsCitation: true },
+  rice:           { crop: 'Rice',          mspPerQuintalINR: 2441, avgYieldQuintalPerHa: 40, source: 'GoI MSP 2026-27', citation: 'CACP Kharif 2026-27 MSP', verifiedAt: null, needsCitation: false },
+  barley:         { crop: 'Barley',        mspPerQuintalINR: 2150, avgYieldQuintalPerHa: 32, source: 'GoI MSP Reference', citation: null, verifiedAt: null, needsCitation: true },
+  'date palm':    { crop: 'Date Palm',     mspPerQuintalINR: 8500, avgYieldQuintalPerHa: 65, source: 'Gujarat Mandi Reference', citation: null, verifiedAt: null, needsCitation: true },
 }
 
 function getCropEcon(cropName) {
@@ -67,6 +75,9 @@ export function calculateEconomicImpact({
     ? Math.round((netBenefitINR / reclamationCostINR) * 100)
     : 0
 
+  const isSiteCalibrated = Number(farm?.ecaToEceSamples) >= 10 && Boolean(farm?.ecaToEceCalibratedAt)
+  const measurementConfidence = isSiteCalibrated ? 'SITE_CALIBRATED' : 'UNCALIBRATED'
+
   return {
     crop: econ.crop,
     landAreaHa: landArea,
@@ -81,5 +92,9 @@ export function calculateEconomicImpact({
     netBenefitINR,
     roiPercent,
     executedInterventionsCount: executedCount,
+    measurementConfidence,
+    isIndicativeOnly: !isSiteCalibrated,
+    eceBasis: isSiteCalibrated ? `Site-calibrated (${farm.ecaToEceSamples} samples)` : 'Uncalibrated sensor EC — indicative only',
+    dataMeta: MSP_DATA_META,
   }
 }

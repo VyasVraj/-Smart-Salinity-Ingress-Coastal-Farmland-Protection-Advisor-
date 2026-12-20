@@ -16,15 +16,25 @@ const prisma = new PrismaClient()
 
 async function ensureStandardsValidationSeeded() {
   const entries = [
-    ...AGRI_KNOWLEDGE_BASE.map(kb => ({ standardKey: kb.id, parameter: kb.subject })),
-    { standardKey: 'ECa_to_ECe_conversion', parameter: 'Apparent EC (ECa) to Saturated Paste Extract (ECe) Conversion' },
-    { standardKey: 'risk_thresholds_2026', parameter: 'Composite Salinity Risk Weights & Thresholds (2026)' },
+    ...AGRI_KNOWLEDGE_BASE.map(kb => ({ standardKey: kb.id, parameter: kb.subject, notes: null })),
+    { standardKey: 'ECa_to_ECe_conversion', parameter: 'Apparent EC (ECa) to Saturated Paste Extract (ECe) Conversion', notes: null },
+    { standardKey: 'risk_thresholds_2026', parameter: 'Composite Salinity Risk Weights & Thresholds (2026)', notes: null },
+    {
+      standardKey: 'icar_sodic_ph_cutoff',
+      parameter: 'ICAR-CSSRI Sodic Soil pH Cutoff (ICAR_SODIC_PH_CUTOFF = 8.5)',
+      notes: 'Published sources use both pH 8.2 and pH 8.5; an agronomist must decide the regional cutoff.',
+    },
+    {
+      standardKey: 'bis_c1_c4_wording',
+      parameter: 'BIS IS 11624:2019 C1-C4 Irrigation Water Limits & Note Wording',
+      notes: 'Thresholds and seasonal/texture wording must be checked against the official BIS IS 11624:2019 text.',
+    },
   ]
   for (const item of entries) {
     await prisma.standardsValidation.upsert({
       where: { standardKey: item.standardKey },
       update: {},
-      create: { standardKey: item.standardKey, parameter: item.parameter, status: 'PENDING' },
+      create: { standardKey: item.standardKey, parameter: item.parameter, status: 'PENDING', notes: item.notes },
     })
   }
 }

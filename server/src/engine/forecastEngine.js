@@ -47,8 +47,14 @@ function linearRegression(points) {
     return acc + (y - (slope * x + intercept)) ** 2
   }, 0)
   const r2 = ssTot === 0 ? 1 : Math.max(0, 1 - ssRes / ssTot)
+  const rse = n > 2 ? Math.sqrt(ssRes / (n - 2)) : 0
+  const meanX = sumX / n
+  const sxx = points.reduce((acc, pt, i) => {
+    const x = typeof pt === 'number' ? i : pt.x
+    return acc + (x - meanX) ** 2
+  }, 0)
 
-  return { slope, intercept, r2 }
+  return { slope, intercept, r2, rse, n, meanX, sxx }
 }
 
 /**
@@ -147,13 +153,51 @@ export function computeForecast(readings) {
   // For timestamp axis, slope is already per-day; for sub-day burst, cap at 1 step/day
   const stepsPerDay = 1
 
-  // Project forward: 7, 30, 90 days
+  // Project forward: 7, 30, 90 days with horizon gating & 95% prediction intervals
   const horizons = [7, 30, 90]
+  const tCrit = 1.96
+  function calcPI(reg, xTarget, yPred) {
+    const se = reg.rse * Math.sqrt(1 + 1 / Math.max(1, reg.n) + (reg.sxx > 0 ? ((xTarget - reg.meanX) ** 2) / reg.sxx : 0))
+    const margin = Math.round(tCrit * se * 100) / 100
+    return {
+      lower: Math.max(0, Math.round((yPred - margin) * 100) / 100),
+      upper: Math.round((yPred + margin) * 100) / 100,
+    }
+  }
+
   const projections = horizons.map(days => {
+    if (days === 30 && (rawDaySpan < 14 || soilReg.r2 < 0.5)) {
+      return {
+        days,
+        gated: true,
+        value: null,
+        soilEC: null,
+        groundwaterEC: null,
+        tds: null,
+        riskScore: null,
+        riskLevel: null,
+        reason: 'Not enough data to forecast this far (requires >= 14 days span and R² >= 0.5).',
+      }
+    }
+    if (days === 90 && (rawDaySpan < 60 || soilReg.r2 < 0.6)) {
+      return {
+        days,
+        gated: true,
+        value: null,
+        soilEC: null,
+        groundwaterEC: null,
+        tds: null,
+        riskScore: null,
+        riskLevel: null,
+        reason: 'Not enough data to forecast this far (requires >= 60 days span and R² >= 0.6).',
+      }
+    }
+
     const deltaX = days * stepsPerDay
-    const projSoilEC = Math.max(0, soilReg.slope * (lastX + deltaX) + soilReg.intercept)
-    const projGwEC   = Math.max(0, gwReg.slope   * (lastX + deltaX) + gwReg.intercept)
-    const projTds    = Math.max(0, tdsReg.slope   * (lastX + deltaX) + tdsReg.intercept)
+    const xTarget = lastX + deltaX
+    const projSoilEC = Math.max(0, soilReg.slope * xTarget + soilReg.intercept)
+    const projGwEC   = Math.max(0, gwReg.slope   * xTarget + gwReg.intercept)
+    const projTds    = Math.max(0, tdsReg.slope   * xTarget + tdsReg.intercept)
 
     const soilScore = calcECScore(projSoilEC, 'soilEC')
     const gwScore   = calcECScore(projGwEC,   'groundwaterEC')
@@ -162,11 +206,16 @@ export function computeForecast(readings) {
 
     return {
       days,
+      gated: false,
       soilEC:       Math.round(projSoilEC * 100) / 100,
       groundwaterEC: Math.round(projGwEC  * 100) / 100,
       tds:          Math.round(projTds),
       riskScore:    Math.min(100, riskScore),
       riskLevel:    scoreToLevel(Math.min(100, riskScore)),
+      predictionInterval95: {
+        soilEC: calcPI(soilReg, xTarget, projSoilEC),
+        groundwaterEC: calcPI(gwReg, xTarget, projGwEC),
+      },
     }
   })
 
@@ -204,21 +253,26 @@ export function computeForecast(readings) {
     type: 'historical',
   }))
 
-  // Add 30-day forecast points (weekly)
+  // Add 30-day forecast points (weekly) with 95% PI bands
   const forecastPoints = []
   for (let w = 7; w <= 30; w += 7) {
-    const deltaX = w * stepsPerDay
+    const xTarget = lastX + w * stepsPerDay
+    const ySoil = Math.max(0, soilReg.slope * xTarget + soilReg.intercept)
+    const yGw   = Math.max(0, gwReg.slope * xTarget + gwReg.intercept)
+    const piSoil = calcPI(soilReg, xTarget, ySoil)
     forecastPoints.push({
       date: `+${w}d`,
-      soilEC:       Math.round(Math.max(0, soilReg.slope * (lastX + deltaX) + soilReg.intercept) * 100) / 100,
-      groundwaterEC: Math.round(Math.max(0, gwReg.slope  * (lastX + deltaX) + gwReg.intercept)  * 100) / 100,
+      soilEC:        Math.round(ySoil * 100) / 100,
+      soilECLower:   piSoil.lower,
+      soilECUpper:   piSoil.upper,
+      groundwaterEC: Math.round(yGw * 100) / 100,
       type: 'forecast',
     })
   }
 
   // Confidence based on R² of soil EC regression (primary indicator)
   const confidence = Math.round((soilReg.r2 * 0.6 + gwReg.r2 * 0.4) * 100)
-  const confidenceLabel = confidence >= 70 ? 'MODERATE' : confidence >= 40 ? 'LOW' : 'VERY_LOW'
+  const confidenceLabel = confidence >= 70 ? 'HIGH' : confidence >= 40 ? 'MEDIUM' : 'LOW'
 
   return {
     sufficient: true,
@@ -230,15 +284,21 @@ export function computeForecast(readings) {
     timeToCriticalDays,    // null if already critical, declining, or insufficient slope
     chartHistory,
     forecastPoints,
+    seasonalityModeled: false,
+    residualStandardError: {
+      soilEC: Math.round(soilReg.rse * 1000) / 1000,
+      groundwaterEC: Math.round(gwReg.rse * 1000) / 1000,
+    },
     trend: {
       soilECSlope:        Math.round(soilReg.slope * 1000) / 1000,
       groundwaterECSlope: Math.round(gwReg.slope   * 1000) / 1000,
       r2Soil:             Math.round(soilReg.r2     * 100),
       r2Groundwater:      Math.round(gwReg.r2       * 100),
+      daySpan:            Math.round(rawDaySpan * 10) / 10,
     },
     confidence,
     confidenceLabel,
     readingsUsed: ordered.length,
-    disclaimer: 'Model estimate based on linear trend. If current conditions change, actual outcomes will differ.',
+    disclaimer: 'Linear trend only; monsoon leaching and tidal effects are not modeled.',
   }
 }

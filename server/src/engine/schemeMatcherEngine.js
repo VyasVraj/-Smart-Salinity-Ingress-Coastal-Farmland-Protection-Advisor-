@@ -5,6 +5,14 @@
  * to verified Indian agricultural subsidies & insurance portals.
  */
 
+export const SCHEME_DATA_META = {
+  dataVersion: '2026-27',
+  effectiveFrom: '2026-04-01',
+  reviewDue: '2027-04-01',
+  sourceNote: 'Central & Gujarat agriculture subsidy portal summaries',
+  sourceUrl: 'https://ikhedut.gujarat.gov.in/',
+}
+
 export function matchGovernmentSchemes({ farm = {}, riskResult = {} }) {
   const soilClass = riskResult.soilClassICAR || 'NORMAL'
   const riskLevel = riskResult.riskLevel || 'LOW'
@@ -55,8 +63,8 @@ export function matchGovernmentSchemes({ farm = {}, riskResult = {} }) {
     name: 'PMFBY — Pradhan Mantri Fasal Bima Yojana',
     authority: 'Ministry of Agriculture & Farmers Welfare',
     subsidyPercent: 'Farmer premium capped at 2% (Kharif) / 1.5% (Rabi)',
-    eligibilityReason: `Protects ${farm.currentCrop || 'coastal crops'} against yield loss from coastal waterlogging and salinity ingress. Download PMFBY Audit PDF for claim evidence.`,
-    requiredDocuments: ['7/12 Utara', 'Sowing Certificate', 'Aadhaar Card', 'Bank Account', 'PMFBY Salinity Audit PDF'],
+    eligibilityReason: `Protects ${farm.currentCrop || 'coastal crops'} against yield loss from coastal waterlogging and salinity ingress. Download Salinity Evidence Report for claim review.`,
+    requiredDocuments: ['7/12 Utara', 'Sowing Certificate', 'Aadhaar Card', 'Bank Account', 'Salinity Evidence Report PDF'],
     portalUrl: 'https://pmfby.gov.in/',
     priority: riskLevel === 'CRITICAL' ? 'HIGH' : 'NORMAL',
   })
@@ -65,6 +73,7 @@ export function matchGovernmentSchemes({ farm = {}, riskResult = {} }) {
     district,
     soilClassICAR: soilClass,
     matchedCount: schemes.length,
-    schemes,
+    schemes: schemes.map(s => ({ ...s, source: s.authority, citation: s.portalUrl, verifiedAt: null, needsCitation: false })),
+    dataMeta: SCHEME_DATA_META,
   }
 }

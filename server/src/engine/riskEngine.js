@@ -36,21 +36,22 @@ const TREND_WINDOWS = {
 }
 
 export const STANDARD_VERSION = 'BIS-IS-11624-2019+ICAR-CSSRI'
+export const ICAR_SODIC_PH_CUTOFF = 8.5
 
 /**
  * FAO Maas-Hoffman crop salinity thresholds & yield loss slopes for coastal Gujarat
  * { ect: threshold ECe (dS/m), slope: % yield loss per dS/m above ect }
  */
 export const FAO_CROP_SALT_TOLERANCE = {
-  groundnut:     { crop: 'Groundnut',     ect: 3.2, slope: 29.0 },
-  rice:          { crop: 'Rice',          ect: 3.0, slope: 12.0 },
-  wheat:         { crop: 'Wheat',         ect: 6.0, slope: 7.1 },
-  cotton:        { crop: 'Cotton',        ect: 7.7, slope: 5.2 },
-  'pearl millet':{ crop: 'Pearl Millet',  ect: 4.5, slope: 10.0 },
-  bajra:         { crop: 'Bajra',         ect: 4.5, slope: 10.0 },
-  mustard:       { crop: 'Mustard',       ect: 5.0, slope: 10.0 },
-  barley:        { crop: 'Barley',        ect: 8.0, slope: 5.0 },
-  'date palm':   { crop: 'Date Palm',     ect: 4.0, slope: 3.6 },
+  groundnut:     { crop: 'Groundnut',     ect: 3.2, slope: 29.0, source: 'FAO-29', citation: 'FAO Irrigation & Drainage Paper 29 (Maas & Hoffman)', verifiedAt: null, needsCitation: false },
+  rice:          { crop: 'Rice',          ect: 3.0, slope: 12.0, source: 'FAO-29', citation: 'FAO Irrigation & Drainage Paper 29 (Maas & Hoffman)', verifiedAt: null, needsCitation: false },
+  wheat:         { crop: 'Wheat',         ect: 6.0, slope: 7.1,  source: 'FAO-29', citation: 'FAO Irrigation & Drainage Paper 29 (Maas & Hoffman)', verifiedAt: null, needsCitation: false },
+  cotton:        { crop: 'Cotton',        ect: 7.7, slope: 5.2,  source: 'FAO-29', citation: 'FAO Irrigation & Drainage Paper 29 (Maas & Hoffman)', verifiedAt: null, needsCitation: false },
+  'pearl millet':{ crop: 'Pearl Millet',  ect: 4.5, slope: 10.0, source: 'Provisional / Unverified', citation: null, verifiedAt: null, needsCitation: true },
+  bajra:         { crop: 'Bajra',         ect: 4.5, slope: 10.0, source: 'Provisional / Unverified', citation: null, verifiedAt: null, needsCitation: true },
+  mustard:       { crop: 'Mustard',       ect: 5.0, slope: 10.0, source: 'FAO-29 / ICAR', citation: null, verifiedAt: null, needsCitation: true },
+  barley:        { crop: 'Barley',        ect: 8.0, slope: 5.0,  source: 'FAO-29', citation: 'FAO Irrigation & Drainage Paper 29 (Maas & Hoffman)', verifiedAt: null, needsCitation: false },
+  'date palm':   { crop: 'Date Palm',     ect: 4.0, slope: 3.6,  source: 'FAO-29', citation: 'FAO Irrigation & Drainage Paper 29 (Maas & Hoffman)', verifiedAt: null, needsCitation: false },
 }
 
 /**
@@ -62,7 +63,7 @@ export const FAO_CROP_SALT_TOLERANCE = {
  */
 export function classifySoilICAR(soilEC, soilPH = 7.0, esp) {
   const highEC = soilEC >= 4.0
-  const highPH = (soilPH ?? 7.0) >= 8.5
+  const highPH = (soilPH ?? 7.0) >= ICAR_SODIC_PH_CUTOFF
   const highESP = typeof esp === 'number' && !Number.isNaN(esp) ? esp >= 15 : false
   const sodic = highPH || highESP
 
@@ -313,6 +314,12 @@ export function calculateRisk(reading, history = [], farmContext = {}) {
     reasoningSummary += ` [Note: TDS derived from EC — ${STANDARD_VERSION}]`
   }
 
+  const isSiteCalibrated = Number(farmContext?.ecaToEceSamples) >= 10 && Boolean(farmContext?.ecaToEceCalibratedAt)
+  const measurementConfidence = isSiteCalibrated ? 'SITE_CALIBRATED' : 'UNCALIBRATED'
+  const eceBasis = isSiteCalibrated
+    ? `Site-calibrated ECa->ECe (${farmContext.ecaToEceSamples} samples)`
+    : 'Direct sensor ECa (uncalibrated to lab ECe)'
+
   return {
     riskLevel,
     riskScore,
@@ -321,6 +328,9 @@ export function calculateRisk(reading, history = [], farmContext = {}) {
     severity,
     triggerAgents,
     dataConfidence,
+    measurementConfidence,
+    eceBasis,
+    isIndicativeOnly: !isSiteCalibrated,
     standardVersion: STANDARD_VERSION,
     soilClassICAR,
     waterClassBIS,

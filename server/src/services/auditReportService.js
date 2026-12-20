@@ -30,8 +30,9 @@ export function generateAuditPdf({
     doc.on('error', reject)
 
     // Header
-    doc.fontSize(18).text('SALINITY SHIELD AI — PMFBY & SEASON AUDIT REPORT', { align: 'left' })
+    doc.fontSize(18).text('SALINITY SHIELD AI — SALINITY EVIDENCE REPORT', { align: 'left' })
     doc.fontSize(10).fillColor('#555555').text(`Generated: ${new Date().toISOString()} | Standards: BIS IS 11624:2019 & ICAR-CSSRI`)
+    doc.fontSize(8.5).fillColor('#777777').text('Disclaimer: Generated from sensor/manual data; not an official insurance or government document. Acceptance is at the discretion of the insurer or authority.')
     doc.moveDown(0.8)
 
     // Farm Profile

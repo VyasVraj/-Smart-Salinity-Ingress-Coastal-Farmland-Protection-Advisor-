@@ -129,6 +129,52 @@ test('ML buildMlDataset supports optional includeLabSamples without changing def
   assertEqual(combined[1].source, 'LAB_ECe')
 })
 
+test('Phase 3 ECa-to-ECe calibration enforces 10-pair minimum and fits OLS', async () => {
+  const { fitEcaToEceCalibration } = await import('../routes/v2.routes.js')
+  const { calculateRisk } = await import('../engine/riskEngine.js')
+  const baseTs = Date.parse('2026-12-01T00:00:00Z')
+  const fewLabs = Array.from({ length: 5 }, (_, i) => ({ sampledAt: new Date(baseTs + i * 86400000).toISOString(), soilEC: 2 + i * 0.5 }))
+  const sensors = Array.from({ length: 12 }, (_, i) => ({ timestamp: new Date(baseTs + i * 86400000).toISOString(), soilEC: 1 + i * 0.4 }))
+  const failRes = fitEcaToEceCalibration(fewLabs, sensors, 24)
+  assertEqual(failRes.ok, false)
+  assertEqual(failRes.pairsUsed, 5)
+
+  const tenLabs = Array.from({ length: 12 }, (_, i) => ({ sampledAt: new Date(baseTs + i * 86400000).toISOString(), soilEC: 0.5 + 1.5 * (1 + i * 0.4) }))
+  const okRes = fitEcaToEceCalibration(tenLabs, sensors, 24)
+  assertEqual(okRes.ok, true)
+  assertEqual(okRes.pairsUsed, 12)
+  assert(okRes.r2 > 0.99, `Expected R2 > 0.99, got ${okRes.r2}`)
+
+  const uncal = calculateRisk({ soilEC: 3.0, groundwaterEC: 2.0, tds: 1200 }, [], {})
+  assertEqual(uncal.measurementConfidence, 'UNCALIBRATED')
+  assertEqual(uncal.isIndicativeOnly, true)
+  const calRisk = calculateRisk({ soilEC: 3.0, groundwaterEC: 2.0, tds: 1200 }, [], { ecaToEceSamples: 12, ecaToEceCalibratedAt: new Date().toISOString() })
+  assertEqual(calRisk.measurementConfidence, 'SITE_CALIBRATED')
+  assertEqual(calRisk.isIndicativeOnly, false)
+})
+
+test('Phase 3 Forecast horizon gating, 95% prediction intervals & seasonalityModeled=false', async () => {
+  const { computeForecast } = await import('../engine/forecastEngine.js')
+  const baseTs = Date.parse('2026-12-01T00:00:00Z')
+  // 7-day span (7 readings over 6 days): 7d allowed, 30d & 90d gated
+  const shortReadings = Array.from({ length: 7 }, (_, i) => ({
+    timestamp: new Date(baseTs + i * 86400000).toISOString(),
+    soilEC: 2.0 + i * 0.3,
+    groundwaterEC: 1.5 + i * 0.2,
+    tds: 1000 + i * 100,
+  }))
+  const f = computeForecast(shortReadings)
+  assertEqual(f.sufficient, true)
+  assertEqual(f.seasonalityModeled, false)
+  const p7 = f.projections.find(p => p.days === 7)
+  const p30 = f.projections.find(p => p.days === 30)
+  const p90 = f.projections.find(p => p.days === 90)
+  assertEqual(p7.gated, false)
+  assert(p7.predictionInterval95?.soilEC?.upper >= p7.soilEC, '95% PI upper >= point estimate')
+  assertEqual(p30.gated, true)
+  assertEqual(p90.gated, true)
+})
+
 console.log(`\n📊 V2.0 Results: ${passed} passed, ${failed} failed`)
 if (failed > 0) process.exit(1)
 console.log('✅ All V2.0 scientific, geospatial & ML tests passed!\n')

@@ -357,7 +357,7 @@ export const api = {
     plumeAlerts:     (farmId)               => request(`/farms/${farmId}/plume-alerts`),
     sensorHealth:    (farmId)               => request(`/farms/${farmId}/sensor-health`),
     scanShc:         (farmId, data)         => request(`/farms/${farmId}/scan-shc`, { method: 'POST', body: JSON.stringify(data) }),
-    auditPdfUrl:     (farmId)               => `${import.meta.env.VITE_API_URL || ''}/api/farms/${farmId}/audit-report.pdf`,
+    auditPdfUrl:     (farmId)               => `${import.meta.env.VITE_API_URL || ''}/api/farms/${farmId}/evidence-report.pdf`,
     acknowledgePlumeAlert: (id)             => request(`/plume-alerts/${id}/acknowledge`, { method: 'PUT', body: '{}' }),
     resolveSensorHealthAlert: (id)          => request(`/sensor-health/${id}/resolve`, { method: 'PUT', body: '{}' }),
     getAutomationRules: (farmId)            => request(`/farms/${farmId}/rules`),
@@ -371,8 +371,12 @@ export const api = {
   },
 
   labSamples: {
-    list:      (farmId)      => request(`/farms/${farmId}/lab-samples`),
-    importCsv: (farmId, csv) => request(`/farms/${farmId}/lab-samples/import`, { method: 'POST', body: JSON.stringify({ csv }) }),
+    list:         (farmId)      => request(`/farms/${farmId}/lab-samples`),
+    importCsv:    (farmId, csv) => request(`/farms/${farmId}/lab-samples/import`, { method: 'POST', body: JSON.stringify({ csv }) }),
+    calibrateEca: (farmId, windowHours = 24) => request(`/farms/${farmId}/eca-calibration`, { method: 'POST', body: JSON.stringify({ windowHours }) }),
+  },
+  knowledge: {
+    list: () => withFallback(() => request('/knowledge'), () => ({ items: [], cropThresholds: [] })),
   },
 
   health: () => withFallback(() => request('/health'), () => ({ status: 'demo', aiConfigured: false, environment: 'demo' })),

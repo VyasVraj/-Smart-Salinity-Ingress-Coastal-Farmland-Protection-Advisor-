@@ -49,6 +49,11 @@ model Farm {
   pondCapacityLiters Float   @default(50000)
   pondLevelPercent   Float   @default(65)
   pondEC             Float   @default(0.8)
+  ecaToEceSlope      Float?
+  ecaToEceIntercept  Float?
+  ecaToEceSamples    Int?
+  ecaToEceR2         Float?
+  ecaToEceCalibratedAt DateTime?
   archivedAt       DateTime?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt

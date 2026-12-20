@@ -225,4 +225,109 @@ export async function v2Routes(fastify) {
       errors,
     }
   })
+
+  // POST /api/farms/:id/eca-calibration - Pair LabSample ECe with nearest SENSOR reading (+/- windowHours)
+  fastify.post('/api/farms/:id/eca-calibration', { preHandler: authenticate() }, async (req, reply) => {
+    const farm = await prisma.farm.findUnique({ where: { id: req.params.id } })
+    if (!farm) return reply.code(404).send({ error: 'Farm not found' })
+    if (!canAccessFarm(farm, req.user)) return reply.code(403).send({ error: 'Forbidden' })
+
+    const windowHours = Math.max(1, Math.min(168, Number(req.body?.windowHours ?? req.query?.windowHours ?? 24) || 24))
+    const [labSamples, sensorReadings] = await Promise.all([
+      prisma.labSample.findMany({ where: { farmId: farm.id, soilEC: { not: null } }, orderBy: { sampledAt: 'asc' } }),
+      prisma.salinityReading.findMany({
+        where: { farmId: farm.id, source: 'SENSOR', qualityStatus: { not: 'INVALID' } },
+        orderBy: { timestamp: 'asc' },
+      }),
+    ])
+
+    const cal = fitEcaToEceCalibration(labSamples, sensorReadings, windowHours)
+    if (!cal.ok) {
+      return reply.code(400).send({ error: cal.error, pairsUsed: cal.pairsUsed })
+    }
+
+    const updated = await prisma.farm.update({
+      where: { id: farm.id },
+      data: {
+        ecaToEceSlope: cal.slope,
+        ecaToEceIntercept: cal.intercept,
+        ecaToEceSamples: cal.pairsUsed,
+        ecaToEceR2: cal.r2,
+        ecaToEceCalibratedAt: new Date(),
+      },
+    })
+
+    return {
+      farmId: updated.id,
+      pairsUsed: cal.pairsUsed,
+      slope: cal.slope,
+      intercept: cal.intercept,
+      r2: cal.r2,
+      residualError: cal.residualError,
+      calibratedAt: updated.ecaToEceCalibratedAt,
+      windowHours,
+    }
+  })
+}
+
+export function fitEcaToEceCalibration(labSamples = [], sensorReadings = [], windowHours = 24) {
+  const maxMs = windowHours * 60 * 60 * 1000
+  const pairs = []
+
+  for (const lab of labSamples) {
+    if (typeof lab.soilEC !== 'number' || Number.isNaN(lab.soilEC) || !lab.sampledAt) continue
+    const labTs = new Date(lab.sampledAt).getTime()
+    let bestSensor = null
+    let bestDiff = Infinity
+    for (const s of sensorReadings) {
+      if (typeof s.soilEC !== 'number' || Number.isNaN(s.soilEC) || !s.timestamp) continue
+      const diff = Math.abs(new Date(s.timestamp).getTime() - labTs)
+      if (diff <= maxMs && diff < bestDiff) {
+        bestDiff = diff
+        bestSensor = s
+      }
+    }
+    if (bestSensor) {
+      pairs.push({ eca: bestSensor.soilEC, ece: lab.soilEC })
+    }
+  }
+
+  if (pairs.length < 10) {
+    return {
+      ok: false,
+      pairsUsed: pairs.length,
+      error: `At least 10 paired sensor/lab ECe samples within +/-${windowHours}h are required for site calibration (found ${pairs.length}).`,
+    }
+  }
+
+  const n = pairs.length
+  let sumX = 0, sumY = 0, sumXY = 0, sumX2 = 0
+  for (const p of pairs) {
+    sumX += p.eca
+    sumY += p.ece
+    sumXY += p.eca * p.ece
+    sumX2 += p.eca * p.eca
+  }
+  const denom = n * sumX2 - sumX * sumX
+  const slope = denom === 0 ? 1 : (n * sumXY - sumX * sumY) / denom
+  const intercept = (sumY - slope * sumX) / n
+
+  const meanY = sumY / n
+  let ssTot = 0, ssRes = 0
+  for (const p of pairs) {
+    const pred = slope * p.eca + intercept
+    ssTot += (p.ece - meanY) ** 2
+    ssRes += (p.ece - pred) ** 2
+  }
+  const r2 = ssTot === 0 ? 1 : Math.max(0, 1 - ssRes / ssTot)
+  const residualError = Math.sqrt(ssRes / Math.max(1, n - 2))
+
+  return {
+    ok: true,
+    pairsUsed: n,
+    slope: Math.round(slope * 10000) / 10000,
+    intercept: Math.round(intercept * 10000) / 10000,
+    r2: Math.round(r2 * 10000) / 10000,
+    residualError: Math.round(residualError * 10000) / 10000,
+  }
 }

@@ -2,7 +2,7 @@ import { z } from 'zod'
 import prisma from '../db/client.js'
 import { authenticate, canAccessFarm } from '../auth/authService.js'
 import { publishActuatorCommand } from '../iot/mqttAdapter.js'
-import { calculateRisk } from '../engine/riskEngine.js'
+import { calculateRisk, FAO_CROP_SALT_TOLERANCE } from '../engine/riskEngine.js'
 import { ALLOWED_COMMANDS } from '../engine/actionPolicyEngine.js'
 import { calculateEconomicImpact } from '../engine/economicsEngine.js'
 import { matchGovernmentSchemes } from '../engine/schemeMatcherEngine.js'
@@ -330,8 +330,8 @@ export async function automationRoutes(fastify) {
     return { scan, extracted, confidence, foundCount }
   })
 
-  // 10. GET /api/farms/:id/audit-report.pdf
-  fastify.get('/api/farms/:id/audit-report.pdf', { preHandler: authenticate() }, async (req, reply) => {
+  // 10. GET /api/farms/:id/evidence-report.pdf (primary) + legacy alias /audit-report.pdf
+  const handleEvidencePdf = async (req, reply) => {
     const farm = await prisma.farm.findUnique({ where: { id: req.params.id } })
     if (!farm) return reply.code(404).send({ error: 'Farm not found' })
     if (!canAccessFarm(farm, req.user)) return reply.code(403).send({ error: 'Forbidden' })
@@ -355,10 +355,13 @@ export async function automationRoutes(fastify) {
 
     reply
       .header('Content-Type', 'application/pdf')
-      .header('Content-Disposition', `attachment; filename="salinity-audit-${farm.id}.pdf"`)
+      .header('Content-Disposition', `attachment; filename="salinity-evidence-${farm.id}.pdf"`)
       .header('X-Audit-SHA256', sha256Digest)
       .send(buffer)
-  })
+  }
+
+  fastify.get('/api/farms/:id/evidence-report.pdf', { preHandler: authenticate() }, handleEvidencePdf)
+  fastify.get('/api/farms/:id/audit-report.pdf', { preHandler: authenticate() }, handleEvidencePdf)
 
   // 11. PUT /api/plume-alerts/:id/acknowledge
   fastify.put('/api/plume-alerts/:id/acknowledge', { preHandler: authenticate() }, async (req, reply) => {
@@ -446,7 +449,11 @@ export async function automationRoutes(fastify) {
       crop: req.query?.crop,
       expertOnly: req.query?.expertOnly === 'true',
     })
-    return { count: items.length, items }
+    return {
+      count: items.length,
+      items,
+      cropThresholds: Object.values(FAO_CROP_SALT_TOLERANCE),
+    }
   })
 
   // 17. PUT /api/advisories/:id/review (Expert Review Workflow)

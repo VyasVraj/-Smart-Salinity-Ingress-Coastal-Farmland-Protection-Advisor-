@@ -105,22 +105,29 @@ export default function ForecastPage() {
             </div>
             {[projection7, projection30, projection90].filter(Boolean).map(p => (
               <div key={p.days} style={{
-                background: `linear-gradient(135deg, ${riskCol(p.riskLevel)}08 0%, var(--bg-card) 100%)`,
-                border: `1px solid ${riskCol(p.riskLevel)}25`,
+                background: p.gated ? 'var(--bg-card)' : `linear-gradient(135deg, ${riskCol(p.riskLevel)}08 0%, var(--bg-card) 100%)`,
+                border: `1px solid ${p.gated ? 'var(--border)' : `${riskCol(p.riskLevel)}25`}`,
                 borderRadius: 12, padding: '1rem', textAlign: 'center',
                 position: 'relative', overflow: 'hidden',
               }}>
-                <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2, background: riskCol(p.riskLevel), opacity: 0.6 }} />
+                <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2, background: p.gated ? 'var(--border)' : riskCol(p.riskLevel), opacity: 0.6 }} />
                 <div style={{ fontSize: '0.5625rem', fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: '0.5rem' }}>+{p.days} Days</div>
-                <RiskBadge level={p.riskLevel} size="lg" />
-                <div style={{ fontSize: '1.75rem', fontWeight: 800, color: riskCol(p.riskLevel), marginTop: '0.5rem', lineHeight: 1, fontFamily: 'monospace' }}>
-                  {p.riskScore}
-                </div>
-                <div style={{ fontSize: '0.625rem', color: 'var(--text-muted)' }}>/100</div>
-                {/* Mini progress bar */}
-                <div style={{ marginTop: '0.5rem', height: 3, background: 'var(--bg-elevated)', borderRadius: 99, overflow: 'hidden' }}>
-                  <div style={{ height: '100%', background: riskCol(p.riskLevel), borderRadius: 99, width: `${p.riskScore}%`, transition: 'width 0.5s' }} />
-                </div>
+                {p.gated ? (
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', padding: '0.75rem 0.25rem' }}>
+                    Not enough data to forecast this far
+                  </div>
+                ) : (
+                  <>
+                    <RiskBadge level={p.riskLevel} size="lg" />
+                    <div style={{ fontSize: '1.75rem', fontWeight: 800, color: riskCol(p.riskLevel), marginTop: '0.5rem', lineHeight: 1, fontFamily: 'monospace' }}>
+                      {p.riskScore}
+                    </div>
+                    <div style={{ fontSize: '0.625rem', color: 'var(--text-muted)' }}>/100</div>
+                    <div style={{ marginTop: '0.5rem', height: 3, background: 'var(--bg-elevated)', borderRadius: 99, overflow: 'hidden' }}>
+                      <div style={{ height: '100%', background: riskCol(p.riskLevel), borderRadius: 99, width: `${p.riskScore}%`, transition: 'width 0.5s' }} />
+                    </div>
+                  </>
+                )}
               </div>
             ))}
           </div>
@@ -194,6 +201,8 @@ export default function ForecastPage() {
                 <Legend wrapperStyle={{ fontSize: 12, color: 'var(--text-muted)' }} />
                 <ReferenceLine x={chartData.find(d => d.type === 'forecast')?.date} stroke="var(--border)" strokeDasharray="4 2"
                   label={{ value: 'Today', fill: 'var(--text-muted)', fontSize: 10 }} />
+                <Area type="monotone" dataKey="soilECUpper" name="95% PI Upper" stroke="none" fill="rgba(228,87,86,0.12)" dot={false} connectNulls />
+                <Area type="monotone" dataKey="soilECLower" name="95% PI Lower" stroke="none" fill="var(--bg-card)" dot={false} connectNulls />
                 <Area type="monotone" dataKey="soilEC" name="Soil EC" stroke="var(--risk-high)" fill="url(#soilGrad)" strokeWidth={2} dot={false} connectNulls />
                 <Area type="monotone" dataKey="groundwaterEC" name="GW EC" stroke="var(--accent-seafoam)" fill="url(#gwGrad)" strokeWidth={2} dot={false} connectNulls />
               </AreaChart>
@@ -224,23 +233,31 @@ export default function ForecastPage() {
             {projection30 && (
               <div className="card" style={{ padding: '1rem' }}>
                 <div className="section-label" style={{ marginBottom: '0.75rem' }}>30-Day Projection</div>
-                <div style={{ height: 6, background: 'var(--bg-elevated)', borderRadius: 99, overflow: 'hidden', marginBottom: '0.75rem' }}>
-                  <div style={{ height: '100%', background: riskCol(projection30.riskLevel), borderRadius: 99, width: `${projection30.riskScore}%`, transition: 'width 0.5s' }} />
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
-                  <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>Projected risk</span>
-                  <span style={{ fontWeight: 700, color: riskCol(projection30.riskLevel), fontFamily: 'monospace' }}>{projection30.riskScore}/100</span>
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
-                  <div><div style={{ fontSize: '0.6875rem', color: 'var(--text-muted)' }}>Soil EC</div><div style={{ fontFamily: 'monospace', color: 'var(--text-secondary)', fontWeight: 600 }}>{formatSensor('soilEC', projection30.soilEC)} dS/m</div></div>
-                  <div><div style={{ fontSize: '0.6875rem', color: 'var(--text-muted)' }}>GW EC</div><div style={{ fontFamily: 'monospace', color: 'var(--text-secondary)', fontWeight: 600 }}>{formatSensor('groundwaterEC', projection30.groundwaterEC)} dS/m</div></div>
-                </div>
+                {projection30.gated ? (
+                  <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
+                    Not enough data to forecast this far ({projection30.reason})
+                  </div>
+                ) : (
+                  <>
+                    <div style={{ height: 6, background: 'var(--bg-elevated)', borderRadius: 99, overflow: 'hidden', marginBottom: '0.75rem' }}>
+                      <div style={{ height: '100%', background: riskCol(projection30.riskLevel), borderRadius: 99, width: `${projection30.riskScore}%`, transition: 'width 0.5s' }} />
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                      <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>Projected risk</span>
+                      <span style={{ fontWeight: 700, color: riskCol(projection30.riskLevel), fontFamily: 'monospace' }}>{projection30.riskScore}/100</span>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                      <div><div style={{ fontSize: '0.6875rem', color: 'var(--text-muted)' }}>Soil EC</div><div style={{ fontFamily: 'monospace', color: 'var(--text-secondary)', fontWeight: 600 }}>{formatSensor('soilEC', projection30.soilEC)} dS/m</div></div>
+                      <div><div style={{ fontSize: '0.6875rem', color: 'var(--text-muted)' }}>GW EC</div><div style={{ fontFamily: 'monospace', color: 'var(--text-secondary)', fontWeight: 600 }}>{formatSensor('groundwaterEC', projection30.groundwaterEC)} dS/m</div></div>
+                    </div>
+                  </>
+                )}
               </div>
             )}
           </div>
 
           <div style={{ background: 'var(--bg-elevated)', borderRadius: 8, padding: '0.75rem 1rem', fontSize: '0.8125rem', color: 'var(--text-muted)', lineHeight: 1.6 }}>
-            {forecast.disclaimer}
+            Linear trend only; monsoon leaching and tidal effects are not modeled.
           </div>
         </div>
       )}
