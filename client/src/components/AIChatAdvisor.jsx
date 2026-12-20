@@ -129,6 +129,7 @@ export function AIChatAdvisor({ farmId, farmName, externalQuestion, language: co
         role: 'assistant',
         content: data.answer,
         isDemo: data.isDemo,
+        sources: Array.isArray(data.sources) ? data.sources : [],
       }])
     },
     onError: (err, variables) => {
@@ -298,6 +299,26 @@ export function AIChatAdvisor({ farmId, farmName, externalQuestion, language: co
                   </span>
                 ))}
               </div>
+              {msg.role === 'assistant' && Array.isArray(msg.sources) && msg.sources.length > 0 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 2 }}>
+                  {msg.sources.map((src) => (
+                    <span
+                      key={src.id}
+                      title={`${src.title} — ${src.standard}`}
+                      style={{
+                        fontSize: '0.68rem',
+                        padding: '2px 8px',
+                        borderRadius: 999,
+                        background: 'rgba(16,185,129,0.08)',
+                        border: '1px solid rgba(16,185,129,0.22)',
+                        color: 'var(--accent-seafoam)',
+                      }}
+                    >
+                      {src.id} · {src.standard}
+                    </span>
+                  ))}
+                </div>
+              )}
               {msg.role === 'assistant' && speechSynthSupported && (
                 <button
                   type="button"

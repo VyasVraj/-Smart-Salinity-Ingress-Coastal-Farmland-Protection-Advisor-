@@ -52,7 +52,7 @@ const NON_FARM_PATTERNS = [
   /\b(relationship\s+advice|personal\s+advice|dating\s+advice|girlfriend|boyfriend|marriage\s+advice|love\s+life|homework|essay\s+on|bitcoin|crypto|stock\s+market)\b/i,
   /\b(farm\s+game|video\s+game|farming\s+simulator\s+game)\b/i,
   /चुटकुला|मज़ाक|राजधानी\s+क्या\s+है|निबंध\s+लिखो|व्यक्तिगत\s+सलाह/u,
-  /જોક્સ|મજાક|રાજધાની\s+શું\s+છે|અંગત\s+સલાહ/u,
+  /જોક્સ|મજાક|રાજધાની\s+(શું|કઈ)\s+છે|અંગત\s+સલાહ/u,
 ]
 
 // Explicit farming / salinity / coastal agriculture vocabulary (EN, HI, GU)
@@ -62,7 +62,7 @@ const FARM_KEYWORDS = [
   // Hindi (Devanagari)
   /खेती|खेत|फसल|मिट्टी|लवणता|खारापन|खारेपन|सिंचाई|भूजल|पानी|जल\s*स्तर|नमी|उर्वरक|खाद|जिप्सम|जल\s*निकासी|तटीय|समुद्री\s*पानी|जोखिम|पूर्वानुमान|सेंसर|रीडिंग|अनाज|गेहूँ|कपास|मूंगफली|बाजरा|जीरा|धान|कृषि|किसान/u,
   // Gujarati (Gujarati script)
-  /ખેતી|ખેતર|પાક|જમીન|ખારાશ|ક્ષાર|સિંચાઈ|ભૂગર્ભજળ|પાણી|ભેજ|ખાતર|જિપ્સમ|નિતાર|દરિયાકાંઠા|દરિયાઈ|જોખમ|આગાહી|સેન્સર|રીડિંગ|ઘઉં|કપાસ|મગફળી|બાજરી|જીરું|ડાંગર|કૃષિ|ખેડૂત/u,
+  /ખેતી|ખેતર|પાક|જમીન|ખારાશ|ક્ષાર|સિંચાઈ|ભૂગર્ભજળ|પાણી|ભેજ|ખાતર|જિપ્સમ|જીપ્સમ|નિતાર|ડ્રેનેજ|લીચિંગ|દરિયાકાંઠા|દરિયાઈ|જોખમ|આગાહી|સેન્સર|રીડિંગ|ઘઉં|કપાસ|મગફળી|બાજરી|જીરું|ડાંગર|કૃષિ|ખેડૂત/u,
 ]
 
 // Recognized suggested-question phrases (including "What should I do first?")

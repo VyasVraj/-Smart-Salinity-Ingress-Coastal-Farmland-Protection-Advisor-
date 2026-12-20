@@ -91,3 +91,41 @@ export function queryKnowledgeBase({ soilClass, crop, expertOnly } = {}) {
     return true
   })
 }
+
+const MULTILINGUAL_SYNONYMS = {
+  'मिट्टी': 'soil', 'लवणता': 'saline', 'भूजल': 'groundwater', 'सिंचाई': 'irrigation',
+  'जिप्सम': 'gypsum', 'क्षारीय': 'sodic', 'फसल': 'crop', 'लीचिंग': 'leaching', 'जल निकासी': 'drainage',
+  'માટી': 'soil', 'જમીન': 'soil', 'ખારાશ': 'saline', 'ભૂગર્ભજળ': 'groundwater', 'સિંચાઈ': 'irrigation',
+  'જીપ્સમ': 'gypsum', 'ક્ષારીય': 'sodic', 'પાક': 'crop', 'લીચિંગ': 'leaching', 'ડ્રેનેજ': 'drainage',
+}
+
+export function searchKnowledge(query, lang = 'en', k = 3) {
+  let normalized = String(query || '').toLowerCase()
+  for (const [src, en] of Object.entries(MULTILINGUAL_SYNONYMS)) {
+    if (normalized.includes(src)) normalized += ` ${en}`
+  }
+  const tokens = normalized
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .split(/\s+/)
+    .filter(t => t.length >= 2)
+
+  const scored = AGRI_KNOWLEDGE_BASE.map((item, idx) => {
+    const haystack = `${item.id} ${item.subject} ${item.scientificContent} ${item.cropOrSoilApplicability} ${item.sourceOrganization}`.toLowerCase()
+    let score = 0
+    for (const tok of tokens) {
+      if (haystack.includes(tok)) {
+        score += item.subject.toLowerCase().includes(tok) ? 3 : 1
+      }
+    }
+    return { item, score, idx }
+  })
+
+  scored.sort((a, b) => (b.score - a.score) || (a.idx - b.idx))
+  return scored.slice(0, Math.max(1, k)).map(({ item }) => ({
+    id: item.id,
+    title: item.subject,
+    standard: item.sourceOrganization,
+    scientificContent: item.scientificContent,
+    referenceUrl: item.referenceUrl,
+  }))
+}

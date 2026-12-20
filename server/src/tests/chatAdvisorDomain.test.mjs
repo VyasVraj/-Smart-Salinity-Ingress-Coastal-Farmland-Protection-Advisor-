@@ -178,6 +178,15 @@ await test('Live Ollama farm-related query succeeds and respects farm data', asy
   assert.equal(res.isFallback, false)
   assert.equal(res.provider, 'ollama')
   assert.ok(res.answer.length > 30)
+  assert.ok(Array.isArray(res.sources) && res.sources.length === 3)
+  assert.ok(res.sources[0].id && res.sources[0].title && res.sources[0].standard)
+})
+
+await test('searchKnowledge returns top-k grounded agronomic sources for gypsum/sodic query', async () => {
+  const { searchKnowledge } = await import('../knowledge/agriKnowledgeBase.js')
+  const hits = searchKnowledge('gypsum sodic pH reclamation', 'en', 3)
+  assert.equal(hits.length, 3)
+  assert.equal(hits[0].id, 'KB-ICAR-CSSRI-SODIC')
 })
 
 console.log(`\n=== SUMMARY: ${passed} passed, ${failed} failed ===\n`)

@@ -19,6 +19,14 @@ export function getAIProvider(forceReload = false) {
   return _cachedProvider
 }
 
+export function getFallbackAIProvider() {
+  validateAIConfig()
+  if (!aiConfig.fallbackProvider || aiConfig.fallbackProvider === 'none') return null
+  if (aiConfig.fallbackProvider === 'mock') return new MockAIProvider()
+  if (aiConfig.fallbackProvider === 'ollama') return new OllamaProvider(aiConfig)
+  return null
+}
+
 export function setAIProviderForTest(provider) {
   _cachedProvider = provider
 }

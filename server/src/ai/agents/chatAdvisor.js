@@ -12,6 +12,7 @@
 
 import { generateChatAI } from '../aiService.js'
 import { classifyQuestion, getDomainResponseMessage } from '../domainClassifier.js'
+import { searchKnowledge } from '../../knowledge/agriKnowledgeBase.js'
 
 const LANG_LABELS = {
   en: 'English',
@@ -164,6 +165,12 @@ export async function runChatAdvisor({
     })
     .join('\n')
 
+  const topKnowledge = searchKnowledge(question, lang, 3)
+  const sources = topKnowledge.map(s => ({ id: s.id, title: s.title, standard: s.standard }))
+  const knowledgeBlock = topKnowledge
+    .map(s => `- [${s.id}] ${s.title} (${s.standard}): ${s.scientificContent}`)
+    .join('\n')
+
   const systemPrompt = `You are Salinity Shield AI, a specialized agricultural and coastal soil salinity advisor for Gujarat farmers.
 
 Domain & Security Rules:
@@ -180,6 +187,8 @@ Domain & Security Rules:
 8. IMPORTANT: Respond ENTIRELY in ${langLabel} using proper script (not transliteration).
 
 DETECTED TOPIC: ${classification.topic || 'GENERAL_AGRI'}
+REFERENCE KNOWLEDGE SOURCES (cite IDs where relevant):
+${knowledgeBlock}
 FARM CONTEXT (Authorized Farm Only):
 - Farm: ${farm.farmName} (${farm.district}, ${farm.location})
 - Farmer: ${farm.farmerName}
@@ -217,6 +226,7 @@ ${advisorySummary ? `RECENT ADVISORIES:\n${advisorySummary}` : ''}`
       classification: classification.category,
       topic: classification.topic,
       latencyMs: result.latencyMs,
+      sources,
     }
   }
 
@@ -238,5 +248,6 @@ ${advisorySummary ? `RECENT ADVISORIES:\n${advisorySummary}` : ''}`
     topic: classification.topic,
     latencyMs: result.latencyMs,
     error: result.error,
+    sources,
   }
 }

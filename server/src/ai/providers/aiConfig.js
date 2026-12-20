@@ -9,6 +9,7 @@ dotenv.config()
 
 export const aiConfig = {
   provider: (process.env.AI_PROVIDER || 'ollama').toLowerCase().trim(),
+  fallbackProvider: (process.env.AI_FALLBACK_PROVIDER || 'none').toLowerCase().trim(),
   ollama: {
     baseUrl: (process.env.OLLAMA_BASE_URL || 'http://localhost:11434').replace(/\/+$/, ''),
     model: (process.env.OLLAMA_MODEL || 'qwen2.5:3b').trim(),
@@ -20,11 +21,15 @@ export const aiConfig = {
 }
 
 const VALID_PROVIDERS = ['ollama', 'mock']
+const VALID_FALLBACK_PROVIDERS = ['none', 'ollama', 'mock']
 
 export function validateAIConfig() {
   const errors = []
   if (!VALID_PROVIDERS.includes(aiConfig.provider)) {
     errors.push(`Invalid AI_PROVIDER "${aiConfig.provider}". Must be one of: ${VALID_PROVIDERS.join(', ')}`)
+  }
+  if (!VALID_FALLBACK_PROVIDERS.includes(aiConfig.fallbackProvider)) {
+    errors.push(`Invalid AI_FALLBACK_PROVIDER "${aiConfig.fallbackProvider}". Must be one of: ${VALID_FALLBACK_PROVIDERS.join(', ')}`)
   }
   if (aiConfig.provider === 'ollama') {
     if (!aiConfig.ollama.baseUrl.startsWith('http://') && !aiConfig.ollama.baseUrl.startsWith('https://')) {
