@@ -1,12 +1,14 @@
 // Reusable badge components — coastal design system
+import { useT } from '../../hooks/useT.js'
 
 export function RiskBadge({ level, size = 'sm' }) {
+  const { t } = useT()
   const sizeStyle = size === 'lg'
     ? { fontSize: '0.75rem', padding: '0.25rem 0.7rem' }
     : { fontSize: '0.6875rem', padding: '0.15rem 0.55rem' }
   return (
     <span className={`risk-badge risk-badge-${level || 'UNKNOWN'}`} style={sizeStyle}>
-      {level || '—'}
+      {level ? t(`risk.${level}`, level) : '—'}
     </span>
   )
 }

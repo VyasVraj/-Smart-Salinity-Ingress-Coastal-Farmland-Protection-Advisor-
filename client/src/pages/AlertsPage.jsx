@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { Bell, CheckCircle, AlertTriangle, ChevronRight, Shield, Filter } from 'lucide-react'
 import { useFarms } from '../hooks/useFarm.js'
+import { useT } from '../hooks/useT.js'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../lib/api.js'
@@ -28,6 +29,7 @@ function riskBorder(level) {
 const SEV_ORDER = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 }
 
 export default function AlertsPage() {
+  const { t } = useT()
   const queryClient = useQueryClient()
   const navigate    = useNavigate()
   const { data: farms = [] } = useFarms()
@@ -65,7 +67,7 @@ export default function AlertsPage() {
         <div>
           <h1 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.02em' }}>
             <Bell size={20} style={{ color: activeCount > 0 ? '#FF453A' : 'var(--accent-cyan)' }} />
-            Alert Center
+            {t('alerts.title', 'Alert Center')}
           </h1>
           <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
             {activeCount > 0 ? `${activeCount} active alert${activeCount !== 1 ? 's' : ''} · sorted by severity` : 'No active alerts'}
@@ -81,7 +83,7 @@ export default function AlertsPage() {
             <div key={sev} className="card hover-lift" style={{ padding: '0.875rem', textAlign: 'center', borderColor: count > 0 ? riskBorder(sev) : 'var(--border)', cursor: count > 0 ? 'pointer' : 'default' }}
               onClick={() => count > 0 && setFilterStatus('ACTIVE')}>
               <div style={{ fontSize: '1.625rem', fontWeight: 800, color: col, lineHeight: 1, fontFamily: 'monospace' }}>{count}</div>
-              <div style={{ fontSize: '0.625rem', fontWeight: 700, color: 'var(--text-muted)', marginTop: '0.25rem', letterSpacing: '0.08em', textTransform: 'uppercase' }}>{sev}</div>
+              <div style={{ fontSize: '0.625rem', fontWeight: 700, color: 'var(--text-muted)', marginTop: '0.25rem', letterSpacing: '0.08em', textTransform: 'uppercase' }}>{t(`risk.${sev}`, sev)}</div>
             </div>
           )
         })}

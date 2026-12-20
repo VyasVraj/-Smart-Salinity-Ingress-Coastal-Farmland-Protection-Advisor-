@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Waves, LogIn, AlertTriangle } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
+import { useT } from '../hooks/useT.js'
 
 export default function LoginPage() {
+  const { t } = useT()
   const navigate = useNavigate()
   const { login } = useAuth()
   const [email, setEmail] = useState('')
@@ -46,20 +48,20 @@ export default function LoginPage() {
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <div>
-            <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Email</label>
+            <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>{t('auth.email', 'Email')}</label>
             <input type="email" required className="form-input" style={{ width: '100%' }} value={email} onChange={e => setEmail(e.target.value)} placeholder="farmer@example.com" />
           </div>
           <div>
-            <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Password</label>
+            <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>{t('auth.password', 'Password')}</label>
             <input type="password" required className="form-input" style={{ width: '100%' }} value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" />
           </div>
           <button type="submit" disabled={submitting} className="btn-primary" style={{ justifyContent: 'center', width: '100%' }}>
-            <LogIn size={15} /> {submitting ? 'Signing in…' : 'Sign In'}
+            <LogIn size={15} /> {submitting ? 'Signing in…' : t('auth.signIn', 'Sign In')}
           </button>
         </form>
 
         <div style={{ marginTop: '1.25rem', textAlign: 'center', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-          New farmer or agronomist? <Link to="/register" style={{ color: 'var(--accent-cyan)', fontWeight: 600 }}>Create an account</Link>
+          New farmer or agronomist? <Link to="/register" style={{ color: 'var(--accent-cyan)', fontWeight: 600 }}>{t('auth.createAccount', 'Create an account')}</Link>
         </div>
       </div>
     </div>

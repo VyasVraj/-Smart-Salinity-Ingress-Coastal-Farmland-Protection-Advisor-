@@ -9,6 +9,7 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { AuthProvider, useAuth } from './context/AuthContext.jsx'
 import { useFarms } from './hooks/useFarm.js'
+import { useT } from './hooks/useT.js'
 import { api, isDemoMode } from './lib/api.js'
 import LoginPage from './pages/LoginPage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
@@ -96,33 +97,37 @@ class ErrorBoundary extends Component {
 const NAV_SECTIONS = [
   {
     title: 'Overview',
+    titleKey: 'nav.overview',
     items: [
-      { path: '/', label: 'Dashboard', icon: LayoutDashboard, exact: true },
+      { path: '/', label: 'Dashboard', labelKey: 'nav.dashboard', icon: LayoutDashboard, exact: true },
     ],
   },
   {
     title: 'Monitoring',
+    titleKey: 'nav.monitoring',
     items: [
-      { path: '/farms',      label: 'My Farms',        icon: MapPin },
-      { path: '/monitoring', label: 'Live Monitoring',  icon: Activity },
-      { path: '/alerts',     label: 'Alert Center',     icon: Bell },
+      { path: '/farms',      label: 'My Farms',        labelKey: 'nav.farms',          icon: MapPin },
+      { path: '/monitoring', label: 'Live Monitoring', labelKey: 'nav.monitoringPage', icon: Activity },
+      { path: '/alerts',     label: 'Alert Center',    labelKey: 'nav.alerts',         icon: Bell },
     ],
   },
   {
     title: 'AI Intelligence',
+    titleKey: 'nav.aiIntelligence',
     items: [
-      { path: '/decision-trace', label: 'AI Decision Trace',  icon: GitBranch },
-      { path: '/forecast',       label: 'Salinity Forecast',  icon: TrendingUp },
-      { path: '/what-if',        label: 'What-If Simulator',  icon: FlaskConical },
-      { path: '/advisory',       label: 'AI Farm Advisor',    icon: Cpu },
+      { path: '/decision-trace', label: 'AI Decision Trace', labelKey: 'nav.aiLog',    icon: GitBranch },
+      { path: '/forecast',       label: 'Salinity Forecast', labelKey: 'nav.forecast', icon: TrendingUp },
+      { path: '/what-if',        label: 'What-If Simulator', labelKey: 'nav.whatIf',   icon: FlaskConical },
+      { path: '/advisory',       label: 'AI Farm Advisor',   labelKey: 'nav.advisor',  icon: Cpu },
     ],
   },
   {
     title: 'Regional Intel',
+    titleKey: 'nav.regionalIntel',
     items: [
-      { path: '/heatmap',     label: 'Risk Heatmap',     icon: Map },
-      { path: '/iot-devices', label: 'IoT Devices',      icon: Cpu },
-      { path: '/simulator',   label: 'Sensor Simulator', icon: Radio },
+      { path: '/heatmap',     label: 'Risk Heatmap',     labelKey: 'nav.heatmap',   icon: Map },
+      { path: '/iot-devices', label: 'IoT Devices',      labelKey: 'nav.devices',   icon: Cpu },
+      { path: '/simulator',   label: 'Sensor Simulator', labelKey: 'nav.simulator', icon: Radio },
     ],
   },
 ]
@@ -254,6 +259,7 @@ function SidebarAIStatus() {
 }
 
 function Sidebar({ theme, onToggleTheme, collapsed, onToggleCollapse, mobileOpen, onCloseMobile }) {
+  const { t } = useT()
   return (
     <>
       {/* Mobile backdrop */}
@@ -291,7 +297,7 @@ function Sidebar({ theme, onToggleTheme, collapsed, onToggleCollapse, mobileOpen
             <div key={section.title} style={{ marginBottom: '1.25rem' }}>
               {!collapsed && (
                 <div style={{ fontSize: '0.5625rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-muted)', padding: '0 0.5rem', marginBottom: '0.375rem', opacity: 0.7 }}>
-                  {section.title}
+                  {t(section.titleKey, section.title)}
                 </div>
               )}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -302,13 +308,13 @@ function Sidebar({ theme, onToggleTheme, collapsed, onToggleCollapse, mobileOpen
                     end={item.exact}
                     onClick={onCloseMobile}
                     className={({ isActive }) => `sidebar-nav-item${isActive ? ' active' : ''}`}
-                    title={collapsed ? item.label : undefined}
+                    title={collapsed ? t(item.labelKey, item.label) : undefined}
                     style={{ justifyContent: collapsed ? 'center' : undefined, padding: collapsed ? '0.6rem' : '0.5rem 0.75rem' }}
                   >
                     {({ isActive }) => (
                       <>
                         <item.icon size={15} style={{ flexShrink: 0, opacity: isActive ? 1 : 0.65 }} />
-                        {!collapsed && <span>{item.label}</span>}
+                        {!collapsed && <span>{t(item.labelKey, item.label)}</span>}
                       </>
                     )}
                   </NavLink>
@@ -414,6 +420,7 @@ function DataModeBadge() {
 }
 
 function TopBar({ onOpenCommand, onToggleMobile }) {
+  const { lang, setLang } = useT()
   return (
     <div className="top-bar" style={{
       display: 'flex', alignItems: 'center', gap: '0.75rem',
@@ -441,6 +448,32 @@ function TopBar({ onOpenCommand, onToggleMobile }) {
 
       <div style={{ flex: 1 }} />
 
+      {/* UI Language Switcher */}
+      <div style={{ display: 'inline-flex', border: '1px solid var(--border)', borderRadius: 8, overflow: 'hidden' }} role="group" aria-label="Language">
+        {[
+          { code: 'en', label: 'EN' },
+          { code: 'hi', label: 'हिं' },
+          { code: 'gu', label: 'ગુજ' },
+        ].map((opt) => (
+          <button
+            key={opt.code}
+            type="button"
+            onClick={() => setLang(opt.code)}
+            style={{
+              padding: '0.2rem 0.5rem',
+              fontSize: '0.6875rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              border: 'none',
+              background: lang === opt.code ? 'rgba(69,212,131,0.18)' : 'transparent',
+              color: lang === opt.code ? 'var(--accent-green-primary)' : 'var(--text-muted)',
+            }}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+
       <DataModeBadge />
 
       {/* Live indicator */}
@@ -456,7 +489,37 @@ function TopBar({ onOpenCommand, onToggleMobile }) {
 
 function SidebarUserFooter() {
   const navigate = useNavigate()
-  const { user, logout, logoutAll } = useAuth()
+  const { user, logout, logoutAll, refreshUser } = useAuth()
+  const { t } = useT()
+  const [notifOpen, setNotifOpen] = useState(false)
+  const [phone, setPhone] = useState(user?.phone || '')
+  const [notifyChannel, setNotifyChannel] = useState(user?.notifyChannel || 'NONE')
+  const [notifyMinSeverity, setNotifyMinSeverity] = useState(user?.notifyMinSeverity || 'HIGH')
+  const [notifSaving, setNotifSaving] = useState(false)
+  const [notifMsg, setNotifMsg] = useState('')
+
+  useEffect(() => {
+    setPhone(user?.phone || '')
+    setNotifyChannel(user?.notifyChannel || 'NONE')
+    setNotifyMinSeverity(user?.notifyMinSeverity || 'HIGH')
+  }, [user?.phone, user?.notifyChannel, user?.notifyMinSeverity])
+
+  const saveNotifPrefs = async (e) => {
+    e.preventDefault()
+    setNotifSaving(true)
+    setNotifMsg('')
+    try {
+      await api.auth.updateNotifications({ phone: phone.trim() || null, notifyChannel, notifyMinSeverity })
+      await refreshUser?.()
+      setNotifMsg('Saved!')
+      setTimeout(() => setNotifOpen(false), 700)
+    } catch (err) {
+      setNotifMsg(err?.message || 'Failed to save')
+    } finally {
+      setNotifSaving(false)
+    }
+  }
+
   if (user) {
     return (
       <div style={{ marginTop: '0.75rem', padding: '0.5rem 0.625rem', borderRadius: 8, background: 'var(--bg-elevated)', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '0.375rem' }}>
@@ -465,9 +528,14 @@ function SidebarUserFooter() {
             <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.name}</div>
             <div style={{ fontSize: '0.625rem', color: 'var(--accent-cyan)', textTransform: 'uppercase' }}>{user.role}</div>
           </div>
-          <button className="btn-ghost" title="Sign out" style={{ padding: '0.25rem 0.4rem' }} onClick={async () => { await logout(); navigate('/login') }}>
-            <LogOut size={13} />
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <button className="btn-ghost" title="Alert Notifications (SMS/WhatsApp)" style={{ padding: '0.25rem 0.4rem' }} onClick={() => setNotifOpen(true)}>
+              <Bell size={13} />
+            </button>
+            <button className="btn-ghost" title="Sign out" style={{ padding: '0.25rem 0.4rem' }} onClick={async () => { await logout(); navigate('/login') }}>
+              <LogOut size={13} />
+            </button>
+          </div>
         </div>
         <button
           className="btn-ghost"
@@ -476,12 +544,48 @@ function SidebarUserFooter() {
         >
           Sign out of all devices
         </button>
+
+        {notifOpen && (
+          <div style={{ position: 'fixed', inset: 0, zIndex: 120, background: 'rgba(2,11,18,0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }} onClick={() => setNotifOpen(false)}>
+            <form className="card" style={{ maxWidth: 400, width: '100%', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }} onClick={(e) => e.stopPropagation()} onSubmit={saveNotifPrefs}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <h3 style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)' }}>Alert Notifications (SMS / WhatsApp)</h3>
+                <button type="button" className="btn-ghost" onClick={() => setNotifOpen(false)}><X size={14} /></button>
+              </div>
+              <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                Channel
+                <select className="input" value={notifyChannel} onChange={(e) => setNotifyChannel(e.target.value)} style={{ marginTop: 4 }}>
+                  <option value="NONE">Disabled (NONE)</option>
+                  <option value="SMS">SMS</option>
+                  <option value="WHATSAPP">WhatsApp</option>
+                </select>
+              </label>
+              <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                Phone (E.164, e.g. +919876543210)
+                <input className="input" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+919876543210" style={{ marginTop: 4 }} />
+              </label>
+              <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                Minimum Severity
+                <select className="input" value={notifyMinSeverity} onChange={(e) => setNotifyMinSeverity(e.target.value)} style={{ marginTop: 4 }}>
+                  <option value="MEDIUM">MEDIUM</option>
+                  <option value="HIGH">HIGH</option>
+                  <option value="CRITICAL">CRITICAL</option>
+                </select>
+              </label>
+              {notifMsg && <div style={{ fontSize: '0.75rem', color: notifMsg === 'Saved!' ? 'var(--accent-green-primary)' : 'var(--risk-high)' }}>{notifMsg}</div>}
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+                <button type="button" className="btn-ghost" onClick={() => setNotifOpen(false)}>Cancel</button>
+                <button type="submit" className="btn-primary" disabled={notifSaving}>{notifSaving ? 'Saving...' : 'Save Preferences'}</button>
+              </div>
+            </form>
+          </div>
+        )}
       </div>
     )
   }
   return (
     <button className="btn-ghost" style={{ width: '100%', justifyContent: 'center', marginTop: '0.75rem', fontSize: '0.75rem', gap: '0.375rem' }} onClick={() => navigate('/login')}>
-      <LogIn size={13} /> Sign In
+      <LogIn size={13} /> {t('auth.signIn', 'Sign In')}
     </button>
   )
 }

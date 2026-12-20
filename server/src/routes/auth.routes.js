@@ -124,9 +124,55 @@ export async function authRoutes(fastify) {
   fastify.get('/api/auth/me', { preHandler: authenticate({ strict: true }) }, async (req, reply) => {
     const user = await prisma.user.findUnique({
       where: { id: req.user.sub },
-      select: { id: true, name: true, email: true, role: true, preferredLanguage: true },
+      select: {
+        id: true, name: true, email: true, role: true, preferredLanguage: true,
+        phone: true, notifyChannel: true, notifyMinSeverity: true,
+      },
     })
     if (!user) return reply.code(404).send({ error: 'User not found' })
     return { user }
+  })
+
+  const notificationPrefsSchema = z.object({
+    phone: z.string().trim().regex(/^\+[1-9]\d{6,14}$/, 'Phone must be E.164 format (e.g. +919876543210)').nullable().optional().or(z.literal('')),
+    notifyChannel: z.enum(['NONE', 'SMS', 'WHATSAPP']),
+    notifyMinSeverity: z.enum(['MEDIUM', 'HIGH', 'CRITICAL']).default('HIGH'),
+    preferredLanguage: z.enum(['en', 'hi', 'gu']).optional(),
+  }).refine(
+    (d) => d.notifyChannel === 'NONE' || (typeof d.phone === 'string' && d.phone.trim().length > 0),
+    { message: 'E.164 phone number is required when SMS or WHATSAPP notifications are enabled', path: ['phone'] }
+  )
+
+  fastify.put('/api/auth/me/notifications', { preHandler: authenticate({ strict: true }) }, async (req, reply) => {
+    const parsed = notificationPrefsSchema.safeParse(req.body)
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'Validation failed', details: parsed.error.issues })
+    }
+    const cleanPhone = parsed.data.phone ? parsed.data.phone.trim() : null
+    const data = {
+      phone: cleanPhone,
+      notifyChannel: parsed.data.notifyChannel,
+      notifyMinSeverity: parsed.data.notifyMinSeverity,
+      ...(parsed.data.preferredLanguage ? { preferredLanguage: parsed.data.preferredLanguage } : {}),
+    }
+    const user = await prisma.user.update({
+      where: { id: req.user.sub },
+      data,
+      select: {
+        id: true, name: true, email: true, role: true, preferredLanguage: true,
+        phone: true, notifyChannel: true, notifyMinSeverity: true,
+      },
+    })
+    return { user }
+  })
+
+  fastify.get('/api/notifications', { preHandler: authenticate({ strict: true }) }, async (req) => {
+    const where = req.user.role === 'ADMIN' ? {} : { userId: req.user.sub }
+    const logs = await prisma.notificationLog.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    })
+    return { logs }
   })
 }

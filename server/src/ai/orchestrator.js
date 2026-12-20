@@ -11,6 +11,7 @@
 
 import prisma from '../db/client.js'
 import { selectAgents } from '../engine/riskEngine.js'
+import { dispatchAlertNotification } from '../notifications/notificationService.js'
 import { aiConfig } from './providers/aiConfig.js'
 import { runMonitoringAgent } from './agents/monitoringAgent.js'
 import { runCropAdvisoryAgent } from './agents/cropAdvisoryAgent.js'
@@ -112,6 +113,7 @@ async function executeAgent({ agentName, runner, agentContext, farm, reading, ri
         severity: riskResult.riskLevel,
         title: alertData.alertTitle || `${riskResult.riskLevel} Salinity Alert`,
         message: alertData.situationExplained || riskResult.reasoningSummary,
+        language: result.language || language || 'en',
         io,
       })
     }
@@ -357,7 +359,7 @@ export async function orchestrate({ farm, reading, riskResult, riskAssessmentId,
   })
 }
 
-async function createAlert({ farmId, severity, title, message, io }) {
+async function createAlert({ farmId, severity, title, message, language, io }) {
   try {
     // Prevent duplicate identical active alerts within 15 minutes
     const recentDup = await prisma.alert.findFirst({
@@ -374,6 +376,14 @@ async function createAlert({ farmId, severity, title, message, io }) {
       data: { farmId, severity, title, message, status: 'ACTIVE' },
     })
     emit(io, farmId, 'alert:created', alert)
+    await dispatchAlertNotification({
+      farmId,
+      alertId: alert.id,
+      severity,
+      title,
+      message,
+      language,
+    })
     return alert
   } catch (err) {
     console.error('[Orchestrator] Failed to create alert:', err.message)

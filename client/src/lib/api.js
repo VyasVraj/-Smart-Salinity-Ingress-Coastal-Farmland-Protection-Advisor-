@@ -277,6 +277,10 @@ export const api = {
     logout:    ()     => request('/auth/logout', { method: 'POST', body: '{}' }),
     logoutAll: ()     => request('/auth/logout-all', { method: 'POST', body: '{}' }),
     refresh:   ()     => request('/auth/refresh', { method: 'POST', body: '{}' }),
+    updateNotifications: (data) => request('/auth/me/notifications', { method: 'PUT', body: JSON.stringify(data) }),
+  },
+  notifications: {
+    list: () => withFallback(() => request('/notifications'), () => ({ logs: [] })),
   },
 
   farms: {

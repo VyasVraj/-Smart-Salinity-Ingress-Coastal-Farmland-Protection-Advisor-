@@ -14,12 +14,16 @@ model User {
   passwordHash      String?
   role              String   @default("FARMER") // FARMER | AGRONOMIST | ADMIN
   preferredLanguage String   @default("en")
+  phone             String?
+  notifyChannel     String   @default("NONE") // NONE | SMS | WHATSAPP
+  notifyMinSeverity String   @default("HIGH") // MEDIUM | HIGH | CRITICAL
   tokenVersion      Int      @default(0)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
-  farms        Farm[]
-  chatMessages ChatMessage[]
+  farms            Farm[]
+  chatMessages     ChatMessage[]
+  notificationLogs NotificationLog[]
 }
 
 model Farm {
@@ -427,4 +431,26 @@ model LabSample {
   farm           Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
 
   @@index([farmId, sampledAt])
+}
+
+model NotificationLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  farmId     String?
+  alertId    String?
+  channel    String   // NONE | SMS | WHATSAPP
+  recipient  String
+  severity   String
+  language   String   @default("en")
+  message    String
+  status     String   // SENT | MOCKED | SKIPPED | FAILED
+  provider   String   // mock | twilio
+  externalId String?
+  error      String?
+  createdAt  DateTime @default(now())
+
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([farmId, createdAt])
 }

@@ -8,6 +8,7 @@ import {
   Leaf, Droplets, BarChart2, ArrowUpRight, IndianRupee, FileDown, Wrench
 } from 'lucide-react'
 import { useFarms } from '../hooks/useFarm.js'
+import { useT } from '../hooks/useT.js'
 import { AddFarmModal } from '../components/AddFarmModal.jsx'
 import { RiskBadge, TrendBadge, LiveBadge } from '../components/ui/Badges.jsx'
 import LeafletRiskMap from '../components/LeafletRiskMap.jsx'
@@ -568,6 +569,7 @@ export default function Dashboard() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { data: farms = [], isLoading } = useFarms()
+  const { t } = useT()
   const [addOpen, setAddOpen]           = useState(false)
   const [selectedFarmId, setSelectedFarmId] = useState(null)
   const [language, setLanguage] = useState(() => {
@@ -651,7 +653,7 @@ export default function Dashboard() {
               <h1 style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.03em' }}>Salinity Shield AI</h1>
               <GraniteStatusBadge />
             </div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 1 }}>Coastal Farmland Intelligence Center · Gujarat</div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 1 }}>{t('dashboard.subtitle', 'Coastal Farmland Intelligence Center · Gujarat')}</div>
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', flexWrap: 'wrap' }}>
@@ -668,7 +670,7 @@ export default function Dashboard() {
             </a>
           )}
           <button className="btn-primary" style={{ gap: '0.375rem', fontSize: '0.8125rem' }} onClick={() => setAddOpen(true)}>
-            <Plus size={14} /> Add Farm
+            <Plus size={14} /> {t('dashboard.addFarm', 'Add Farm')}
           </button>
         </div>
       </div>
@@ -710,10 +712,10 @@ export default function Dashboard() {
       {/* ── Stats strip ────────────────────────────────────────────────────── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-3.5">
         {[
-          { label: 'Total Farms', value: farms.length, color: '#45D483', icon: MapPin },
-          { label: 'At Risk', value: farms.filter(f => ['HIGH','CRITICAL'].includes(f.riskAssessments?.[0]?.riskLevel)).length, color: '#FF554D', icon: AlertTriangle },
-          { label: 'Active Alerts', value: activeAlerts, color: '#FF2D78', icon: AlertCircle },
-          { label: 'AI Readings', value: farms.reduce((n, f) => n + (f.readings?.length || 0), 0), color: '#20D9C5', icon: Activity },
+          { label: t('dashboard.totalFarms', 'Total Farms'), value: farms.length, color: '#45D483', icon: MapPin },
+          { label: t('dashboard.atRisk', 'At Risk'), value: farms.filter(f => ['HIGH','CRITICAL'].includes(f.riskAssessments?.[0]?.riskLevel)).length, color: '#FF554D', icon: AlertTriangle },
+          { label: t('dashboard.activeAlerts', 'Active Alerts'), value: activeAlerts, color: '#FF2D78', icon: AlertCircle },
+          { label: t('dashboard.aiReadings', 'AI Readings'), value: farms.reduce((n, f) => n + (f.readings?.length || 0), 0), color: '#20D9C5', icon: Activity },
         ].map(s => {
           const Icon = s.icon
           return (

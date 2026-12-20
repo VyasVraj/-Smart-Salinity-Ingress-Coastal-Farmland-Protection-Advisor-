@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Waves, UserPlus, AlertTriangle } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
+import { useT } from '../hooks/useT.js'
 
 export default function RegisterPage() {
+  const { t } = useT()
   const navigate = useNavigate()
   const { register } = useAuth()
   const [name, setName] = useState('')
@@ -35,7 +37,7 @@ export default function RegisterPage() {
             <Waves size={18} style={{ color: '#20D9C5' }} />
           </div>
           <div>
-            <h1 style={{ fontSize: '1.125rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>Create Account</h1>
+            <h1 style={{ fontSize: '1.125rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>{t('auth.createAccount', 'Create Account')}</h1>
             <p style={{ fontSize: '0.75rem', margin: 0, color: 'var(--text-muted)' }}>Salinity Shield AI — Gujarat Coastal Pilot</p>
           </div>
         </div>
@@ -48,15 +50,15 @@ export default function RegisterPage() {
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
           <div>
-            <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Full Name</label>
+            <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>{t('auth.name', 'Full Name')}</label>
             <input type="text" required minLength={2} className="form-input" style={{ width: '100%' }} value={name} onChange={e => setName(e.target.value)} placeholder="Ramesh Patel" />
           </div>
           <div>
-            <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Email</label>
+            <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>{t('auth.email', 'Email')}</label>
             <input type="email" required className="form-input" style={{ width: '100%' }} value={email} onChange={e => setEmail(e.target.value)} placeholder="farmer@example.com" />
           </div>
           <div>
-            <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Password (min 8 chars)</label>
+            <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>{t('auth.password', 'Password')} (min 8 chars)</label>
             <input type="password" required minLength={8} className="form-input" style={{ width: '100%' }} value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" />
           </div>
           <div>
@@ -68,7 +70,7 @@ export default function RegisterPage() {
             </select>
           </div>
           <button type="submit" disabled={submitting} className="btn-primary" style={{ justifyContent: 'center', width: '100%' }}>
-            <UserPlus size={15} /> {submitting ? 'Creating account…' : 'Create Account'}
+            <UserPlus size={15} /> {submitting ? 'Creating account…' : t('auth.createAccount', 'Create Account')}
           </button>
         </form>
 
