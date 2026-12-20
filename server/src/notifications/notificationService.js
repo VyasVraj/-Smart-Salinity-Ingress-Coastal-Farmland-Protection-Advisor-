@@ -1,6 +1,7 @@
 import prisma from '../db/client.js'
 import { MockNotificationProvider } from './MockNotificationProvider.js'
 import { TwilioProvider } from './TwilioProvider.js'
+import { notificationDispatchCounter } from '../observability/metrics.js'
 
 const SEVERITY_RANK = { LOW: 1, MEDIUM: 2, HIGH: 3, CRITICAL: 4 }
 
@@ -74,6 +75,8 @@ export async function dispatchAlertNotification({ farmId, alertId, severity, tit
       body,
     })
 
+    const status = result.status || (result.ok ? 'SENT' : 'FAILED')
+    notificationDispatchCounter.inc({ status, channel: effectiveChannel })
     const log = await prisma.notificationLog.create({
       data: {
         userId: user.id,

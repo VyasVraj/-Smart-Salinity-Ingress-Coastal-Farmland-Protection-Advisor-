@@ -11,6 +11,7 @@ import { calculateRisk } from '../engine/riskEngine.js'
 import { orchestrate } from '../ai/orchestrator.js'
 import { evaluateSensorHealth } from '../iot/iotService.js'
 import { emitToFarm } from '../realtime/socketRooms.js'
+import { readingsIngestedCounter } from '../observability/metrics.js'
 
 export function haversineKm(lat1, lon1, lat2, lon2) {
   const toRad = d => (d * Math.PI) / 180
@@ -129,6 +130,8 @@ export async function processReading(data, io) {
       drainedVolumeLiters: data.drainedVolumeLiters ?? null,
     },
   })
+
+  readingsIngestedCounter.inc({ source: reading.source || 'MANUAL', quality: reading.qualityStatus || 'VALID' })
 
   emitToFarm(io, farm.id, 'reading:received', {
     readingId: reading.id,

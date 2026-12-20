@@ -13,6 +13,7 @@ import prisma from '../db/client.js'
 import { selectAgents } from '../engine/riskEngine.js'
 import { dispatchAlertNotification } from '../notifications/notificationService.js'
 import { emitToFarm } from '../realtime/socketRooms.js'
+import { agentRunDuration, aiFallbackCounter } from '../observability/metrics.js'
 import { aiConfig } from './providers/aiConfig.js'
 import { runMonitoringAgent } from './agents/monitoringAgent.js'
 import { runCropAdvisoryAgent } from './agents/cropAdvisoryAgent.js'
@@ -71,6 +72,13 @@ async function executeAgent({ agentName, runner, agentContext, farm, reading, ri
     const result = agentName === 'FarmerAlertAgent'
       ? await runner(agentContext, language)
       : await runner(agentContext)
+
+    if (typeof result.latencyMs === 'number') {
+      agentRunDuration.observe({ agentName, status: 'COMPLETED' }, result.latencyMs / 1000)
+    }
+    if (result.isFallback) {
+      aiFallbackCounter.inc({ provider: result.provider || 'fallback' })
+    }
 
     await prisma.agentRun.update({
       where: { id: agentRun.id },

@@ -5,6 +5,7 @@
 
 import Fastify from 'fastify'
 import cors from '@fastify/cors'
+import crypto from 'node:crypto'
 import { Server as SocketIOServer } from 'socket.io'
 import { spawnSync } from 'child_process'
 import dotenv from 'dotenv'
@@ -28,6 +29,8 @@ import { rateLimit } from './security/rateLimiter.js'
 import { verifyTokenWithDb, canAccessFarm, authenticate, requireRole, isAllowedCookieOrigin, cleanupExpiredRefreshTokens } from './auth/authService.js'
 import { joinAccessibleFarmRooms } from './realtime/socketRooms.js'
 import { runRetentionCleanup } from './services/retentionService.js'
+import { registerOpenApi } from './observability/openapi.js'
+import { metricsRegistry, httpRequestDuration, socketConnectionsGauge, authorizeMetricsRequest } from './observability/metrics.js'
 import prisma from './db/client.js'
 
 validateStartupConfig()
@@ -54,10 +57,34 @@ validateStartupConfig()
   } catch { /* ignore */ }
 })(config.port)
 
+if (process.env.SENTRY_DSN) {
+  const sentryPkg = '@sentry/node'
+  import(sentryPkg).then((Sentry) => {
+    Sentry.init({
+      dsn: process.env.SENTRY_DSN,
+      environment: config.nodeEnv,
+      beforeSend(event) {
+        if (event.user) { delete event.user.email; delete event.user.ip_address }
+        return event
+      },
+    })
+  }).catch(() => {})
+}
+
 const fastify = Fastify({
-  logger: { level: config.nodeEnv === 'development' ? 'info' : 'warn' },
+  logger: {
+    level: config.nodeEnv === 'development' ? 'info' : 'warn',
+    redact: ['req.headers.authorization', 'req.headers.cookie', 'req.body.password', 'res.headers["set-cookie"]'],
+  },
+  requestIdHeader: 'x-request-id',
+  genReqId: (req) => req.headers['x-request-id'] || crypto.randomUUID(),
   bodyLimit: 1048576, // 1 MiB request-size limit (BUG-017)
 })
+
+const enableDocs = process.env.ENABLE_API_DOCS
+  ? process.env.ENABLE_API_DOCS === 'true'
+  : config.nodeEnv !== 'production'
+await registerOpenApi(fastify, { enableUi: enableDocs })
 
 await fastify.register(cors, {
   origin: config.allowedOrigins,
@@ -72,11 +99,21 @@ fastify.addHook('onRequest', async (req, reply) => {
   }
 })
 
-// Security headers (BUG-017)
-fastify.addHook('onSend', async (_req, reply) => {
+// Security headers, request ID & Prometheus HTTP timing
+fastify.addHook('onRequest', async (req) => {
+  req._startNs = process.hrtime.bigint()
+})
+
+fastify.addHook('onSend', async (req, reply) => {
+  reply.header('X-Request-Id', req.id)
   reply.header('X-Content-Type-Options', 'nosniff')
   reply.header('X-Frame-Options', 'DENY')
   reply.header('Referrer-Policy', 'strict-origin-when-cross-origin')
+  if (req._startNs) {
+    const durSec = Number(process.hrtime.bigint() - req._startNs) / 1e9
+    const route = req.routeOptions?.url || req.url.split('?')[0]
+    httpRequestDuration.observe({ method: req.method, route, status_code: reply.statusCode }, durSec)
+  }
 })
 
 fastify.decorate('io', null)
@@ -145,6 +182,15 @@ fastify.get('/api/ai/test', { preHandler: [authenticate({ strict: true }), requi
   }
 })
 
+fastify.get('/api/metrics', async (req, reply) => {
+  const auth = await authorizeMetricsRequest(req)
+  if (!auth.ok) {
+    return reply.code(401).send({ error: 'Unauthorized: ADMIN session or METRICS_TOKEN required' })
+  }
+  reply.header('Content-Type', metricsRegistry.contentType)
+  return await metricsRegistry.metrics()
+})
+
 const shutdown = async (signal) => {
   fastify.log.info(`Received ${signal}, shutting down...`)
   await stopMqttAdapter()
@@ -202,6 +248,7 @@ try {
 
   io.on('connection', async (socket) => {
     fastify.log.info(`[Socket.IO] Client connected: ${socket.id}`)
+    socketConnectionsGauge.inc()
     await joinAccessibleFarmRooms(socket).catch((err) => {
       fastify.log.warn(`[Socket.IO] Auto-join rooms failed for ${socket.id}: ${err.message}`)
     })
@@ -218,6 +265,7 @@ try {
     })
     socket.on('leave:farm', (farmId) => socket.leave(`farm:${farmId}`))
     socket.on('disconnect', () => {
+      socketConnectionsGauge.dec()
       fastify.log.info(`[Socket.IO] Client disconnected: ${socket.id}`)
     })
   })

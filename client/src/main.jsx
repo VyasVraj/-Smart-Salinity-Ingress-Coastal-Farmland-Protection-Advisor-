@@ -7,6 +7,19 @@ import { initOfflineQueueSync } from './utils/offlineQueue.js'
 
 initOfflineQueueSync()
 
+if (import.meta.env.VITE_SENTRY_DSN) {
+  const sentryPkg = '@sentry/react'
+  import(/* @vite-ignore */ sentryPkg).then((Sentry) => {
+    Sentry.init({
+      dsn: import.meta.env.VITE_SENTRY_DSN,
+      beforeSend(event) {
+        if (event.user) { delete event.user.email; delete event.user.ip_address }
+        return event
+      },
+    })
+  }).catch(() => {})
+}
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
