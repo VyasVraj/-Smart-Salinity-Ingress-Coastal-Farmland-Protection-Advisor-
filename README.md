@@ -12,13 +12,14 @@ An event-driven, open-source multi-agent AI and IoT agricultural platform for mo
 |---|---|---|
 | Real-time Monitoring & Socket.IO | **Implemented & Tested** | Single-delivery Socket.IO updates without page refresh |
 | Persistent PostgreSQL + Prisma | **Implemented & Tested** | Tracked Prisma migrations (`prisma/migrations/`) |
-| Deterministic Risk Engine | **Implemented & Tested** | Transparent arithmetic (`riskEngine.js`); AI never computes risk scores |
-| 6-Agent AI Orchestrator | **Implemented & Tested** | Monitoring, Crop Advisory, Irrigation, Land Reclamation, Farmer Alert, Coastal Farmland Health |
+| Deterministic Risk Engine | **Implemented & Tested** | Transparent arithmetic (`riskEngine.js`) aligned with BIS IS 11624:2019 / ICAR-CSSRI / FAO guidance, pending expert validation |
+| 6+2 AI Agent Architecture | **Implemented & Tested** | 6 core specialists + `ChatAdvisor` (grounded RAG citations) + `AutonomousActionAgent` |
 | Provider-Independent AI (Ollama) | **Implemented & Tested** | Abstracted via `AIProvider` + `OllamaProvider` (`qwen2.5:3b` default) + deterministic fallbacks |
 | Contextual Multi-Turn Chatbot | **Implemented & Tested** | English, Hindi (हिंदी), Gujarati (ગુજરાતી) with DB-persisted conversation history |
-| Analytics Engines | **Implemented & Tested** | Forecast, What-If Simulator, Explainable Risk Score, Decision Trace, Risk Heatmap |
-| Auth & Security | **Implemented & Tested** | `scrypt` password hashing, HMAC-SHA256 JWT, rate limiting, security headers |
-| IoT & MQTT Ingestion Layer | **Implemented (Software)** | Device registration, hashed API keys, telemetry validation, Mosquitto MQTT adapter; **physical hardware not yet field-tested** |
+| Analytics & Experimental ML | **Implemented & Tested** | Forecast, What-If Simulator, Explainable Risk Score, Decision Trace, Risk Heatmap, OLS + bagged decision stumps (experimental) |
+| Auth & Security | **Implemented & Tested** | Fail-safe `REQUIRE_AUTH=true` default, `scrypt` hashing, HMAC-SHA256 JWT + `tokenVersion` revocation, rate limiting |
+| Farmer Notifications (SMS/WA) | **Implemented (Mock Tested)** | `NotificationProvider` (`MockNotificationProvider` / `TwilioProvider`) + `NotificationLog` + E.164 preferences |
+| IoT & MQTT Ingestion Layer | **Implemented (Software)** | Device registration, hashed API keys, telemetry validation, Mosquitto MQTT adapter; ESP32 firmware is `TEMPLATE - NOT HIL TESTED` |
 | Docker Compose Deployment | **Implemented (Config)** | `docker-compose.yml` for PostgreSQL, Ollama, Mosquitto, Fastify, Nginx |
 
 ---
@@ -99,9 +100,13 @@ docker compose exec ollama ollama pull qwen2.5:3b
 ## Running Tests
 ```bash
 cd server
-npm run test:risk       # Deterministic Risk Engine (14 tests)
-npm run test:migration  # Provider, 6-Agent, Auth, IoT & Bug Regressions (9 tests)
+npm run test:all        # Full 11-suite backend verification + pipeline smoke E2E
+node src/tests/langEval.mjs  # 30-prompt EN/HI/GU domain & optional live Ollama eval
 npm run test:ai         # Live Ollama connectivity & generation test
+
+cd ../client
+npm run build           # Production Vite PWA build
+npm run test:e2e        # Playwright 4-flow smoke suite (requires running dev/preview server)
 ```
 
 ---

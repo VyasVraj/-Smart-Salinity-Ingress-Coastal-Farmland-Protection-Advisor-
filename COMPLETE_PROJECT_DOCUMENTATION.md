@@ -1,13 +1,13 @@
 # SALINITY SHIELD AI — COMPLETE PROJECT DOCUMENTATION
 
-> **Single Canonical Master Project Documentation File** — Updated on `2026-12-20` (`main` branch, post-commit `497f3ae`). Historical `2026-11-28` (`migration/open-source-ai-iot`) baseline sections below are preserved for audit traceability and superseded by the **2026-12-20 Implementation Update Record** appended at the end of this document.
+> **Single Canonical Master Project Documentation File** — Updated on `2026-12-21` (`main` branch). Historical `2026-11-28` (`migration/open-source-ai-iot`) baseline sections below are preserved under **Historical Baseline (superseded)** for audit traceability and superseded by the **2026-12-20 Implementation Update Record** and **2026-12-21 Hardening Update** at the end of this document.
 
 ---
 
 # 00 – MASTER PROJECT DOCUMENTATION INDEX
 
 **Project:** Salinity Shield AI — Smart Salinity Ingress & Coastal Farmland Protection Advisor  
-**Latest Update Date:** 2026-12-20 | **Branch:** `main` (historical baseline: `2026-11-28` `migration/open-source-ai-iot`)  
+**Latest Update Date:** 2026-12-21 | **Branch:** `main` (Historical Baseline (superseded): `2026-11-28` `migration/open-source-ai-iot`)  
 **Target Classification:** **FUNDING / SHOWCASE-READY SOFTWARE PROTOTYPE WITH HARDWARE-READY ARCHITECTURE**
 
 ---
@@ -1457,7 +1457,7 @@ This section documents **every implemented change** added to **Salinity Shield A
 
 ## A. Change Summary
 
-Between `2026-11-28` and `2026-12-20`, Salinity Shield AI was upgraded from a passive monitoring & advisory prototype (`6` agents, `44` REST endpoints, `12` Prisma models, provisional thresholds) into an Indian Government-standard (`BIS IS 11624:2019` + `ICAR-CSSRI` + `FAO`), closed-loop farm automation and decision-support platform (`7` agents, `63` REST endpoints, `18` Prisma models, `4` SQL migrations, `100/100` passing backend test assertions, and an offline-first PWA).
+Between `2026-11-28` and `2026-12-20`, Salinity Shield AI was upgraded from a passive monitoring & advisory prototype (`6` agents, `44` REST endpoints, `12` Prisma models, provisional thresholds) into a platform aligned with BIS IS 11624:2019 / ICAR-CSSRI / FAO guidance, pending expert validation, with closed-loop farm automation and decision-support (`7` agents, `63` REST endpoints, `18` Prisma models, `4` SQL migrations, and an offline-first PWA).
 
 Key problems solved:
 1. Replaced provisional thresholds (`2026.1-provisional`) with deterministic **BIS IS 11624:2019**, **ICAR-CSSRI**, and **FAO Maas-Hoffman** standards.
@@ -1650,7 +1650,7 @@ Key problems solved:
    where $d_i$ is Haversine distance (`km`, $d_i \le 25\text{ km}$) and $p = 2$. Outputs carry `isEstimated: true` and `uncertaintyNote`. **Kriging:** `NOT IMPLEMENTED`.
 4. **ML Algorithm Status (`server/src/ml/mlPipeline.js`):**
    * `IMPLEMENTED AND TESTED` *(Synthetic)*: Chronological 70/15/15 split, IQR outlier flagging, OLS Next-Step `soilEC` Regressor, Quantile Risk Classifier, `MAE`/`RMSE`/`R2`/`Accuracy`/`F1`/Confusion Matrix.
-   * `EXPERIMENTAL` *(Synthetic)*: Bagged Decision-Stump Ensemble (`trainBaggedStumpEnsemble`), Z-score/Jump Sensor Anomaly Detector (`detectSensorAnomalies`), Model Drift Monitor (`evaluateModelDrift`).
+   * `EXPERIMENTAL` *(Synthetic)*: bagged decision stumps (experimental) (`trainBaggedStumpEnsemble`), Z-score/Jump Sensor Anomaly Detector (`detectSensorAnomalies`), Model Drift Monitor (`evaluateModelDrift`).
    * `NOT IMPLEMENTED`: `XGBoost`, `Isolation Forest` library, `LSTM` / Deep Learning.
 
 ---
@@ -1793,4 +1793,45 @@ flowchart LR
   Adv["Stored Advisory"] --> Expert["AGRONOMIST/ADMIN PUT /api/advisories/:id/review"]
 ```
 
-**Final Readiness Classification:** **FUNDING / SHOWCASE-READY SOFTWARE PROTOTYPE WITH HARDWARE-READY ARCHITECTURE (`105 / 105` backend assertions passing + Vite PWA build verified).**
+**Final Readiness Classification (2026-12-20 Snapshot — Superseded Below):** **FUNDING / SHOWCASE-READY SOFTWARE PROTOTYPE WITH HARDWARE-READY ARCHITECTURE.**
+
+---
+
+# 2026-12-21 HARDENING UPDATE (Phases 1–7)
+
+This section records the 7-phase security, safety, CI/CD, agronomic validation, AI RAG/eval, farmer notification/i18n, and frontend hygiene hardening pass verified against `scripts/count-stats.mjs` and the live test suite.
+
+## 1. Verified Repository Metrics (`node scripts/count-stats.mjs`)
+
+| Metric | Verified Count |
+|---|---|
+| Fastify REST Routes | `77` |
+| Prisma Models (`server/prisma/schema.prisma`) | `23` |
+| Tracked Prisma Migrations | `9` |
+| AI Agent Modules (`server/src/ai/agents/`) | `8` (6 core specialists + `ChatAdvisor` + `AutonomousActionAgent`) |
+| Unique Socket.IO Events | `16` |
+| Frontend Pages (`client/src/pages/`) | `15` |
+| Client React Router Routes | `17` |
+| Server Test Files (`server/src/tests/`) | `14` |
+
+## 2. Summary of Hardening Phases (1–7)
+
+- **Phase 1 — Security Hardening:** `REQUIRE_AUTH` defaults to `true` (disabled only when `NODE_ENV=development` and `REQUIRE_AUTH=false`); `POST /api/demo/reset` restricted to `ADMIN`; added `User.tokenVersion` (`20261221_000001_user_token_version`) with `1h` access + `7d` refresh cookies, `/api/auth/refresh`, `/api/auth/logout-all`, Socket.IO `tv` validation, optional `REDIS_URL` rate limiter, and `docs/SECURITY_UPGRADE_PLAN.md`.
+- **Phase 2 — Conservative Autonomous Actuation:** Added `Farm.fullAutoEnabled`, `fullAutoEnabledAt`, `fullAutoEnabledBy`, and `AuditLog` (`20261221_000002_full_auto_opt_in_and_audit_log`); `FULL_AUTO` requires explicit opt-in and confirmation modal, otherwise downgrading to `APPROVE_TO_ACT` (`FULL_AUTO_NOT_ENABLED`). Updated `esp32_salinity_node.ino` with `esp_task_wdt.h` + `MAX_PUMP_ON_SECONDS = 1800` and documented physical interlocks in `firmware/HARDWARE_SAFETY.md` (`TEMPLATE - NOT HIL TESTED`).
+- **Phase 3 — CI, MQTT Test, Backups & E2E:** Added `.github/workflows/ci.yml` (`server`, `client`, `firmware` `arduino-cli` compile, `integration`), `server/src/tests/mqttIntegration.test.mjs`, `scripts/backup-cron.example`, `scripts/backup-task.ps1`, and `server/src/tests/e2e/pipelineSmoke.e2e.mjs` (`npm run test:all`).
+- **Phase 4 — Agronomic Validation & Lab-Sample Import:** Added `StandardsValidation` and `LabSample` models (`20261221_000003_validation_and_lab_samples`), `GET /api/validation`, `PUT /api/validation/:id` (`AGRONOMIST`/`ADMIN`), `GET /api/farms/:id/lab-samples`, `POST /api/farms/:id/lab-samples/import` (CSV max 1 MiB), `ExplainableRiskScore` validation status badge, and `includeLabSamples` option in `buildMlDataset()`.
+- **Phase 5 — AI Layer:** Added `AI_FALLBACK_PROVIDER` hook (`default: none`), `server/src/tests/fixtures/gu_hi_eval.json` (30 EN/HI/GU prompts) + `server/src/tests/langEval.mjs`, `searchKnowledge(query, lang, k=3)` grounded RAG citations in `chatAdvisor.js`, and source chips in `AIChatAdvisor.jsx`. Fixed Gujarati `ડ્રેનેજ` / `લીચિંગ` / `રાજધાની` patterns in `domainClassifier.js`.
+- **Phase 6 — Farmer Reach:** Added `User.phone`, `notifyChannel`, `notifyMinSeverity`, and `NotificationLog` (`20261221_000004_notifications`), `NotificationProvider` (`MockNotificationProvider`, `TwilioProvider`) wired into `createAlert()`, `PUT /api/auth/me/notifications`, `GET /api/notifications`, sidebar notification preferences modal, and `client/src/i18n/{en,hi,gu}.json` + `useT()` + TopBar language switcher.
+- **Phase 7 — Frontend Engineering Hygiene:** Wrapped all 15 route pages in `React.lazy` + `Suspense` (entry JS chunk reduced from `1,112.04 kB` / `308.45 kB` gzip to `298.08 kB` / `93.70 kB` gzip), added 4 Playwright smoke specs in `client/e2e/smoke.spec.mjs` + non-blocking `client-e2e` CI job, and added visible `SIMULATED` badges to offline Satellite NDSI/NDVI overlay (`HeatmapPage.jsx`) and Digital Twin actuators (`SensorSimulator.jsx`).
+
+## 3. Updated Readiness Table (2026-12-21 — Honest Status)
+
+| Subsystem | Status | Notes |
+|---|---|---|
+| Deterministic Risk & Policy Engines | **VERIFIED** | Aligned with BIS IS 11624:2019 / ICAR-CSSRI / FAO guidance, pending expert validation (`StandardsValidation` seeded `PENDING`). |
+| Auth, Sessions & RBAC | **VERIFIED** | `REQUIRE_AUTH=true` default, `tokenVersion` revocation, refresh tokens, `ADMIN`-scoped demo reset. |
+| AI Advisory & Grounded RAG | **IMPLEMENTED** | Ollama (`qwen2.5:3b` default) + deterministic fallback + top-3 KB citations; live Ollama skipped when daemon offline. |
+| ML Pipeline | **EXPERIMENTAL (Synthetic)** | OLS, quantile classifier, bagged decision stumps (experimental), anomaly & drift monitors tested on synthetic/seeded data. |
+| SMS / WhatsApp Notifications | **IMPLEMENTED (Mock Verified)** | `MockNotificationProvider` tested; live `TwilioProvider` unverified without Twilio credentials. |
+| IoT / MQTT / ESP32 Firmware | **IMPLEMENTED / TEMPLATE** | HTTP & MQTT ingestion software-tested; `esp32_salinity_node.ino` is `TEMPLATE - NOT HIL TESTED` (no physical hardware). |
+| Production Deployment | **PENDING OPS** | Requires production secrets, TLS/HTTPS, live Mosquitto broker, Twilio credentials (if enabled), and agronomist `StandardsValidation` sign-off. |
