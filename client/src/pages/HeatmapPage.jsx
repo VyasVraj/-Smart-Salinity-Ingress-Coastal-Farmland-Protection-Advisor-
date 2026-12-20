@@ -222,10 +222,16 @@ export default function HeatmapPage() {
                 position: 'absolute', top: 10, right: 10, zIndex: 500, pointerEvents: 'none',
                 background: 'rgba(9,26,21,0.88)', border: '1px solid rgba(45,212,191,0.35)',
                 borderRadius: 8, padding: '0.35rem 0.6rem', fontSize: '0.7rem', color: '#20D9C5',
+                display: 'flex', alignItems: 'center', gap: '0.4rem',
               }}>
+                {!sentinelUrl && (
+                  <span style={{ fontSize: '0.6rem', fontWeight: 800, padding: '1px 6px', borderRadius: 999, background: 'rgba(245,185,66,0.18)', border: '1px solid rgba(245,185,66,0.45)', color: '#F5B942' }}>
+                    SIMULATED
+                  </span>
+                )}
                 {sentinelUrl
                   ? `Sentinel-2 WMS: ${satLayer} Active`
-                  : `Simulated Zonal ${satLayer} Overlay (Offline Demo)`}
+                  : `Zonal ${satLayer} Overlay (Offline Demo)`}
               </div>
             )}
             {satLayer !== 'NONE' && (

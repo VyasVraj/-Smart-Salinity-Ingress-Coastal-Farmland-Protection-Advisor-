@@ -618,6 +618,9 @@ export function SensorSimulator({ farms = [] }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <Power size={16} style={{ color: 'var(--accent-seafoam)' }} />
               <span style={{ fontWeight: 600, fontSize: '0.875rem' }}>Closed-Loop Digital Twin — Field Actuators</span>
+              <span style={{ fontSize: '0.6rem', fontWeight: 800, padding: '2px 7px', borderRadius: 999, background: 'rgba(245,185,66,0.15)', border: '1px solid rgba(245,185,66,0.4)', color: '#F5B942' }}>
+                SIMULATED
+              </span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Autonomy Mode:</span>

@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useCallback, Component, useRef } from 'react'
+﻿import { useState, useEffect, useCallback, Component, useRef, lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, NavLink, useNavigate, Navigate } from 'react-router-dom'
 import {
   LayoutDashboard, MapPin, Activity, Cpu, Bell, Radio,
@@ -11,21 +11,29 @@ import { AuthProvider, useAuth } from './context/AuthContext.jsx'
 import { useFarms } from './hooks/useFarm.js'
 import { useT } from './hooks/useT.js'
 import { api, isDemoMode } from './lib/api.js'
-import LoginPage from './pages/LoginPage.jsx'
-import RegisterPage from './pages/RegisterPage.jsx'
-import Dashboard from './pages/Dashboard.jsx'
-import FarmsList from './pages/FarmsList.jsx'
-import FarmDetail from './pages/FarmDetail.jsx'
-import LiveMonitoring from './pages/LiveMonitoring.jsx'
-import AlertsPage from './pages/AlertsPage.jsx'
-import SimulatorPage from './pages/SimulatorPage.jsx'
-import IotDevicesPage from './pages/IotDevicesPage.jsx'
-import AIAdvisoryPage from './pages/AIAdvisoryPage.jsx'
-import DecisionTracePage from './pages/DecisionTracePage.jsx'
-import WhatIfPage from './pages/WhatIfPage.jsx'
-import HeatmapPage from './pages/HeatmapPage.jsx'
-import ForecastPage from './pages/ForecastPage.jsx'
-import LandingPage from './pages/LandingPage.jsx'
+const LoginPage         = lazy(() => import('./pages/LoginPage.jsx'))
+const RegisterPage      = lazy(() => import('./pages/RegisterPage.jsx'))
+const Dashboard         = lazy(() => import('./pages/Dashboard.jsx'))
+const FarmsList         = lazy(() => import('./pages/FarmsList.jsx'))
+const FarmDetail        = lazy(() => import('./pages/FarmDetail.jsx'))
+const LiveMonitoring    = lazy(() => import('./pages/LiveMonitoring.jsx'))
+const AlertsPage        = lazy(() => import('./pages/AlertsPage.jsx'))
+const SimulatorPage     = lazy(() => import('./pages/SimulatorPage.jsx'))
+const IotDevicesPage    = lazy(() => import('./pages/IotDevicesPage.jsx'))
+const AIAdvisoryPage    = lazy(() => import('./pages/AIAdvisoryPage.jsx'))
+const DecisionTracePage = lazy(() => import('./pages/DecisionTracePage.jsx'))
+const WhatIfPage        = lazy(() => import('./pages/WhatIfPage.jsx'))
+const HeatmapPage       = lazy(() => import('./pages/HeatmapPage.jsx'))
+const ForecastPage      = lazy(() => import('./pages/ForecastPage.jsx'))
+const LandingPage       = lazy(() => import('./pages/LandingPage.jsx'))
+
+function RouteFallback() {
+  return (
+    <div style={{ minHeight: '50vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: '0.875rem' }}>
+      Loading view…
+    </div>
+  )
+}
 
 // ── Theme hook ────────────────────────────────────────────────────────────────
 
@@ -606,12 +614,14 @@ export default function App() {
     <BrowserRouter>
       <ErrorBoundary>
         <AuthProvider>
-          <Routes>
-            <Route path="/landing"  element={<LandingPage />} />
-            <Route path="/login"    element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
-            <Route path="/*"        element={<ProtectedShell />} />
-          </Routes>
+          <Suspense fallback={<RouteFallback />}>
+            <Routes>
+              <Route path="/landing"  element={<LandingPage />} />
+              <Route path="/login"    element={<LoginPage />} />
+              <Route path="/register" element={<RegisterPage />} />
+              <Route path="/*"        element={<ProtectedShell />} />
+            </Routes>
+          </Suspense>
         </AuthProvider>
       </ErrorBoundary>
     </BrowserRouter>
@@ -672,21 +682,23 @@ function AppShell() {
           <TopBar onOpenCommand={() => setCmdOpen(true)} onToggleMobile={() => setMobileOpen(v => !v)} />
           <main style={{ flex: 1, overflowX: 'hidden', overflowY: 'auto', minWidth: 0 }}>
             <ErrorBoundary>
-              <Routes>
-                <Route path="/"               element={<ErrorBoundary><Dashboard /></ErrorBoundary>} />
-                <Route path="/farms"          element={<ErrorBoundary><FarmsList /></ErrorBoundary>} />
-                <Route path="/farms/:id"      element={<ErrorBoundary><FarmDetail /></ErrorBoundary>} />
-                <Route path="/monitoring"     element={<ErrorBoundary><LiveMonitoring /></ErrorBoundary>} />
-                <Route path="/advisory"       element={<ErrorBoundary><AIAdvisoryPage /></ErrorBoundary>} />
-                <Route path="/ai-advisory"    element={<Navigate to="/advisory" replace />} />
-                <Route path="/alerts"         element={<ErrorBoundary><AlertsPage /></ErrorBoundary>} />
-                <Route path="/simulator"      element={<ErrorBoundary><SimulatorPage /></ErrorBoundary>} />
-                <Route path="/iot-devices"    element={<ErrorBoundary><IotDevicesPage /></ErrorBoundary>} />
-                <Route path="/decision-trace" element={<ErrorBoundary><DecisionTracePage /></ErrorBoundary>} />
-                <Route path="/what-if"        element={<ErrorBoundary><WhatIfPage /></ErrorBoundary>} />
-                <Route path="/heatmap"        element={<ErrorBoundary><HeatmapPage /></ErrorBoundary>} />
-                <Route path="/forecast"       element={<ErrorBoundary><ForecastPage /></ErrorBoundary>} />
-              </Routes>
+              <Suspense fallback={<RouteFallback />}>
+                <Routes>
+                  <Route path="/"               element={<ErrorBoundary><Dashboard /></ErrorBoundary>} />
+                  <Route path="/farms"          element={<ErrorBoundary><FarmsList /></ErrorBoundary>} />
+                  <Route path="/farms/:id"      element={<ErrorBoundary><FarmDetail /></ErrorBoundary>} />
+                  <Route path="/monitoring"     element={<ErrorBoundary><LiveMonitoring /></ErrorBoundary>} />
+                  <Route path="/advisory"       element={<ErrorBoundary><AIAdvisoryPage /></ErrorBoundary>} />
+                  <Route path="/ai-advisory"    element={<Navigate to="/advisory" replace />} />
+                  <Route path="/alerts"         element={<ErrorBoundary><AlertsPage /></ErrorBoundary>} />
+                  <Route path="/simulator"      element={<ErrorBoundary><SimulatorPage /></ErrorBoundary>} />
+                  <Route path="/iot-devices"    element={<ErrorBoundary><IotDevicesPage /></ErrorBoundary>} />
+                  <Route path="/decision-trace" element={<ErrorBoundary><DecisionTracePage /></ErrorBoundary>} />
+                  <Route path="/what-if"        element={<ErrorBoundary><WhatIfPage /></ErrorBoundary>} />
+                  <Route path="/heatmap"        element={<ErrorBoundary><HeatmapPage /></ErrorBoundary>} />
+                  <Route path="/forecast"       element={<ErrorBoundary><ForecastPage /></ErrorBoundary>} />
+                </Routes>
+              </Suspense>
             </ErrorBoundary>
           </main>
         </div>
