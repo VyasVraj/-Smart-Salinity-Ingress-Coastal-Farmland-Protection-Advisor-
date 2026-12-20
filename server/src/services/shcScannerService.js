@@ -11,25 +11,42 @@ export function parseSoilHealthCardText(rawText = '') {
       const m = text.match(re)
       if (m && m[1]) {
         const val = parseFloat(m[1])
-        if (!Number.isNaN(val)) return val
+        if (!Number.isNaN(val)) return { value: val, confidence: 0.9 }
       }
     }
-    return null
+    return { value: null, confidence: 0 }
   }
 
-  const soilEC = extract([/(?:soil\s*ec|ec\s*\(?ds\/m\)?|electrical\s*conductivity)\s*[:=\-]?\s*(\d+(?:\.\d+)?)/i])
-  const soilPH = extract([/(?:soil\s*ph|ph)\s*[:=\-]?\s*(\d+(?:\.\d+)?)/i])
-  const sar = extract([/\bsar\b\s*[:=\-]?\s*(\d+(?:\.\d+)?)/i])
-  const rsc = extract([/\brsc\b\s*[:=\-]?\s*(\d+(?:\.\d+)?)/i])
-  const nitrogen = extract([/(?:nitrogen|\bn\b)\s*[:=\-]?\s*(\d+(?:\.\d+)?)/i])
-  const phosphorus = extract([/(?:phosphorus|\bp\b)\s*[:=\-]?\s*(\d+(?:\.\d+)?)/i])
-  const potassium = extract([/(?:potassium|\bk\b)\s*[:=\-]?\s*(\d+(?:\.\d+)?)/i])
+  const rSoilEC = extract([/(?:soil\s*ec|ec\s*\(?ds\/m\)?|electrical\s*conductivity)\s*[:=\-]?\s*(\d+(?:\.\d+)?)/i])
+  const rSoilPH = extract([/(?:soil\s*ph|ph)\s*[:=\-]?\s*(\d+(?:\.\d+)?)/i])
+  const rSar = extract([/\bsar\b\s*[:=\-]?\s*(\d+(?:\.\d+)?)/i])
+  const rRsc = extract([/\brsc\b\s*[:=\-]?\s*(\d+(?:\.\d+)?)/i])
+  const rN = extract([/(?:nitrogen|\bn\b)\s*[:=\-]?\s*(\d+(?:\.\d+)?)/i])
+  const rP = extract([/(?:phosphorus|\bp\b)\s*[:=\-]?\s*(\d+(?:\.\d+)?)/i])
+  const rK = extract([/(?:potassium|\bk\b)\s*[:=\-]?\s*(\d+(?:\.\d+)?)/i])
 
-  const fields = { soilEC, soilPH, sar, rsc, nitrogen, phosphorus, potassium }
+  const fields = {
+    soilEC: rSoilEC.value,
+    soilPH: rSoilPH.value,
+    sar: rSar.value,
+    rsc: rRsc.value,
+    nitrogen: rN.value,
+    phosphorus: rP.value,
+    potassium: rK.value,
+  }
+  const fieldConfidences = {
+    soilEC: rSoilEC.confidence,
+    soilPH: rSoilPH.confidence,
+    sar: rSar.confidence,
+    rsc: rRsc.confidence,
+    nitrogen: rN.confidence,
+    phosphorus: rP.confidence,
+    potassium: rK.confidence,
+  }
   const foundCount = Object.values(fields).filter(v => v !== null).length
   const confidence = Math.round((foundCount / 7) * 100) / 100
 
-  return { extracted: fields, confidence, foundCount }
+  return { extracted: fields, fieldConfidences, confidence, foundCount }
 }
 
 export async function scanSoilHealthCard({
@@ -39,11 +56,22 @@ export async function scanSoilHealthCard({
   prismaClient = prismaDefault,
 }) {
   let rawOcrText = rawTextOverride ? String(rawTextOverride) : ''
+  let ocrLanguageUsed = 'text_override'
+  let languageWarning = null
 
   if (!rawOcrText && imageBase64) {
     const cleanB64 = String(imageBase64).replace(/^data:image\/\w+;base64,/, '')
     const buffer = Buffer.from(cleanB64, 'base64')
-    const worker = await createWorker('eng')
+    const configuredLangs = process.env.TESSERACT_LANGS || 'eng+hin+guj'
+    let worker
+    try {
+      worker = await createWorker(configuredLangs)
+      ocrLanguageUsed = configuredLangs
+    } catch (langErr) {
+      languageWarning = `Tesseract languages "${configuredLangs}" unavailable (${langErr.message}); fell back to "eng".`
+      worker = await createWorker('eng')
+      ocrLanguageUsed = 'eng'
+    }
     try {
       const { data } = await worker.recognize(buffer)
       rawOcrText = data?.text || ''
@@ -52,7 +80,7 @@ export async function scanSoilHealthCard({
     }
   }
 
-  const { extracted, confidence, foundCount } = parseSoilHealthCardText(rawOcrText)
+  const { extracted, fieldConfidences, confidence, foundCount } = parseSoilHealthCardText(rawOcrText)
 
   const scan = await prismaClient.soilHealthCardScan.create({
     data: {
@@ -64,5 +92,5 @@ export async function scanSoilHealthCard({
     },
   })
 
-  return { scan, extracted, confidence, foundCount }
+  return { scan, extracted, fieldConfidences, confidence, foundCount, ocrLanguageUsed, languageWarning }
 }

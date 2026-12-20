@@ -106,3 +106,17 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
           npm run test:e2e
+
+  npm-audit:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Production dependency vulnerability audit (non-blocking report)
+        run: |
+          npm audit --omit=dev || true
+          cd server && npm audit --omit=dev || true
+          cd ../client && npm audit --omit=dev || true

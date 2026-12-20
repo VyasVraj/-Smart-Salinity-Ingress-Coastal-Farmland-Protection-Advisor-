@@ -1,5 +1,8 @@
 # Salinity Shield AI
 
+<!-- TODO: replace OWNER/REPO with your GitHub path once CI runs -->
+![CI Status](https://img.shields.io/badge/CI-workflow_defined_(first_run_pending)-lightgrey)
+
 **Smart Salinity Ingress & Coastal Farmland Protection Advisor**
 
 An event-driven, open-source multi-agent AI and IoT agricultural platform for monitoring soil and groundwater salinity, predicting trends, and delivering localized guidance to coastal farmers (designed for coastal Gujarat — Bhavnagar, Jamnagar, and Kutch — and portable worldwide).
@@ -100,14 +103,26 @@ docker compose exec ollama ollama pull qwen2.5:3b
 ## Running Tests
 ```bash
 cd server
-npm run test:all        # Full 11-suite backend verification + pipeline smoke E2E
-node src/tests/langEval.mjs  # 30-prompt EN/HI/GU domain & optional live Ollama eval
-npm run test:ai         # Live Ollama connectivity & generation test
+npm run test:all                    # Full 15-suite backend verification + stale-data + E2E
+node src/tests/domainClassifier.eval.mjs  # 30-prompt EN/HI/GU domain-classifier accuracy check
+node src/tests/langEval.mjs         # Live Ollama generation-quality eval (skips if offline)
+npm run docs:openapi                # Export OpenAPI 3.0 spec to docs/openapi.json
 
 cd ../client
-npm run build           # Production Vite PWA build
-npm run test:e2e        # Playwright 4-flow smoke suite (requires running dev/preview server)
+npm run build                       # Production Vite PWA build
+npm run test:e2e                    # Playwright 4-flow smoke suite (NOT RUN locally)
 ```
+
+## Documentation & Runbooks
+- [Complete Project Documentation](./COMPLETE_PROJECT_DOCUMENTATION.md)
+- [Audit Findings](./docs/AUDIT_FINDINGS.md)
+- [Security Upgrade Plan](./docs/SECURITY_UPGRADE_PLAN.md)
+- [AI Model Runbook](./docs/AI_MODEL_RUNBOOK.md) & [Model Licenses](./docs/MODEL_LICENSES.md)
+- [14-Day Pilot Runbook](./docs/PILOT_RUNBOOK.md)
+- [Backup & Recovery](./docs/BACKUP_RECOVERY.md)
+- [Notifications & TRAI DLT](./docs/NOTIFICATIONS.md)
+- [VPS Deployment Guide](./docs/DEPLOY_VPS.md)
+- [Performance & k6](./docs/PERFORMANCE.md)
 
 ---
 

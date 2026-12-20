@@ -1,0 +1,14 @@
+[
+  {
+    "file": "sample_shc_01.jpg",
+    "expected": {
+      "soilEC": 4.2,
+      "soilPH": 8.1,
+      "sar": 9.5,
+      "rsc": 1.2,
+      "nitrogen": 210,
+      "phosphorus": 18,
+      "potassium": 195
+    }
+  }
+]

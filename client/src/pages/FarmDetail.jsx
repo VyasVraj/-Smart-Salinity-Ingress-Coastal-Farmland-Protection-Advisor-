@@ -572,11 +572,14 @@ function ShcAndSchemesPanel({ farmId }) {
     enabled: Boolean(farmId),
   })
 
+  const [editableFields, setEditableFields] = useState(null)
+
   const handleScan = async (imageBase64 = null) => {
     setScanning(true)
     try {
       const res = await api.automation.scanShc(farmId, imageBase64 ? { imageBase64 } : { rawText: shcText })
       setScanResult(res)
+      setEditableFields({ ...(res.extracted || {}) })
     } finally {
       setScanning(false)
     }
@@ -591,21 +594,21 @@ function ShcAndSchemesPanel({ farmId }) {
   }
 
   const applyAsReading = async () => {
-    if (!scanResult?.extracted) return
-    const ex = scanResult.extracted
+    const ex = editableFields || scanResult?.extracted
+    if (!ex) return
     await api.readings.create({
       farmId,
-      soilEC: ex.soilEC ?? 2.5,
+      soilEC: ex.soilEC !== null && ex.soilEC !== '' ? Number(ex.soilEC) : 2.5,
       groundwaterEC: 1.8,
-      tds: Math.round((ex.soilEC ?? 2.5) * 640),
-      soilPH: ex.soilPH ?? 7.5,
+      tds: Math.round((ex.soilEC !== null && ex.soilEC !== '' ? Number(ex.soilEC) : 2.5) * 640),
+      soilPH: ex.soilPH !== null && ex.soilPH !== '' ? Number(ex.soilPH) : 7.5,
       moisture: 40,
       waterLevel: 5,
-      sar: ex.sar ?? undefined,
-      rsc: ex.rsc ?? undefined,
-      nitrogen: ex.nitrogen ?? undefined,
-      phosphorus: ex.phosphorus ?? undefined,
-      potassium: ex.potassium ?? undefined,
+      sar: ex.sar !== null && ex.sar !== '' ? Number(ex.sar) : undefined,
+      rsc: ex.rsc !== null && ex.rsc !== '' ? Number(ex.rsc) : undefined,
+      nitrogen: ex.nitrogen !== null && ex.nitrogen !== '' ? Number(ex.nitrogen) : undefined,
+      phosphorus: ex.phosphorus !== null && ex.phosphorus !== '' ? Number(ex.phosphorus) : undefined,
+      potassium: ex.potassium !== null && ex.potassium !== '' ? Number(ex.potassium) : undefined,
       source: 'MANUAL',
     })
     queryClient.invalidateQueries({ queryKey: ['farm', farmId] })
@@ -630,17 +633,41 @@ function ShcAndSchemesPanel({ farmId }) {
         <button className="btn-primary" onClick={() => handleScan(null)} disabled={scanning}>
           {scanning ? 'Scanning SHC...' : 'Extract Lab Parameters'}
         </button>
-        {scanResult?.extracted && (
-          <div style={{ background: 'var(--bg-elevated)', padding: '0.75rem', borderRadius: 8, fontSize: '0.78rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-            <div><strong>Confidence:</strong> {Math.round((scanResult.confidence || 0) * 100)}% ({scanResult.foundCount}/7 fields)</div>
-            <div style={{ fontFamily: 'monospace', color: 'var(--accent-cyan)' }}>
-              EC: {scanResult.extracted.soilEC ?? '—'} | pH: {scanResult.extracted.soilPH ?? '—'} | SAR: {scanResult.extracted.sar ?? '—'} | RSC: {scanResult.extracted.rsc ?? '—'}
+        {scanResult?.extracted && editableFields && (
+          <div style={{ background: 'var(--bg-elevated)', padding: '0.75rem', borderRadius: 8, fontSize: '0.78rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <div><strong>Review Extracted Values</strong> — Confidence: {Math.round((scanResult.confidence || 0) * 100)}% ({scanResult.foundCount}/7 fields)</div>
+            {scanResult.languageWarning && (
+              <div style={{ color: '#F5B942', fontSize: '0.72rem' }}>{scanResult.languageWarning}</div>
+            )}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {[
+                ['soilEC', 'Soil EC (dS/m)'],
+                ['soilPH', 'Soil pH'],
+                ['sar', 'SAR'],
+                ['rsc', 'RSC'],
+                ['nitrogen', 'N (kg/ha)'],
+                ['phosphorus', 'P (kg/ha)'],
+                ['potassium', 'K (kg/ha)'],
+              ].map(([key, label]) => {
+                const conf = scanResult.fieldConfidences?.[key] ?? (scanResult.extracted[key] !== null ? 0.9 : 0)
+                const borderCol = conf >= 0.8 ? 'rgba(69,212,131,0.45)' : 'rgba(245,185,66,0.45)'
+                return (
+                  <label key={key} style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                    <span>{label} ({Math.round(conf * 100)}%)</span>
+                    <input
+                      type="number"
+                      step="any"
+                      className="form-input"
+                      style={{ fontSize: '0.75rem', padding: '0.25rem 0.4rem', borderColor: borderCol }}
+                      value={editableFields[key] ?? ''}
+                      onChange={e => setEditableFields(prev => ({ ...prev, [key]: e.target.value === '' ? null : e.target.value }))}
+                    />
+                  </label>
+                )
+              })}
             </div>
-            <div style={{ fontFamily: 'monospace', color: 'var(--text-secondary)' }}>
-              N: {scanResult.extracted.nitrogen ?? '—'} | P: {scanResult.extracted.phosphorus ?? '—'} | K: {scanResult.extracted.potassium ?? '—'}
-            </div>
-            <button className="btn-ghost" onClick={applyAsReading} disabled={scanResult.applied}>
-              {scanResult.applied ? '✓ Applied to Farm Readings' : 'Apply Extracted Values to Farm'}
+            <button className="btn-primary" onClick={applyAsReading} disabled={scanResult.applied} style={{ justifyContent: 'center' }}>
+              {scanResult.applied ? '✓ Confirmed & Applied' : 'Confirm and apply'}
             </button>
           </div>
         )}
