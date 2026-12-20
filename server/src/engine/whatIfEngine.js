@@ -6,7 +6,7 @@
  * All outputs are clearly labeled as model simulations.
  */
 
-import { THRESHOLDS } from './riskEngine.js'
+import { THRESHOLDS, classifySoilICAR } from './riskEngine.js'
 
 // ---- Scenario definitions ----
 export const SCENARIOS = {
@@ -158,6 +158,22 @@ export function runScenario(farm, latestReading, latestRisk, scenarioId) {
   const riskChange  = currentRiskScore - simRiskScore
   const healthChange = simHealth - currentHealth
 
+  // Leaching Requirement (LR) = gwEC / (5 * soilEC - gwEC), clamped [0.05, 0.50]
+  const lrDenom = 5 * simSoilEC - simGwEC
+  const rawLR = lrDenom > 0 ? simGwEC / lrDenom : 0.50
+  const leachingRequirementFraction = Math.round(Math.max(0.05, Math.min(0.50, rawLR)) * 1000) / 1000
+  const recommendedExtraWaterPercent = Math.round(leachingRequirementFraction * 100)
+
+  const soilClass = classifySoilICAR(curSoilEC, curPH)
+  const icarReclamationMethod =
+    soilClass === 'SALINE'
+      ? 'Freshwater leaching + sub-surface drainage (do not apply gypsum alone)'
+      : soilClass === 'SODIC'
+        ? 'Gypsum amendment + organic manure (FYM)'
+        : soilClass === 'SALINE_SODIC'
+          ? 'Gypsum + freshwater leaching + sub-surface drainage'
+          : 'Routine preventive salinity monitoring'
+
   return {
     scenarioId,
     scenario: {
@@ -165,6 +181,9 @@ export function runScenario(farm, latestReading, latestRisk, scenarioId) {
       description: scenario.description,
       timeframeWeeks: scenario.timeframeWeeks,
     },
+    leachingRequirementFraction,
+    recommendedExtraWaterPercent,
+    icarReclamationMethod,
     current: {
       soilEC:          curSoilEC,
       groundwaterEC:   curGwEC,

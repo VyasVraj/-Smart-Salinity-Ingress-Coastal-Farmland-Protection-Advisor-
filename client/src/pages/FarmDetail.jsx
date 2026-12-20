@@ -11,11 +11,11 @@ import { ReadingForm } from '../components/ReadingForm.jsx'
 import { AIChatAdvisor } from '../components/AIChatAdvisor.jsx'
 import { ExplainableRiskScore } from '../components/ExplainableRiskScore.jsx'
 import { formatTime } from '../lib/utils.js'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api.js'
 import { formatSensor } from '../lib/utils.js'
 
-const TABS = ['Overview', 'Digital Twin', 'Risk Explained', 'Charts', 'AI Advisory', 'Alerts', 'Agent Activity', 'Manual Entry', 'Chat']
+const TABS = ['Overview', 'Digital Twin', 'Risk Explained', 'Charts', 'AI Advisory', 'Alerts', 'Agent Activity', 'Manual Entry', 'SHC & Subsidies', 'Chat']
 
 function riskCol(level) {
   return { LOW: 'var(--risk-low)', MEDIUM: 'var(--risk-medium)', HIGH: 'var(--risk-high)', CRITICAL: 'var(--risk-critical)' }[level] || 'var(--text-muted)'
@@ -540,6 +540,10 @@ export default function FarmDetail() {
         </div>
       )}
 
+      {tab === 'SHC & Subsidies' && (
+        <ShcAndSchemesPanel farmId={id} />
+      )}
+
       {tab === 'Chat' && (
         <div className="card" style={{ overflow: 'hidden' }}>
           <div style={{ padding: '0.875rem 1.25rem', borderBottom: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -550,6 +554,112 @@ export default function FarmDetail() {
           <AIChatAdvisor farmId={id} farmName={farm.farmName} />
         </div>
       )}
+    </div>
+  )
+}
+
+function ShcAndSchemesPanel({ farmId }) {
+  const queryClient = useQueryClient()
+  const [shcText, setShcText] = useState('Soil EC: 5.4 dS/m\npH: 8.6\nSAR: 12.4\nRSC: 2.8\nNitrogen: 180\nPhosphorus: 22\nPotassium: 240')
+  const [scanResult, setScanResult] = useState(null)
+  const [scanning, setScanning] = useState(false)
+
+  const { data: schemesData } = useQuery({
+    queryKey: ['farm-schemes', farmId],
+    queryFn: () => api.automation.schemes(farmId),
+    enabled: Boolean(farmId),
+  })
+
+  const handleScan = async (imageBase64 = null) => {
+    setScanning(true)
+    try {
+      const res = await api.automation.scanShc(farmId, imageBase64 ? { imageBase64 } : { rawText: shcText })
+      setScanResult(res)
+    } finally {
+      setScanning(false)
+    }
+  }
+
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => handleScan(String(reader.result))
+    reader.readAsDataURL(file)
+  }
+
+  const applyAsReading = async () => {
+    if (!scanResult?.extracted) return
+    const ex = scanResult.extracted
+    await api.readings.create({
+      farmId,
+      soilEC: ex.soilEC ?? 2.5,
+      groundwaterEC: 1.8,
+      tds: Math.round((ex.soilEC ?? 2.5) * 640),
+      soilPH: ex.soilPH ?? 7.5,
+      moisture: 40,
+      waterLevel: 5,
+      sar: ex.sar ?? undefined,
+      rsc: ex.rsc ?? undefined,
+      nitrogen: ex.nitrogen ?? undefined,
+      phosphorus: ex.phosphorus ?? undefined,
+      potassium: ex.potassium ?? undefined,
+      source: 'MANUAL',
+    })
+    queryClient.invalidateQueries({ queryKey: ['farm', farmId] })
+    setScanResult(prev => ({ ...prev, applied: true }))
+  }
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+        <div className="section-label" style={{ color: 'var(--accent-seafoam)' }}>SOIL HEALTH CARD (SHC) OCR SCANNER</div>
+        <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0 }}>
+          Upload a Gujarat Soil Health Card photo or paste lab text to extract EC, pH, SAR, RSC, and NPK values.
+        </p>
+        <input type="file" accept="image/*" onChange={handleFileChange} className="form-input" style={{ fontSize: '0.8rem' }} />
+        <textarea
+          className="form-input"
+          rows={4}
+          value={shcText}
+          onChange={e => setShcText(e.target.value)}
+          style={{ fontFamily: 'monospace', fontSize: '0.75rem' }}
+        />
+        <button className="btn-primary" onClick={() => handleScan(null)} disabled={scanning}>
+          {scanning ? 'Scanning SHC...' : 'Extract Lab Parameters'}
+        </button>
+        {scanResult?.extracted && (
+          <div style={{ background: 'var(--bg-elevated)', padding: '0.75rem', borderRadius: 8, fontSize: '0.78rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+            <div><strong>Confidence:</strong> {Math.round((scanResult.confidence || 0) * 100)}% ({scanResult.foundCount}/7 fields)</div>
+            <div style={{ fontFamily: 'monospace', color: 'var(--accent-cyan)' }}>
+              EC: {scanResult.extracted.soilEC ?? '—'} | pH: {scanResult.extracted.soilPH ?? '—'} | SAR: {scanResult.extracted.sar ?? '—'} | RSC: {scanResult.extracted.rsc ?? '—'}
+            </div>
+            <div style={{ fontFamily: 'monospace', color: 'var(--text-secondary)' }}>
+              N: {scanResult.extracted.nitrogen ?? '—'} | P: {scanResult.extracted.phosphorus ?? '—'} | K: {scanResult.extracted.potassium ?? '—'}
+            </div>
+            <button className="btn-ghost" onClick={applyAsReading} disabled={scanResult.applied}>
+              {scanResult.applied ? '✓ Applied to Farm Readings' : 'Apply Extracted Values to Farm'}
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+        <div className="section-label" style={{ color: '#45D483' }}>GUJARAT & CENTRAL GOVERNMENT SUBSIDY MATCHER</div>
+        {(schemesData?.schemes || []).map(sc => (
+          <div key={sc.id} style={{ background: 'var(--bg-elevated)', borderRadius: 8, padding: '0.75rem', border: '1px solid var(--border)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+              <strong style={{ fontSize: '0.82rem', color: 'var(--text-primary)' }}>{sc.name}</strong>
+              <span style={{ fontSize: '0.68rem', color: '#45D483', fontWeight: 700 }}>{sc.subsidyPercent}</span>
+            </div>
+            <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', margin: '0.35rem 0' }}>{sc.eligibilityReason}</p>
+            <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+              Docs: {(sc.requiredDocuments || []).join(', ')} ·{' '}
+              <a href={sc.portalUrl} target="_blank" rel="noreferrer" style={{ color: 'var(--accent-cyan)' }}>Portal ↗</a>
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

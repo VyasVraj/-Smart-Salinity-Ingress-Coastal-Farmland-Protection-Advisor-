@@ -35,13 +35,78 @@ const TREND_WINDOWS = {
   IMPROVING_THRESHOLD: -0.05,       // 5% decrease → improving
 }
 
+export const STANDARD_VERSION = 'BIS-IS-11624-2019+ICAR-CSSRI'
+
+/**
+ * FAO Maas-Hoffman crop salinity thresholds & yield loss slopes for coastal Gujarat
+ * { ect: threshold ECe (dS/m), slope: % yield loss per dS/m above ect }
+ */
+export const FAO_CROP_SALT_TOLERANCE = {
+  groundnut:     { crop: 'Groundnut',     ect: 3.2, slope: 29.0 },
+  rice:          { crop: 'Rice',          ect: 3.0, slope: 12.0 },
+  wheat:         { crop: 'Wheat',         ect: 6.0, slope: 7.1 },
+  cotton:        { crop: 'Cotton',        ect: 7.7, slope: 5.2 },
+  'pearl millet':{ crop: 'Pearl Millet',  ect: 4.5, slope: 10.0 },
+  bajra:         { crop: 'Bajra',         ect: 4.5, slope: 10.0 },
+  mustard:       { crop: 'Mustard',       ect: 5.0, slope: 10.0 },
+  barley:        { crop: 'Barley',        ect: 8.0, slope: 5.0 },
+  'date palm':   { crop: 'Date Palm',     ect: 4.0, slope: 3.6 },
+}
+
+/**
+ * ICAR-CSSRI 4-Class Soil Classification
+ * @param {number} soilEC
+ * @param {number} [soilPH]
+ * @param {number} [esp]
+ * @returns {'NORMAL'|'SALINE'|'SODIC'|'SALINE_SODIC'}
+ */
+export function classifySoilICAR(soilEC, soilPH = 7.0, esp) {
+  const highEC = soilEC >= 4.0
+  const highPH = (soilPH ?? 7.0) >= 8.5
+  const highESP = typeof esp === 'number' && !Number.isNaN(esp) ? esp >= 15 : false
+  const sodic = highPH || highESP
+
+  if (!highEC && !sodic) return 'NORMAL'
+  if (highEC && !sodic) return 'SALINE'
+  if (!highEC && sodic) return 'SODIC'
+  return 'SALINE_SODIC'
+}
+
+/**
+ * BIS IS 11624:2019 Irrigation Water (ECiw) Classification
+ * @param {number} groundwaterEC
+ * @returns {'C1_LOW'|'C2_MEDIUM'|'C3_HIGH'|'C4_VERY_HIGH'}
+ */
+export function classifyWaterBIS(groundwaterEC) {
+  if (groundwaterEC <= 0.25) return 'C1_LOW'
+  if (groundwaterEC <= 0.75) return 'C2_MEDIUM'
+  if (groundwaterEC <= 2.25) return 'C3_HIGH'
+  return 'C4_VERY_HIGH'
+}
+
+/**
+ * FAO Maas-Hoffman Crop-Specific Yield Loss (%)
+ * @param {number} soilEC
+ * @param {string} [cropName]
+ * @returns {number|null}
+ */
+export function calculateCropYieldLoss(soilEC, cropName) {
+  if (typeof soilEC !== 'number' || Number.isNaN(soilEC) || !cropName) return null
+  const normalized = String(cropName).toLowerCase()
+  const key = Object.keys(FAO_CROP_SALT_TOLERANCE).find(k => normalized.includes(k))
+  if (!key) return null
+  const { ect, slope } = FAO_CROP_SALT_TOLERANCE[key]
+  if (soilEC <= ect) return 0
+  return Math.min(100, Math.round((soilEC - ect) * slope * 10) / 10)
+}
+
 /**
  * Calculate individual EC risk score (0-100)
  * @param {number} value
  * @param {'soilEC'|'groundwaterEC'|'tds'} type
  * @returns {number}
  */
-function calcECScore(value, type) {
+export function calcECScore(value, type) {
   const t = THRESHOLDS[type]
   if (value <= t.LOW) return Math.round((value / t.LOW) * 25)
   if (value <= t.MEDIUM) return Math.round(25 + ((value - t.LOW) / (t.MEDIUM - t.LOW)) * 25)
@@ -54,7 +119,7 @@ function calcECScore(value, type) {
  * @param {number} score
  * @returns {'LOW'|'MEDIUM'|'HIGH'|'CRITICAL'}
  */
-function scoreToLevel(score) {
+export function scoreToLevel(score) {
   if (score < 25) return 'LOW'
   if (score < 50) return 'MEDIUM'
   if (score < 75) return 'HIGH'
@@ -67,7 +132,7 @@ function scoreToLevel(score) {
  * @param {{soilEC: number, groundwaterEC: number}} current
  * @returns {{ trend: string, changePercent: number }}
  */
-function calcTrend(history, current) {
+export function calcTrend(history, current) {
   if (!history || history.length < 2) {
     return { trend: 'STABLE', changePercent: 0 }
   }
@@ -147,7 +212,7 @@ function buildReasoning(riskScore, riskLevel, trend, reading) {
  * @param {Array} history - recent historical readings (latest last)
  * @returns {{ riskLevel, riskScore, trend, trendChangePercent, severity, triggerAgents, reasoningSummary }}
  */
-export function calculateRisk(reading, history = []) {
+export function calculateRisk(reading, history = [], farmContext = {}) {
   const hasMissing =
     typeof reading?.soilEC !== 'number' || Number.isNaN(reading.soilEC) ||
     typeof reading?.groundwaterEC !== 'number' || Number.isNaN(reading.groundwaterEC) ||
@@ -162,7 +227,11 @@ export function calculateRisk(reading, history = []) {
       severity: 'LOW',
       triggerAgents: false,
       dataConfidence: 'INSUFFICIENT_DATA',
-      provisionalRuleVersion: '2026.1-provisional',
+      standardVersion: STANDARD_VERSION,
+      soilClassICAR: null,
+      waterClassBIS: null,
+      bisFlags: [],
+      estimatedYieldLossPercent: null,
       reasoningSummary: 'Insufficient sensor measurements (soilEC, groundwaterEC, or tds missing) to compute a deterministic risk score.',
     }
   }
@@ -172,8 +241,54 @@ export function calculateRisk(reading, history = []) {
   const tdsScore = calcECScore(reading.tds, 'tds')
 
   // Weighted composite (soil EC is most important indicator)
-  const riskScore = Math.round(soilScore * 0.45 + gwScore * 0.35 + tdsScore * 0.20)
-  const riskLevel = scoreToLevel(riskScore)
+  let riskScore = Math.round(soilScore * 0.45 + gwScore * 0.35 + tdsScore * 0.20)
+  const bisFlags = []
+
+  // BIS IS 11624:2019 Note (b) Shallow Water Table Penalty (<= 1.5 m)
+  if (typeof reading.waterLevel === 'number' && !Number.isNaN(reading.waterLevel) && reading.waterLevel <= 1.5) {
+    bisFlags.push('BIS_SHALLOW_WATER_TABLE_PENALTY')
+    riskScore = Math.min(100, riskScore + 10)
+  }
+
+  // BIS IS 11624:2019 Fine-Textured Clay Soil Limit (>30% clay tolerates lower ECiw & RSC)
+  if (
+    String(farmContext?.soilTexture || '').toUpperCase() === 'FINE' &&
+    (reading.groundwaterEC > 2.25 || (typeof farmContext?.rsc === 'number' && farmContext.rsc > 2.5))
+  ) {
+    bisFlags.push('BIS_FINE_TEXTURE_TIGHTENED_LIMIT')
+    riskScore = Math.min(100, riskScore + 5)
+  }
+
+  let riskLevel = scoreToLevel(riskScore)
+
+  // BIS IS 11624:2019 Note (a) Seasonal Cap (ECiw >= 4.0 dS/m)
+  if (reading.groundwaterEC >= 4.0) {
+    bisFlags.push('BIS_RABI_ONLY_RESTRICTION')
+    const season = String(farmContext?.season || '').toUpperCase()
+    if (season === 'SUMMER' || season === 'KHARIF') {
+      const tiers = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']
+      const idx = tiers.indexOf(riskLevel)
+      const escalated = tiers[Math.min(tiers.length - 1, Math.max(2, idx + 1))]
+      riskLevel = escalated
+    }
+  }
+
+  // Optional water chemistry checks (SAR, RSC, Chloride)
+  if (typeof farmContext?.sar === 'number' && farmContext.sar > 10) {
+    bisFlags.push('HIGH_SAR')
+  }
+  if (typeof farmContext?.rsc === 'number') {
+    if (farmContext.rsc > 2.5) bisFlags.push('UNSUITABLE_ALKALI_RSC')
+    else if (farmContext.rsc >= 1.25) bisFlags.push('MARGINAL_RSC')
+  }
+  if (typeof farmContext?.chloride === 'number') {
+    if (farmContext.chloride > 350) bisFlags.push('SEVERE_CHLORIDE_TOXICITY')
+    else if (farmContext.chloride > 75) bisFlags.push('CHLORIDE_TOXICITY')
+  }
+
+  const soilClassICAR = classifySoilICAR(reading.soilEC, reading.soilPH, farmContext?.esp)
+  const waterClassBIS = classifyWaterBIS(reading.groundwaterEC)
+  const estimatedYieldLossPercent = calculateCropYieldLoss(reading.soilEC, farmContext?.currentCrop)
 
   const { trend, changePercent } = calcTrend(history, reading)
 
@@ -188,11 +303,14 @@ export function calculateRisk(reading, history = []) {
     : 'HIGH'
 
   let reasoningSummary = buildReasoning(riskScore, riskLevel, trend, reading)
+  if (bisFlags.length > 0) {
+    reasoningSummary += ` [BIS IS 11624: ${bisFlags.join(', ')}]`
+  }
   if (dataConfidence === 'LOW_DATA_CONFIDENCE') {
     reasoningSummary += ` [Data Quality Notice: ${qStatus}]`
   }
   if (reading.isTdsDerived) {
-    reasoningSummary += ' [Note: TDS derived from EC — provisional rule 2026.1]'
+    reasoningSummary += ` [Note: TDS derived from EC — ${STANDARD_VERSION}]`
   }
 
   return {
@@ -203,7 +321,11 @@ export function calculateRisk(reading, history = []) {
     severity,
     triggerAgents,
     dataConfidence,
-    provisionalRuleVersion: '2026.1-provisional',
+    standardVersion: STANDARD_VERSION,
+    soilClassICAR,
+    waterClassBIS,
+    bisFlags,
+    estimatedYieldLossPercent,
     reasoningSummary,
   }
 }

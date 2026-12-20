@@ -293,3 +293,152 @@ export async function ingestDeviceTelemetry({ deviceId, apiKey, skipApiKeyCheck 
     riskAssessment: result.riskAssessment,
   }
 }
+
+/**
+ * Anti-False-Trigger Verification Gate before any FULL_AUTO actuation.
+ * Returns { passed: boolean, downgradeToApprove: boolean, flags: string[] }.
+ */
+export function verifyForAutonomousActuation(reading, recentReadings = [], calibration = null) {
+  const flags = []
+  if (!reading) {
+    return { passed: false, downgradeToApprove: true, flags: ['MISSING_READING'] }
+  }
+
+  // 1. Calibration / Quality Gate
+  const qStatus = reading.qualityStatus || 'VALID'
+  if (['INVALID', 'UNCALIBRATED', 'STALE', 'SUSPECT'].includes(qStatus)) {
+    flags.push(`QUALITY_${qStatus}`)
+  }
+  if (calibration) {
+    if (calibration.result === 'FAIL') flags.push('CALIBRATION_FAILED')
+    if (calibration.nextReviewAt && new Date(calibration.nextReviewAt).getTime() < Date.now()) {
+      flags.push('CALIBRATION_EXPIRED')
+    }
+  }
+
+  // 2. TDS / EC Ratio Consistency ([500, 800] ppm per dS/m)
+  const refEC = reading.groundwaterEC > 0.5 ? reading.groundwaterEC : reading.soilEC
+  if (refEC > 0.5 && reading.tds > 0) {
+    const ratio = reading.tds / refEC
+    if (ratio < 500 || ratio > 800) {
+      flags.push('SENSOR_TDS_EC_MISMATCH')
+    }
+  }
+
+  // 3. Flatline Detection (last 6 consecutive readings identical soilEC & groundwaterEC)
+  const combined = [...recentReadings.filter(r => r.id !== reading.id), reading]
+  const lastSix = combined.slice(-6)
+  if (lastSix.length >= 6) {
+    const firstSoil = lastSix[0].soilEC
+    const firstGw = lastSix[0].groundwaterEC
+    const allIdentical = lastSix.every(r => r.soilEC === firstSoil && r.groundwaterEC === firstGw)
+    if (allIdentical) {
+      flags.push('SENSOR_FLATLINE_SUSPECT')
+    }
+  }
+
+  // 4. 2-of-2 Confirmation (prevent single-spike false actuation)
+  const prior = recentReadings.filter(r => r.id !== reading.id).slice(-1)[0]
+  const isCurrentHigh = reading.groundwaterEC >= 2.25 || reading.soilEC >= 4.0
+  const isPriorHigh = prior && (prior.groundwaterEC >= 2.25 || prior.soilEC >= 4.0)
+  if (isCurrentHigh && !isPriorHigh) {
+    flags.push('SINGLE_SPIKE_UNCONFIRMED')
+  }
+
+  const passed = flags.length === 0
+  return {
+    passed,
+    downgradeToApprove: !passed,
+    flags,
+  }
+}
+
+/**
+ * Predictive Sensor Maintenance & Calibration Health Evaluator
+ * Checks battery < 20%, RSSI < -105 dBm, TDS/EC drift, flatline, and calibration due within 7 days.
+ */
+export function evaluateSensorHealth(device, reading, recentReadings = [], calibration = null) {
+  const issues = []
+  const devId = device?.deviceId || reading?.deviceId || 'unknown-node'
+
+  const battery = device?.batteryLevel ?? reading?.batteryLevel
+  if (typeof battery === 'number' && battery < 20) {
+    issues.push({
+      deviceId: devId,
+      issueType: 'BATTERY_LOW',
+      severity: battery < 10 ? 'CRITICAL' : 'HIGH',
+      checklist: [
+        `Replace or recharge LiFePO4 battery pack (current: ${battery}%)`,
+        'Check solar panel MPPT charge controller terminals for salt corrosion',
+      ],
+    })
+  }
+
+  const rssi = device?.signalRssi ?? reading?.signalRssi
+  if (typeof rssi === 'number' && rssi < -105) {
+    issues.push({
+      deviceId: devId,
+      issueType: 'RSSI_WEAK',
+      severity: 'MEDIUM',
+      checklist: [
+        `Inspect LoRa/Wi-Fi antenna alignment (RSSI: ${rssi} dBm)`,
+        'Elevate mast above crop canopy and check coaxial connector seal',
+      ],
+    })
+  }
+
+  if (reading) {
+    const refEC = reading.groundwaterEC > 0.5 ? reading.groundwaterEC : reading.soilEC
+    if (refEC > 0.5 && reading.tds > 0) {
+      const ratio = reading.tds / refEC
+      if (ratio < 500 || ratio > 800) {
+        issues.push({
+          deviceId: devId,
+          issueType: 'TDS_EC_DRIFT',
+          severity: 'HIGH',
+          checklist: [
+            `TDS/EC ratio (${Math.round(ratio)}) drifted outside 500–800 ppm/(dS/m)`,
+            'Clean platinum/graphite EC electrodes with distilled water & mild vinegar',
+            'Re-calibrate against 1.413 dS/m (1413 µS/cm) KCl standard solution',
+          ],
+        })
+      }
+    }
+
+    const combined = [...recentReadings.filter(r => r.id !== reading.id), reading].slice(-6)
+    if (combined.length >= 6) {
+      const firstSoil = combined[0].soilEC
+      const firstGw = combined[0].groundwaterEC
+      if (combined.every(r => r.soilEC === firstSoil && r.groundwaterEC === firstGw)) {
+        issues.push({
+          deviceId: devId,
+          issueType: 'FLATLINE',
+          severity: 'HIGH',
+          checklist: [
+            '6 consecutive identical readings detected — check RS485/Modbus probe wiring',
+            'Verify probe is submerged in moist root zone / piezometer well',
+          ],
+        })
+      }
+    }
+  }
+
+  if (calibration?.nextReviewAt) {
+    const daysLeft = (new Date(calibration.nextReviewAt).getTime() - Date.now()) / 86400000
+    if (daysLeft <= 7) {
+      issues.push({
+        deviceId: devId,
+        issueType: 'CALIBRATION_DUE',
+        severity: daysLeft < 0 ? 'HIGH' : 'MEDIUM',
+        checklist: [
+          daysLeft < 0
+            ? `Calibration expired ${Math.abs(Math.round(daysLeft))} day(s) ago`
+            : `Calibration due within ${Math.max(0, Math.round(daysLeft))} day(s)`,
+          'Perform 2-point pH (4.0 / 7.0) and EC (1.413 / 12.88 dS/m) calibration',
+        ],
+      })
+    }
+  }
+
+  return issues
+}

@@ -21,6 +21,7 @@ import { analyticsRoutes } from './routes/analytics.routes.js'
 import { authRoutes } from './routes/auth.routes.js'
 import { iotRoutes } from './routes/iot.routes.js'
 import { demoRoutes, ensureDemoVirtualDevices } from './routes/demo.routes.js'
+import { automationRoutes } from './routes/automation.routes.js'
 import { startMqttAdapter, stopMqttAdapter } from './iot/mqttAdapter.js'
 import { rateLimit } from './security/rateLimiter.js'
 import { verifyToken, canAccessFarm } from './auth/authService.js'
@@ -77,6 +78,7 @@ await fastify.register(chatRoutes)
 await fastify.register(analyticsRoutes)
 await fastify.register(iotRoutes)
 await fastify.register(demoRoutes)
+await fastify.register(automationRoutes)
 await ensureDemoVirtualDevices().catch((e) => fastify.log.warn(`[Demo] Virtual device ensure skipped: ${e.message}`))
 
 fastify.get('/api/health', async () => {

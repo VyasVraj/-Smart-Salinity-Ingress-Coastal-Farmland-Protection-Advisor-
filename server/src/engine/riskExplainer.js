@@ -52,6 +52,36 @@ export function explainRisk(reading, history = [], riskResult) {
     explanation: tdsLabel(reading.tds),
   })
 
+  // ---- BIS IS 11624:2019 deterministic penalties ----
+  const bisFlags = Array.isArray(riskResult?.bisFlags) ? riskResult.bisFlags : []
+  let bisPenaltyTotal = 0
+
+  if (bisFlags.includes('BIS_SHALLOW_WATER_TABLE_PENALTY')) {
+    bisPenaltyTotal += 10
+    factors.push({
+      factor: 'Shallow Water Table (BIS Note b)',
+      value: `${reading.waterLevel} m`,
+      threshold: 'Safe > 1.5 m',
+      contribution: 10,
+      isQualitativeModifier: false,
+      direction: 'negative',
+      explanation: 'Water table <= 1.5 m increases capillary salt rise (+10 BIS penalty).',
+    })
+  }
+
+  if (bisFlags.includes('BIS_FINE_TEXTURE_TIGHTENED_LIMIT')) {
+    bisPenaltyTotal += 5
+    factors.push({
+      factor: 'Fine Clay Texture (BIS IS 11624)',
+      value: 'FINE',
+      threshold: 'ECiw <= 2.25 dS/m',
+      contribution: 5,
+      isQualitativeModifier: false,
+      direction: 'negative',
+      explanation: 'Fine-textured clay soil tightens permissible ECiw/RSC limits (+5 BIS penalty).',
+    })
+  }
+
   // ---- Trend modifier (qualitative, does not alter deterministic weighted EC score) ----
   const trendDirection =
     riskResult.trend === 'RAPIDLY_WORSENING' || riskResult.trend === 'WORSENING'
@@ -104,6 +134,7 @@ export function explainRisk(reading, history = [], riskResult) {
       soilECContrib: soilContrib,
       gwECContrib:   gwContrib,
       tdsContrib,
+      bisPenaltyTotal,
       trendContrib:  0,
       phContrib:     0,
       total: riskResult.riskScore,

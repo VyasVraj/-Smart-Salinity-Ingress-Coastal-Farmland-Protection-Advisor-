@@ -233,6 +233,7 @@ export function AddFarmModal({ isOpen, onClose, onSuccess }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (createFarm.isPending || submitSuccess) return
     setSubmitError(null)
 
     // Mark all fields touched

@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Waves, MapPin, AlertTriangle, Plus, GitBranch, TrendingUp,
   FlaskConical, Map, ChevronRight, Activity, CheckCircle,
   AlertCircle, XCircle, Heart, Cpu, Radio, Zap, Eye, Shield,
-  Leaf, Droplets, BarChart2, ArrowUpRight
+  Leaf, Droplets, BarChart2, ArrowUpRight, IndianRupee, FileDown, Wrench
 } from 'lucide-react'
 import { useFarms } from '../hooks/useFarm.js'
 import { AddFarmModal } from '../components/AddFarmModal.jsx'
@@ -566,6 +566,7 @@ function AgentPipeline({ farms }) {
 
 export default function Dashboard() {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const { data: farms = [], isLoading } = useFarms()
   const [addOpen, setAddOpen]           = useState(false)
   const [selectedFarmId, setSelectedFarmId] = useState(null)
@@ -602,6 +603,30 @@ export default function Dashboard() {
   const insightFarmId = selectedFarmId || mostCritical?.id || farms[0]?.id
   const insightFarm = farms.find(f => f.id === insightFarmId) || null
 
+  const { data: economicsData } = useQuery({
+    queryKey: ['farm-economics', insightFarmId],
+    queryFn: () => api.automation.economics(insightFarmId),
+    enabled: Boolean(insightFarmId),
+    retry: false,
+  })
+
+  const { data: plumeData } = useQuery({
+    queryKey: ['farm-plume-alerts', insightFarmId],
+    queryFn: () => api.automation.plumeAlerts(insightFarmId),
+    enabled: Boolean(insightFarmId),
+    retry: false,
+  })
+
+  const { data: sensorHealthData } = useQuery({
+    queryKey: ['farm-sensor-health', insightFarmId],
+    queryFn: () => api.automation.sensorHealth(insightFarmId),
+    enabled: Boolean(insightFarmId),
+    retry: false,
+  })
+
+  const plumeAlerts = plumeData?.alerts || []
+  const sensorAlerts = sensorHealthData?.alerts || []
+
   return (
     <div
       style={{
@@ -631,11 +656,49 @@ export default function Dashboard() {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', flexWrap: 'wrap' }}>
           <LiveBadge />
+          {insightFarmId && (
+            <a
+              href={api.automation.auditPdfUrl(insightFarmId)}
+              target="_blank"
+              rel="noreferrer"
+              className="btn-ghost"
+              style={{ gap: '0.375rem', fontSize: '0.8125rem', display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}
+            >
+              <FileDown size={14} /> Download PMFBY Audit PDF
+            </a>
+          )}
           <button className="btn-primary" style={{ gap: '0.375rem', fontSize: '0.8125rem' }} onClick={() => setAddOpen(true)}>
             <Plus size={14} /> Add Farm
           </button>
         </div>
       </div>
+
+      {/* ── Regional Saline Plume Early Warning Banner ─────────────────────── */}
+      {plumeAlerts.length > 0 && (
+        <div style={{ marginBottom: '0.875rem', padding: '0.75rem 1rem', borderRadius: 10, background: 'rgba(255,45,120,0.1)', border: '1px solid rgba(255,45,120,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#FF2D78', fontSize: '0.8125rem', fontWeight: 600 }}>
+            <AlertTriangle size={16} />
+            <span>
+              REGIONAL SALINE PLUME WARNING: Upstream farm {plumeAlerts[0].sourceFarm?.farmName || 'nearby'} recorded {plumeAlerts[0].sourceECiw} dS/m ({plumeAlerts[0].distanceKm} km away · ETA {plumeAlerts[0].etaMinutes} min).
+            </span>
+          </div>
+          <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center' }}>
+            <button
+              className="btn-ghost"
+              style={{ fontSize: '0.75rem', borderColor: 'rgba(255,45,120,0.4)', color: '#FF2D78' }}
+              onClick={async () => {
+                await api.automation.acknowledgePlumeAlert(plumeAlerts[0].id)
+                queryClient.invalidateQueries({ queryKey: ['farm-plume-alerts', insightFarmId] })
+              }}
+            >
+              Acknowledge
+            </button>
+            <button className="btn-ghost" style={{ fontSize: '0.75rem' }} onClick={() => navigate('/simulator')}>
+              Inspect Actuators
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ── Situation Hero ──────────────────────────────────────────────────── */}
       {!isLoading && (
@@ -749,6 +812,69 @@ export default function Dashboard() {
         </div>
       )}
 
+      {/* ── Live Economic Impact (₹) & Predictive Sensor Health ─────────────── */}
+      {insightFarmId && (economicsData || sensorAlerts.length > 0) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 mb-4">
+          {economicsData && (
+            <div className="card" style={{ padding: '0.875rem 1rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', color: '#45D483', fontWeight: 700, fontSize: '0.75rem', letterSpacing: '0.06em' }}>
+                  <IndianRupee size={14} /> LIVE ECONOMIC IMPACT (₹) — {economicsData.crop?.toUpperCase()}
+                </div>
+                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: economicsData.roiPercent >= 0 ? '#45D483' : '#F5B942' }}>
+                  ROI: {economicsData.roiPercent}%
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-2" style={{ fontSize: '0.78rem' }}>
+                <div style={{ background: 'var(--bg-elevated)', padding: '0.5rem', borderRadius: 8 }}>
+                  <div style={{ color: 'var(--text-muted)', fontSize: '0.68rem' }}>Risk Loss Prevented</div>
+                  <div style={{ fontWeight: 700, color: '#45D483' }}>₹{economicsData.estimatedSavingsINR?.toLocaleString('en-IN')}</div>
+                </div>
+                <div style={{ background: 'var(--bg-elevated)', padding: '0.5rem', borderRadius: 8 }}>
+                  <div style={{ color: 'var(--text-muted)', fontSize: '0.68rem' }}>Potential Crop Loss</div>
+                  <div style={{ fontWeight: 700, color: '#FF554D' }}>₹{economicsData.potentialLossINR?.toLocaleString('en-IN')}</div>
+                </div>
+                <div style={{ background: 'var(--bg-elevated)', padding: '0.5rem', borderRadius: 8 }}>
+                  <div style={{ color: 'var(--text-muted)', fontSize: '0.68rem' }}>Net Reclamation Benefit</div>
+                  <div style={{ fontWeight: 700, color: '#20D9C5' }}>₹{economicsData.netBenefitINR?.toLocaleString('en-IN')}</div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="card" style={{ padding: '0.875rem 1rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', color: '#F5B942', fontWeight: 700, fontSize: '0.75rem', letterSpacing: '0.06em', marginBottom: '0.5rem' }}>
+              <Wrench size={14} /> PREDICTIVE SENSOR MAINTENANCE & CALIBRATION
+            </div>
+            {sensorAlerts.length === 0 ? (
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                All field probes nominal — battery, RSSI, and TDS/EC ratio within calibration bounds.
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.75rem' }}>
+                {sensorAlerts.slice(0, 2).map(a => (
+                  <div key={a.id} style={{ background: 'var(--bg-elevated)', padding: '0.45rem 0.6rem', borderRadius: 7, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                    <div>
+                      <strong style={{ color: '#F5B942' }}>{a.issueType}</strong> ({a.deviceId}) — {(a.checklist || [])[0] || 'Inspect probe'}
+                    </div>
+                    <button
+                      className="btn-ghost"
+                      style={{ fontSize: '0.68rem', padding: '0.2rem 0.45rem', flexShrink: 0 }}
+                      onClick={async () => {
+                        await api.automation.resolveSensorHealthAlert(a.id)
+                        queryClient.invalidateQueries({ queryKey: ['farm-sensor-health', insightFarmId] })
+                      }}
+                    >
+                      Mark Resolved
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* ── Agent Pipeline ──────────────────────────────────────────────────── */}
       <AgentPipeline farms={farms} />
 
@@ -770,7 +896,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      {addOpen && <AddFarmModal onClose={() => setAddOpen(false)} />}
+      <AddFarmModal isOpen={addOpen} onClose={() => setAddOpen(false)} />
     </div>
   )
 }

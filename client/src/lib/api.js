@@ -324,5 +324,24 @@ export const api = {
     setVirtualDeviceStatus: (data) => request('/demo/virtual-device-status', { method: 'POST', body: JSON.stringify(data) }),
   },
 
+  automation: {
+    getActuators:    (farmId)               => request(`/farms/${farmId}/actuators`),
+    setAutonomyMode: (farmId, autonomyMode) => request(`/farms/${farmId}/autonomy-mode`, { method: 'PUT', body: JSON.stringify({ autonomyMode }) }),
+    setOverride:     (actuatorId, data)     => request(`/actuators/${actuatorId}/override`, { method: 'PUT', body: JSON.stringify(data) }),
+    approveAction:   (executionId)          => request(`/actions/${executionId}/approve`, { method: 'POST', body: '{}' }),
+    rejectAction:    (executionId)          => request(`/actions/${executionId}/reject`, { method: 'POST', body: '{}' }),
+    economics:       (farmId)               => request(`/farms/${farmId}/economics`),
+    schemes:         (farmId)               => request(`/farms/${farmId}/schemes`),
+    plumeAlerts:     (farmId)               => request(`/farms/${farmId}/plume-alerts`),
+    sensorHealth:    (farmId)               => request(`/farms/${farmId}/sensor-health`),
+    scanShc:         (farmId, data)         => request(`/farms/${farmId}/scan-shc`, { method: 'POST', body: JSON.stringify(data) }),
+    auditPdfUrl:     (farmId)               => `${import.meta.env.VITE_API_URL || ''}/api/farms/${farmId}/audit-report.pdf`,
+    acknowledgePlumeAlert: (id)             => request(`/plume-alerts/${id}/acknowledge`, { method: 'PUT', body: '{}' }),
+    resolveSensorHealthAlert: (id)          => request(`/sensor-health/${id}/resolve`, { method: 'PUT', body: '{}' }),
+    getAutomationRules: (farmId)            => request(`/farms/${farmId}/rules`),
+    createAutomationRule: (farmId, payload) => request(`/farms/${farmId}/rules`, { method: 'POST', body: JSON.stringify(payload) }),
+    deleteAutomationRule: (farmId, ruleId)  => request(`/farms/${farmId}/rules/${ruleId}`, { method: 'DELETE' }),
+  },
+
   health: () => withFallback(() => request('/health'), () => ({ status: 'demo', aiConfigured: false, environment: 'demo' })),
 }

@@ -51,6 +51,21 @@ const demoFarms = [
     latitude: 22.8329,
     longitude: 69.3534,
   },
+  {
+    farmName: 'Bhavnagar Inland Neighbor — D',
+    farmerName: 'Rameshbhai Patel',
+    district: 'Bhavnagar',
+    location: 'Ghogha Road Inland Belt, Bhavnagar',
+    landArea: 3.5,
+    currentCrop: 'Groundnut',
+    soilType: 'Clay Loam',
+    soilTexture: 'FINE',
+    season: 'KHARIF',
+    irrigationSource: 'Canal + Borewell',
+    autonomyMode: 'APPROVE_TO_ACT',
+    latitude: 21.7820,
+    longitude: 72.1680,
+  },
 ]
 
 /**
@@ -146,7 +161,7 @@ async function main() {
   console.log('✓ Created demo user')
 
   // Create farms
-  const patterns = ['stable', 'worsening', 'critical']
+  const patterns = ['stable', 'worsening', 'critical', 'stable']
   const createdFarms = []
 
   for (let i = 0; i < demoFarms.length; i++) {
@@ -257,6 +272,51 @@ async function main() {
         },
       })
     }
+
+    // Seed 3 FieldZones (COASTAL_EDGE, CENTER, INLAND) and full Closed-Loop Actuators
+    const coastalZone = await prisma.fieldZone.create({
+      data: {
+        farmId: farm.id,
+        name: 'Coastal Edge Zone',
+        zoneType: 'COASTAL_EDGE',
+        areaHectares: Math.round((farm.landArea * 0.30) * 10) / 10,
+        cropMinMoisture: 32,
+      },
+    })
+    const centerZone = await prisma.fieldZone.create({
+      data: {
+        farmId: farm.id,
+        name: 'Center Crop Plot',
+        zoneType: 'CENTER',
+        areaHectares: Math.round((farm.landArea * 0.45) * 10) / 10,
+        cropMinMoisture: 30,
+      },
+    })
+    const inlandZone = await prisma.fieldZone.create({
+      data: {
+        farmId: farm.id,
+        name: 'Inland Buffer Zone',
+        zoneType: 'INLAND',
+        areaHectares: Math.round((farm.landArea * 0.25) * 10) / 10,
+        cropMinMoisture: 28,
+      },
+    })
+
+    await prisma.actuator.createMany({
+      data: [
+        { farmId: farm.id, zoneId: coastalZone.id, name: 'Borewell Pump', type: 'BOREWELL_PUMP', state: 'ON' },
+        { farmId: farm.id, zoneId: coastalZone.id, name: 'Intake Sluice Valve', type: 'INTAKE_SLUICE_VALVE', state: 'OPEN' },
+        { farmId: farm.id, zoneId: coastalZone.id, name: 'Coastal Edge Solenoid', type: 'ZONE_SOLENOID_VALVE', state: 'OPEN' },
+        { farmId: farm.id, zoneId: centerZone.id, name: 'Center Zone Solenoid', type: 'ZONE_SOLENOID_VALVE', state: 'OPEN' },
+        { farmId: farm.id, zoneId: centerZone.id, name: 'SSD Drainage Gate', type: 'SSD_DRAINAGE_GATE', state: 'CLOSED' },
+        { farmId: farm.id, zoneId: centerZone.id, name: 'SSD Sump Pump', type: 'SSD_SUMP_PUMP', state: 'OFF' },
+        { farmId: farm.id, zoneId: inlandZone.id, name: 'Freshwater Pond Valve', type: 'FRESHWATER_POND_VALVE', state: 'CLOSED' },
+        { farmId: farm.id, zoneId: centerZone.id, name: 'Leaching Valve', type: 'LEACHING_VALVE', state: 'CLOSED' },
+        { farmId: farm.id, zoneId: inlandZone.id, name: 'Blending Mixer Valve', type: 'BLENDING_MIXER_VALVE', state: 'CLOSED', blendRatioFresh: 0.5 },
+        { farmId: farm.id, zoneId: centerZone.id, name: 'Gypsum Bypass Valve', type: 'GYPSUM_BYPASS_VALVE', state: 'CLOSED' },
+        { farmId: farm.id, zoneId: inlandZone.id, name: 'Rainwater Inlet Gate', type: 'RAINWATER_INLET_GATE', state: 'CLOSED' },
+      ],
+    })
 
     console.log(`✓ Seeded readings and data for ${farm.farmName}`)
   }

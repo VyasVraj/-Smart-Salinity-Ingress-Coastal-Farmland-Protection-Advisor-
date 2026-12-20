@@ -84,6 +84,8 @@ export default function HeatmapPage() {
   const [selectedFarm, setSelectedFarm] = useState(null)
   const [filterDistrict, setFilterDistrict] = useState('all')
   const [filterRisk, setFilterRisk] = useState('all')
+  const [satLayer, setSatLayer] = useState('NONE') // 'NONE' | 'NDSI' | 'NDVI'
+  const sentinelUrl = import.meta.env.VITE_SENTINEL_WMS_URL || ''
 
   const { data, isLoading } = useQuery({
     queryKey: ['map-risk'],
@@ -176,6 +178,26 @@ export default function HeatmapPage() {
             <X size={12} /> Clear
           </button>
         )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginLeft: 'auto', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Satellite Layer:</span>
+          {['NONE', 'NDSI', 'NDVI'].map(mode => (
+            <button
+              key={mode}
+              type="button"
+              onClick={() => setSatLayer(mode)}
+              className="btn-ghost"
+              style={{
+                fontSize: '0.72rem',
+                padding: '0.25rem 0.55rem',
+                borderColor: satLayer === mode ? 'var(--accent-seafoam)' : 'var(--border)',
+                background: satLayer === mode ? 'rgba(45,212,191,0.12)' : 'transparent',
+                color: satLayer === mode ? 'var(--accent-seafoam)' : 'var(--text-secondary)',
+              }}
+            >
+              {mode === 'NONE' ? 'Off' : mode === 'NDSI' ? 'NDSI (Salinity)' : 'NDVI (Crop Stress)'}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Main Content: 60% Map / 40% Right Panels */}
@@ -194,7 +216,26 @@ export default function HeatmapPage() {
             </div>
           </div>
 
-          <div className="flex-1 min-h-[380px]" style={{ borderRadius: 10, overflow: 'hidden' }}>
+          <div className="flex-1 min-h-[380px]" style={{ borderRadius: 10, overflow: 'hidden', position: 'relative' }}>
+            {satLayer !== 'NONE' && (
+              <div style={{
+                position: 'absolute', top: 10, right: 10, zIndex: 500, pointerEvents: 'none',
+                background: 'rgba(9,26,21,0.88)', border: '1px solid rgba(45,212,191,0.35)',
+                borderRadius: 8, padding: '0.35rem 0.6rem', fontSize: '0.7rem', color: '#20D9C5',
+              }}>
+                {sentinelUrl
+                  ? `Sentinel-2 WMS: ${satLayer} Active`
+                  : `Simulated Zonal ${satLayer} Overlay (Offline Demo)`}
+              </div>
+            )}
+            {satLayer !== 'NONE' && (
+              <div style={{
+                position: 'absolute', inset: 0, zIndex: 400, pointerEvents: 'none',
+                background: satLayer === 'NDSI'
+                  ? 'radial-gradient(circle at 35% 55%, rgba(255,45,120,0.22), rgba(245,185,66,0.12) 45%, transparent 75%)'
+                  : 'radial-gradient(circle at 55% 45%, rgba(69,212,131,0.22), rgba(245,185,66,0.14) 50%, transparent 78%)',
+              }} />
+            )}
             {isLoading ? (
               <div className="skeleton" style={{ height: '100%', minHeight: 380, borderRadius: 10 }} />
             ) : (

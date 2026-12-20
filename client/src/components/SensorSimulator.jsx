@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Play, Pause, Square, RotateCcw, Cpu } from 'lucide-react'
+import { Play, Pause, Square, RotateCcw, Cpu, Power, ShieldAlert, CheckCircle2, XCircle, Lock, Unlock } from 'lucide-react'
 import { api } from '../lib/api.js'
+import { socket } from '../lib/socket.js'
 
 const SCENARIOS = {
   stable: {
@@ -86,6 +87,34 @@ const SCENARIOS = {
     delta: { soilEC: -0.55, groundwaterEC: -0.45, tds: -250 },
     min: { soilEC: 0.8, groundwaterEC: 0.5, tds: 300 },
   },
+  dry_run: {
+    label: '🛑 Dry-Run Pump Fault',
+    description: 'Simulates zero flow (0 L/min) while Borewell Pump is ON',
+    base: { soilEC: 2.8, groundwaterEC: 1.8, tds: 1150, soilPH: 7.1, moisture: 34, waterLevel: 5.5 },
+    delta: { soilEC: 0.05, groundwaterEC: 0.02, tds: 15 },
+    extra: { flowRateLpm: 0, linePressureBar: 0.1 },
+  },
+  tidal_surge: {
+    label: '🌊 Tidal Canal Surge (+25%)',
+    description: 'Rapid >20% coastal ECiw jump triggering pond switchover',
+    base: { soilEC: 4.2, groundwaterEC: 5.8, tds: 3700, soilPH: 7.7, moisture: 32, waterLevel: 3.4 },
+    delta: { soilEC: 0.45, groundwaterEC: 0.85, tds: 540 },
+    max: { soilEC: 10.5, groundwaterEC: 9.8, tds: 6200 },
+  },
+  waterlogged: {
+    label: '💧 Waterlogged Saline Soil',
+    description: 'Shallow water table <= 1.5m triggering SSD drainage & sump',
+    base: { soilEC: 6.8, groundwaterEC: 3.6, tds: 2300, soilPH: 7.6, moisture: 68, waterLevel: 1.1 },
+    delta: { soilEC: 0.25, groundwaterEC: 0.15, tds: 100 },
+    extra: { sumpEC: 5.5, drainedVolumeLiters: 1200 },
+  },
+  sodic_ph: {
+    label: '🧪 Sodic pH > 8.5',
+    description: 'High pH / RSC sodic hazard triggering Gypsum Bypass Valve',
+    base: { soilEC: 3.4, groundwaterEC: 2.2, tds: 1400, soilPH: 8.9, moisture: 36, waterLevel: 4.8 },
+    delta: { soilEC: 0.1, groundwaterEC: 0.05, tds: 40 },
+    extra: { rsc: 3.2 },
+  },
 }
 
 export function SensorSimulator({ farms = [] }) {
@@ -114,6 +143,33 @@ export function SensorSimulator({ farms = [] }) {
     queryFn: () => (farmId ? api.iot.farmDevices(farmId) : []),
     enabled: Boolean(farmId),
   })
+  const { data: automationData } = useQuery({
+    queryKey: ['farm-actuators', farmId],
+    queryFn: () => (farmId ? api.automation.getActuators(farmId) : null),
+    enabled: Boolean(farmId),
+  })
+  const { data: rulesData } = useQuery({
+    queryKey: ['farm-rules', farmId],
+    queryFn: () => (farmId ? api.automation.getAutomationRules(farmId) : { rules: [] }),
+    enabled: Boolean(farmId),
+  })
+  const [rulesOpen, setRulesOpen] = useState(false)
+  const [newRule, setNewRule] = useState({
+    name: 'High GW EC Pump Cut',
+    metric: 'groundwaterEC',
+    operator: 'GTE',
+    threshold: 3.5,
+    consecutiveRequired: 2,
+    actionCommand: 'STOP_BOREWELL_PUMP',
+  })
+  const customRules = rulesData?.rules || []
+  const actuators = automationData?.actuators || []
+  const executions = automationData?.executions || []
+  const autonomyMode = automationData?.farm?.autonomyMode || 'ADVISORY_ONLY'
+  const pendingActions = executions.filter(e => e.approvalStatus === 'PENDING_APPROVAL')
+  const actuatorsRef = useRef(actuators)
+  actuatorsRef.current = actuators
+
   const virtualDevices = farmDevices.filter(d => d.protocol === 'SIMULATOR' || d.deviceType === 'VIRTUAL_SIMULATOR')
   const [selectedDeviceId, setSelectedDeviceId] = useState('')
   const activeVirtualDevice = virtualDevices.find(d => d.deviceId === selectedDeviceId) || virtualDevices[0] || null
@@ -143,6 +199,26 @@ export function SensorSimulator({ farms = [] }) {
       tds = Math.max(tds, s.min.tds)
     }
 
+    // Closed-loop physical feedback: when Borewell Pump is OFF, Intake Valve is CLOSED,
+    // SSD Sump Pump is ON, or Leaching Valve is OPEN, salinity/water-table recovers on subsequent ticks.
+    if (stepN > 0 && s.qualityStatus !== 'INVALID') {
+      const pumpOff = actuatorsRef.current.some(a => a.type === 'BOREWELL_PUMP' && a.state === 'OFF')
+      const valveClosed = actuatorsRef.current.some(a => a.type === 'INTAKE_SLUICE_VALVE' && a.state === 'CLOSED')
+      const sumpOn = actuatorsRef.current.some(a => a.type === 'SSD_SUMP_PUMP' && a.state === 'ON')
+      const leachingOpen = actuatorsRef.current.some(a => a.type === 'LEACHING_VALVE' && a.state === 'OPEN')
+      if (pumpOff || valveClosed) {
+        gwEC = Math.max(1.2, gwEC - 0.55 * stepN)
+        soilEC = Math.max(1.8, soilEC - 0.35 * stepN)
+        tds = Math.max(750, Math.round(gwEC * 640))
+      }
+      if (leachingOpen) {
+        soilEC = Math.max(1.6, soilEC - 0.45 * stepN)
+      }
+      if (sumpOn) {
+        s.base.waterLevel = Math.min(2.5, s.base.waterLevel + 0.15)
+      }
+    }
+
     const batteryLevel = s.batteryStart != null
       ? Math.max(5, Math.round(s.batteryStart - stepN * (s.batteryDrop || 1)))
       : 92
@@ -162,6 +238,7 @@ export function SensorSimulator({ farms = [] }) {
       signalRssi,
       ...(s.qualityStatus ? { qualityStatus: s.qualityStatus } : {}),
       ...(s.validationFlags ? { validationFlags: s.validationFlags } : {}),
+      ...(s.extra || {}),
     }
   }
 
@@ -279,6 +356,82 @@ export function SensorSimulator({ farms = [] }) {
   useEffect(() => {
     return () => clearTimer()
   }, [])
+
+  useEffect(() => {
+    if (!farmId) return
+    const refreshActuators = () => {
+      queryClient.invalidateQueries({ queryKey: ['farm-actuators', farmId] })
+    }
+    const onCommand = (payload) => {
+      if (payload?.farmId !== farmId) return
+      addLog(`⚙ Closed-Loop Actuation: ${payload.actuatorName} → ${payload.state} (${payload.command})`, 'warning')
+      refreshActuators()
+    }
+    const onApprovalRequired = (payload) => {
+      if (payload?.farmId !== farmId) return
+      addLog(`🛡 Farmer approval required for ${payload.executions?.length || 1} action(s)`, 'warning')
+      refreshActuators()
+    }
+    const onEvent = (payload) => {
+      if (!payload?.farmId || payload.farmId === farmId) refreshActuators()
+    }
+
+    socket.on('actuator:command', onCommand)
+    socket.on('action:approval_required', onApprovalRequired)
+    socket.on('actuator:updated', onEvent)
+    socket.on('action:executed', onEvent)
+    socket.on('action:rejected', onEvent)
+    socket.on('farm:autonomy_updated', onEvent)
+
+    return () => {
+      socket.off('actuator:command', onCommand)
+      socket.off('action:approval_required', onApprovalRequired)
+      socket.off('actuator:updated', onEvent)
+      socket.off('action:executed', onEvent)
+      socket.off('action:rejected', onEvent)
+      socket.off('farm:autonomy_updated', onEvent)
+    }
+  }, [farmId, queryClient])
+
+  const handleAutonomyChange = async (mode) => {
+    if (!farmId) return
+    try {
+      await api.automation.setAutonomyMode(farmId, mode)
+      queryClient.invalidateQueries({ queryKey: ['farm-actuators', farmId] })
+      addLog(`Autonomy Mode set to ${mode}`, 'info')
+    } catch (err) {
+      addLog(`Failed to update autonomy mode: ${err.message}`, 'danger')
+    }
+  }
+
+  const handleToggleOverride = async (act) => {
+    try {
+      await api.automation.setOverride(act.id, { manualOverride: !act.manualOverride })
+      queryClient.invalidateQueries({ queryKey: ['farm-actuators', farmId] })
+    } catch (err) {
+      addLog(`Failed to toggle override: ${err.message}`, 'danger')
+    }
+  }
+
+  const handleApprove = async (executionId) => {
+    try {
+      await api.automation.approveAction(executionId)
+      queryClient.invalidateQueries({ queryKey: ['farm-actuators', farmId] })
+      addLog(`✅ Approved hardware action ${executionId.slice(0, 8)}`, 'success')
+    } catch (err) {
+      addLog(`Approve failed: ${err.message}`, 'danger')
+    }
+  }
+
+  const handleReject = async (executionId) => {
+    try {
+      await api.automation.rejectAction(executionId)
+      queryClient.invalidateQueries({ queryKey: ['farm-actuators', farmId] })
+      addLog(`❌ Rejected hardware action ${executionId.slice(0, 8)}`, 'warning')
+    } catch (err) {
+      addLog(`Reject failed: ${err.message}`, 'danger')
+    }
+  }
 
   const logColor = { info: 'var(--accent-seafoam)', success: 'var(--risk-low)', warning: 'var(--risk-medium)', danger: 'var(--risk-high)', critical: 'var(--risk-critical)' }
 
@@ -432,6 +585,176 @@ export function SensorSimulator({ farms = [] }) {
                 <span style={{ color: logColor[entry.type] || 'var(--text-secondary)' }}>{entry.msg}</span>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* Closed-Loop Digital Twin & Actuators */}
+      {farmId && (
+        <div style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', borderRadius: 10, padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <Power size={16} style={{ color: 'var(--accent-seafoam)' }} />
+              <span style={{ fontWeight: 600, fontSize: '0.875rem' }}>Closed-Loop Digital Twin — Field Actuators</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Autonomy Mode:</span>
+              <select
+                className="form-input"
+                value={autonomyMode}
+                onChange={e => handleAutonomyChange(e.target.value)}
+                style={{ fontSize: '0.75rem', padding: '0.3rem 0.6rem' }}
+              >
+                <option value="ADVISORY_ONLY">ADVISORY_ONLY</option>
+                <option value="APPROVE_TO_ACT">APPROVE_TO_ACT</option>
+                <option value="FULL_AUTO">FULL_AUTO</option>
+              </select>
+            </div>
+          </div>
+
+          {pendingActions.length > 0 && (
+            <div style={{ background: 'rgba(245,185,66,0.1)', border: '1px solid rgba(245,185,66,0.35)', borderRadius: 8, padding: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#F5B942', fontWeight: 600, fontSize: '0.8125rem' }}>
+                <ShieldAlert size={15} /> Farmer Approval Required ({pendingActions.length})
+              </div>
+              {pendingActions.map(exec => (
+                <div key={exec.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', fontSize: '0.75rem', padding: '0.4rem 0.5rem', borderRadius: 6, background: 'var(--bg-base)' }}>
+                  <div>
+                    <strong>{exec.command}</strong> — <span style={{ color: 'var(--text-secondary)' }}>{exec.reason}</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: '0.4rem' }}>
+                    <button onClick={() => handleApprove(exec.id)} className="btn-primary" style={{ padding: '0.25rem 0.6rem', fontSize: '0.72rem', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      <CheckCircle2 size={12} /> Approve
+                    </button>
+                    <button onClick={() => handleReject(exec.id)} className="btn-ghost" style={{ padding: '0.25rem 0.6rem', fontSize: '0.72rem', color: 'var(--risk-high)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      <XCircle size={12} /> Reject
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {actuators.map(act => {
+              const isActive = act.state === 'ON' || act.state === 'OPEN'
+              return (
+                <div key={act.id} style={{ background: 'var(--bg-base)', border: '1px solid var(--border)', borderRadius: 8, padding: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem' }}>
+                    <span style={{ fontWeight: 600, fontSize: '0.8rem' }}>{act.name}</span>
+                    <span style={{
+                      fontSize: '0.7rem',
+                      fontFamily: 'monospace',
+                      fontWeight: 700,
+                      padding: '0.15rem 0.45rem',
+                      borderRadius: 4,
+                      background: isActive ? 'rgba(69,212,131,0.14)' : 'rgba(248,113,113,0.14)',
+                      color: isActive ? '#45D483' : '#F87171',
+                    }}>
+                      {act.state}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{act.type}</div>
+                  <button
+                    onClick={() => handleToggleOverride(act)}
+                    className="btn-ghost"
+                    style={{
+                      marginTop: '0.25rem',
+                      padding: '0.25rem 0.5rem',
+                      fontSize: '0.7rem',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 4,
+                      borderColor: act.manualOverride ? 'rgba(245,185,66,0.5)' : 'var(--border)',
+                      color: act.manualOverride ? '#F5B942' : 'var(--text-secondary)',
+                    }}
+                  >
+                    {act.manualOverride ? <Lock size={11} /> : <Unlock size={11} />}
+                    {act.manualOverride ? 'Manual Override ON' : 'Auto Control'}
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+
+          {/* Custom Automation Rules (Collapsible) */}
+          <div style={{ borderTop: '1px solid var(--border)', paddingTop: '0.65rem' }}>
+            <button
+              type="button"
+              onClick={() => setRulesOpen(v => !v)}
+              className="btn-ghost"
+              style={{ fontSize: '0.75rem', padding: '0.25rem 0.6rem' }}
+            >
+              {rulesOpen ? '▾' : '▸'} Custom Automation Rules ({customRules.length})
+            </button>
+            {rulesOpen && (
+              <div style={{ marginTop: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                <div className="grid grid-cols-2 sm:grid-cols-6 gap-2" style={{ fontSize: '0.75rem' }}>
+                  <input
+                    className="form-input"
+                    placeholder="Rule name"
+                    value={newRule.name}
+                    onChange={e => setNewRule(r => ({ ...r, name: e.target.value }))}
+                  />
+                  <select className="form-input" value={newRule.metric} onChange={e => setNewRule(r => ({ ...r, metric: e.target.value }))}>
+                    <option value="groundwaterEC">groundwaterEC</option>
+                    <option value="soilEC">soilEC</option>
+                    <option value="tds">tds</option>
+                    <option value="waterLevel">waterLevel</option>
+                  </select>
+                  <select className="form-input" value={newRule.operator} onChange={e => setNewRule(r => ({ ...r, operator: e.target.value }))}>
+                    <option value="GTE">&gt;=</option>
+                    <option value="GT">&gt;</option>
+                    <option value="LTE">&lt;=</option>
+                    <option value="LT">&lt;</option>
+                  </select>
+                  <input
+                    type="number"
+                    step="0.1"
+                    className="form-input"
+                    value={newRule.threshold}
+                    onChange={e => setNewRule(r => ({ ...r, threshold: parseFloat(e.target.value) || 0 }))}
+                  />
+                  <select className="form-input" value={newRule.actionCommand} onChange={e => setNewRule(r => ({ ...r, actionCommand: e.target.value }))}>
+                    <option value="STOP_BOREWELL_PUMP">STOP_BOREWELL_PUMP</option>
+                    <option value="CLOSE_INTAKE_SLUICE_VALVE">CLOSE_INTAKE_SLUICE_VALVE</option>
+                    <option value="OPEN_FRESHWATER_LEACHING_VALVE">OPEN_FRESHWATER_LEACHING_VALVE</option>
+                    <option value="OPEN_SSD_DRAINAGE_GATE">OPEN_SSD_DRAINAGE_GATE</option>
+                    <option value="ENGAGE_GYPSUM_BYPASS_VALVE">ENGAGE_GYPSUM_BYPASS_VALVE</option>
+                  </select>
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    style={{ fontSize: '0.72rem', padding: '0.3rem 0.6rem' }}
+                    onClick={async () => {
+                      await api.automation.createAutomationRule(farmId, newRule)
+                      queryClient.invalidateQueries({ queryKey: ['farm-rules', farmId] })
+                    }}
+                  >
+                    + Add Rule
+                  </button>
+                </div>
+                {customRules.map(rule => (
+                  <div key={rule.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.72rem', background: 'var(--bg-base)', padding: '0.35rem 0.6rem', borderRadius: 6 }}>
+                    <span>
+                      <strong>{rule.name}</strong>: {rule.metric} {rule.operator} {rule.threshold} ({rule.consecutiveRequired}x) → <code>{rule.actionCommand}</code>
+                    </span>
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      style={{ fontSize: '0.68rem', color: 'var(--risk-high)', padding: '0.15rem 0.45rem' }}
+                      onClick={async () => {
+                        await api.automation.deleteAutomationRule(farmId, rule.id)
+                        queryClient.invalidateQueries({ queryKey: ['farm-rules', farmId] })
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

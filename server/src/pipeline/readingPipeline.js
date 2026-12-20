@@ -9,6 +9,55 @@
 import prisma from '../db/client.js'
 import { calculateRisk } from '../engine/riskEngine.js'
 import { orchestrate } from '../ai/orchestrator.js'
+import { evaluateSensorHealth } from '../iot/iotService.js'
+
+export function haversineKm(lat1, lon1, lat2, lon2) {
+  const toRad = d => (d * Math.PI) / 180
+  const R = 6371
+  const dLat = toRad(lat2 - lat1)
+  const dLon = toRad(lon2 - lon1)
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2
+  return 2 * R * Math.asin(Math.sqrt(a))
+}
+
+export async function checkAndBroadcastPlumeAlerts(farm, reading, riskResult, io, prismaClient = prisma) {
+  const isPlumeTrigger =
+    reading.groundwaterEC >= 4.0 ||
+    (riskResult.trend === 'RAPIDLY_WORSENING' && (riskResult.trendChangePercent || 0) > 20)
+  if (!isPlumeTrigger || typeof farm.latitude !== 'number' || typeof farm.longitude !== 'number') return []
+
+  const otherFarms = await prismaClient.farm.findMany({
+    where: { id: { not: farm.id }, archivedAt: null },
+  })
+  const created = []
+  for (const target of otherFarms) {
+    if (typeof target.latitude !== 'number' || typeof target.longitude !== 'number') continue
+    const distKm = Math.round(haversineKm(farm.latitude, farm.longitude, target.latitude, target.longitude) * 100) / 100
+    if (distKm <= 5.0) {
+      const etaMinutes = Math.max(30, Math.min(60, Math.round(30 + distKm * 6)))
+      const alert = await prismaClient.regionalPlumeAlert.create({
+        data: {
+          sourceFarmId: farm.id,
+          targetFarmId: target.id,
+          distanceKm: distKm,
+          sourceECiw: reading.groundwaterEC,
+          etaMinutes,
+          status: 'ACTIVE',
+        },
+      })
+      created.push(alert)
+      emitEvent(io, 'plume:warning', {
+        alert,
+        sourceFarmName: farm.farmName,
+        targetFarmId: target.id,
+        targetFarmName: target.farmName,
+      })
+    }
+  }
+  return created
+}
 
 const HISTORY_WINDOW = 10
 
@@ -62,6 +111,19 @@ export async function processReading(data, io) {
       messageId: data.messageId || null,
       isTdsDerived: Boolean(data.isTdsDerived),
       rawPayload: data.rawPayload || null,
+      zoneId: data.zoneId || null,
+      flowRateLpm: data.flowRateLpm ?? null,
+      pumpCurrentAmps: data.pumpCurrentAmps ?? null,
+      linePressureBar: data.linePressureBar ?? null,
+      nitrogen: data.nitrogen ?? null,
+      phosphorus: data.phosphorus ?? null,
+      potassium: data.potassium ?? null,
+      sar: data.sar ?? null,
+      rsc: data.rsc ?? null,
+      chloride: data.chloride ?? null,
+      sumpWaterLevelM: data.sumpWaterLevelM ?? null,
+      sumpEC: data.sumpEC ?? null,
+      drainedVolumeLiters: data.drainedVolumeLiters ?? null,
     },
   })
 
@@ -100,7 +162,14 @@ export async function processReading(data, io) {
   })
   const history = recentDesc.reverse()
 
-  const riskResult = calculateRisk(reading, history)
+  const riskResult = calculateRisk(reading, history, {
+    soilTexture: farm.soilTexture,
+    season: farm.season,
+    currentCrop: farm.currentCrop,
+    sar: reading.sar,
+    rsc: reading.rsc,
+    chloride: reading.chloride,
+  })
   console.log(`[Pipeline] Risk for ${farm.farmName}: ${riskResult.riskLevel} (${riskResult.riskScore}) | Trend: ${riskResult.trend} | Confidence: ${riskResult.dataConfidence}`)
 
   const riskAssessment = await prisma.riskAssessment.create({
@@ -125,6 +194,38 @@ export async function processReading(data, io) {
     trendChangePercent: riskResult.trendChangePercent,
     reasoningSummary: riskResult.reasoningSummary,
   })
+
+  if (typeof reading.sumpEC === 'number' && typeof reading.drainedVolumeLiters === 'number' && reading.drainedVolumeLiters > 0) {
+    const saltRemovedKg = Math.round((reading.sumpEC * 0.64 * reading.drainedVolumeLiters / 1000) * 100) / 100
+    await prisma.drainageSaltLog.create({
+      data: {
+        farmId: farm.id,
+        sumpEC: reading.sumpEC,
+        drainedVolumeLiters: reading.drainedVolumeLiters,
+        saltRemovedKg,
+      },
+    }).catch(() => {})
+  }
+
+  // Regional Saline Plume Early Warning (5 km Haversine) + Predictive Sensor Health
+  checkAndBroadcastPlumeAlerts(farm, reading, riskResult, io).catch(() => {})
+  if (reading.deviceId) {
+    Promise.resolve().then(async () => {
+      const dev = await prisma.iotDevice.findUnique({ where: { deviceId: reading.deviceId } })
+      const cal = await prisma.deviceCalibration.findFirst({ where: { deviceId: reading.deviceId }, orderBy: { calibratedAt: 'desc' } })
+      const issues = evaluateSensorHealth(dev, { ...reading, batteryLevel: data.batteryLevel, signalRssi: data.signalRssi }, history, cal)
+      for (const issue of issues) {
+        const existing = await prisma.sensorMaintenanceAlert.findFirst({
+          where: { farmId: farm.id, deviceId: issue.deviceId, issueType: issue.issueType, resolved: false },
+        })
+        if (!existing) {
+          await prisma.sensorMaintenanceAlert.create({
+            data: { farmId: farm.id, ...issue },
+          })
+        }
+      }
+    }).catch(() => {})
+  }
 
   setImmediate(async () => {
     try {

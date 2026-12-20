@@ -92,6 +92,13 @@ export const AGENT_OUTPUT_SCHEMAS = {
     confidenceNote: z.string().optional(),
     disclaimer: z.string().optional(),
   }),
+  AutonomousActionAgent: z.object({
+    planSummary: z.string(),
+    urgency: z.enum(['IMMEDIATE', 'HIGH', 'NORMAL']),
+    sequencedSteps: z.array(z.string()),
+    farmerExplanation: z.string(),
+    safetyCheckPassed: z.boolean(),
+  }),
 }
 
 /**
@@ -323,6 +330,37 @@ export function generateFallback(agentName, ctx, language = 'en') {
       whenExpertIsNeeded: 'When soil EC exceeds 8 dS/m or reclamation shows no improvement after 3 months.',
       disclaimer: '[FALLBACK] AI and fallback guidance support decision-making and do not replace laboratory soil testing.',
     },
+  }
+
+  if (agentName === 'AutonomousActionAgent') {
+    const proposals = ctx.policyProposals || []
+    const steps = proposals.map((p, idx) => `${idx + 1}. ${p.command} (${p.actuator?.name || 'Actuator'}) — ${p.reason}`)
+    const urgency = riskLevel === 'CRITICAL' ? 'IMMEDIATE' : riskLevel === 'HIGH' ? 'HIGH' : 'NORMAL'
+    if (language === 'hi') {
+      return {
+        planSummary: `[फ़ॉलबैक] ${farm?.farmName || 'खेत'} के लिए ${proposals.length} स्वचालित नियंत्रण चरण तैयार हैं।`,
+        urgency,
+        sequencedSteps: steps.length > 0 ? steps : ['कोई स्वचालित हार्डवेयर कमांड आवश्यक नहीं है।'],
+        farmerExplanation: `मिट्टी की EC ${reading.soilEC ?? 'N/A'} dS/m और भूजल EC ${reading.groundwaterEC ?? 'N/A'} dS/m के आधार पर निर्धारित सुरक्षा नियमों से यह कार्ययोजना बनाई गई है।`,
+        safetyCheckPassed: true,
+      }
+    }
+    if (language === 'gu') {
+      return {
+        planSummary: `[ફોલબેક] ${farm?.farmName || 'ખેતર'} માટે ${proposals.length} સ્વચાલિત નિયંત્રણ પગલાં તૈયાર છે.`,
+        urgency,
+        sequencedSteps: steps.length > 0 ? steps : ['કોઈ સ્વચાલિત હાર્ડવેર કમાન્ડ જરૂરી નથી.'],
+        farmerExplanation: `માટીની EC ${reading.soilEC ?? 'N/A'} dS/m અને ભૂગર્ભજળ EC ${reading.groundwaterEC ?? 'N/A'} dS/m ના આધારે નિર્ધારિત સુરક્ષા નિયમો મુજબ આ કાર્યયોજના તૈયાર કરવામાં આવી છે.`,
+        safetyCheckPassed: true,
+      }
+    }
+    return {
+      planSummary: `[FALLBACK] Prepared ${proposals.length} deterministic actuation step(s) for ${farm?.farmName || 'farm'}.`,
+      urgency,
+      sequencedSteps: steps.length > 0 ? steps : ['No hardware actuation commands required at current salinity levels.'],
+      farmerExplanation: `Action plan derived deterministically from BIS/ICAR salinity thresholds (Soil EC ${reading.soilEC ?? 'N/A'} dS/m, GW EC ${reading.groundwaterEC ?? 'N/A'} dS/m).`,
+      safetyCheckPassed: true,
+    }
   }
 
   return fallbacks[agentName] || { message: '[FALLBACK] AI provider unavailable.', isFallback: true }

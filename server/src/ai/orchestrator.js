@@ -18,6 +18,10 @@ import { runIrrigationAgent } from './agents/irrigationAgent.js'
 import { runLandReclamationAgent } from './agents/landReclamationAgent.js'
 import { runFarmerAlertAgent } from './agents/farmerAlertAgent.js'
 import { runCoastalFarmlandHealthAgent } from './agents/coastalFarmlandHealthAgent.js'
+import { runAutonomousActionAgent } from './agents/autonomousActionAgent.js'
+import { evaluateAutonomousActions } from '../engine/actionPolicyEngine.js'
+import { verifyForAutonomousActuation } from '../iot/iotService.js'
+import { getWeatherContext } from '../services/weatherService.js'
 
 const AGENT_MAP = {
   MonitoringAgent: runMonitoringAgent,
@@ -125,12 +129,63 @@ async function executeAgent({ agentName, runner, agentContext, farm, reading, ri
 }
 
 export async function orchestrate({ farm, reading, riskResult, riskAssessmentId, history, io, language }) {
+  const targetLang = language || farm.user?.preferredLanguage || 'en'
+
+  // ── Phase 0: Priority Closed-Loop Actuation ──
+  try {
+    const actuators = await prisma.actuator.findMany({ where: { farmId: farm.id } })
+    if (actuators.length > 0) {
+      const recentReadings = Array.isArray(history) && history.length > 0
+        ? history
+        : await prisma.sensorReading.findMany({
+            where: { farmId: farm.id },
+            orderBy: { timestamp: 'desc' },
+            take: 6,
+          })
+      const latestCal = reading?.deviceId
+        ? await prisma.deviceCalibration.findFirst({
+            where: { deviceId: reading.deviceId },
+            orderBy: { calibratedAt: 'desc' },
+          })
+        : null
+
+      const [weatherContext, customRules] = await Promise.all([
+        getWeatherContext(farm.latitude, farm.longitude),
+        prisma.automationRule.findMany({ where: { farmId: farm.id, enabled: true } }),
+      ])
+      const { proposals, blocked } = evaluateAutonomousActions({
+        farm,
+        reading,
+        riskResult,
+        actuators,
+        recentReadings,
+        weatherContext,
+        customRules,
+      })
+
+      if (proposals.length > 0 || blocked.length > 0) {
+        const verificationResult = verifyForAutonomousActuation(reading, recentReadings, latestCal)
+        await runAutonomousActionAgent({
+          farm,
+          reading,
+          riskResult,
+          policyProposals: proposals,
+          blockedProposals: blocked,
+          verificationResult,
+          io,
+          language: targetLang,
+        })
+      }
+    }
+  } catch (err) {
+    console.error('[Orchestrator] Phase 0 AutonomousActionAgent failed:', err.message)
+  }
+
   if (!riskResult.triggerAgents) {
     console.log(`[Orchestrator] No agents triggered for farm ${farm.id} — LOW risk, STABLE trend`)
     return
   }
 
-  const targetLang = language || farm.user?.preferredLanguage || 'en'
   const agentsToRun = selectAgents(riskResult.riskLevel, riskResult.trend)
   console.log(`[Orchestrator] Triggering agents for ${farm.farmName}: ${agentsToRun.join(', ')}`)
 

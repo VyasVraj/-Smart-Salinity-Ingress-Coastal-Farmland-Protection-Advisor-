@@ -34,6 +34,12 @@ model Farm {
   irrigationSource String
   latitude         Float
   longitude        Float
+  autonomyMode     String    @default("ADVISORY_ONLY") // ADVISORY_ONLY | APPROVE_TO_ACT | FULL_AUTO
+  soilTexture      String    @default("MODERATE") // FINE | MODERATE | COARSE
+  season           String    @default("RABI") // KHARIF | RABI | SUMMER
+  pondCapacityLiters Float   @default(50000)
+  pondLevelPercent   Float   @default(65)
+  pondEC             Float   @default(0.8)
   archivedAt       DateTime?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
@@ -46,6 +52,15 @@ model Farm {
   alerts           Alert[]
   chatMessages     ChatMessage[]
   iotDevices       IotDevice[]
+  fieldZones       FieldZone[]
+  actuators        Actuator[]
+  automationRules  AutomationRule[]
+  actionExecutions ActionExecution[]
+  drainageSaltLogs DrainageSaltLog[]
+  plumeAlertsOut   RegionalPlumeAlert[] @relation("PlumeSourceFarm")
+  plumeAlertsIn    RegionalPlumeAlert[] @relation("PlumeTargetFarm")
+  shcScans         SoilHealthCardScan[]
+  maintenanceAlerts SensorMaintenanceAlert[]
 }
 
 model SalinityReading {
@@ -66,9 +81,22 @@ model SalinityReading {
   calibrationRef  String?
   sequenceNumber  Int?
   messageId       String?
-  isTdsDerived    Boolean  @default(false)
-  rawPayload      String?
-  createdAt       DateTime @default(now())
+  isTdsDerived        Boolean  @default(false)
+  rawPayload          String?
+  zoneId              String?
+  flowRateLpm         Float?
+  pumpCurrentAmps     Float?
+  linePressureBar     Float?
+  nitrogen            Float?
+  phosphorus          Float?
+  potassium           Float?
+  sar                 Float?
+  rsc                 Float?
+  chloride            Float?
+  sumpWaterLevelM     Float?
+  sumpEC              Float?
+  drainedVolumeLiters Float?
+  createdAt           DateTime @default(now())
 
   farm            Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
   riskAssessment  RiskAssessment?
@@ -197,4 +225,136 @@ model DeviceCalibration {
   device            IotDevice @relation(fields: [deviceId], references: [deviceId], onDelete: Cascade)
 
   @@index([deviceId, calibratedAt])
+}
+
+model FieldZone {
+  id              String     @id @default(cuid())
+  farmId          String
+  name            String
+  zoneType        String     // INTAKE | COASTAL_EDGE | CENTER | INLAND
+  areaHectares    Float?
+  cropMinMoisture Float      @default(30)
+  createdAt       DateTime   @default(now())
+
+  farm         Farm       @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  actuators    Actuator[]
+
+  @@index([farmId])
+}
+
+model Actuator {
+  id             String            @id @default(cuid())
+  farmId         String
+  zoneId         String?
+  name           String
+  type            String            // BOREWELL_PUMP | INTAKE_SLUICE_VALVE | ZONE_SOLENOID_VALVE | SSD_DRAINAGE_GATE | SSD_SUMP_PUMP | FRESHWATER_POND_VALVE | LEACHING_VALVE | BLENDING_MIXER_VALVE | GYPSUM_BYPASS_VALVE | FERTIGATION_INJECTOR | RAINWATER_INLET_GATE
+  state           String            // ON | OFF | OPEN | CLOSED
+  blendRatioFresh Float?
+  manualOverride  Boolean           @default(false)
+  deviceId       String?
+  lastAckAt      DateTime?
+  updatedAt      DateTime          @updatedAt
+
+  farm           Farm              @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  zone           FieldZone?        @relation(fields: [zoneId], references: [id], onDelete: SetNull)
+  executions     ActionExecution[]
+
+  @@index([farmId, type])
+}
+
+model AutomationRule {
+  id                  String   @id @default(cuid())
+  farmId              String
+  name                String
+  enabled             Boolean  @default(true)
+  metric              String   // soilEC | groundwaterEC | tds | waterLevel
+  operator            String   // GT | GTE | LT | LTE
+  threshold           Float
+  consecutiveRequired Int      @default(2)
+  actionCommand       String
+  createdAt           DateTime @default(now())
+
+  farm                Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+
+  @@index([farmId, enabled])
+}
+
+model ActionExecution {
+  id               String    @id @default(cuid())
+  farmId           String
+  actuatorId       String
+  triggerReadingId String?
+  agentRunId       String?
+  defenseStage     String?   // CONTAIN | EVACUATE | RECOVER | PREEMPT | SAFETY_FAULT
+  command          String
+  reason           String
+  approvalStatus   String    // AUTO_EXECUTED | PENDING_APPROVAL | FARMER_APPROVED | REJECTED | BLOCKED_INTERLOCK | FAILED
+  commandPayload   Json
+  sentAt           DateTime?
+  confirmedAt      DateTime?
+  createdAt        DateTime  @default(now())
+
+  farm             Farm      @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  actuator         Actuator  @relation(fields: [actuatorId], references: [id], onDelete: Cascade)
+
+  @@index([farmId, createdAt])
+  @@index([farmId, approvalStatus])
+}
+
+model DrainageSaltLog {
+  id                  String   @id @default(cuid())
+  farmId              String
+  sumpEC              Float
+  drainedVolumeLiters Float
+  saltRemovedKg       Float
+  recordedAt          DateTime @default(now())
+
+  farm                Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+
+  @@index([farmId, recordedAt])
+}
+
+model RegionalPlumeAlert {
+  id           String   @id @default(cuid())
+  sourceFarmId String
+  targetFarmId String
+  distanceKm   Float
+  sourceECiw   Float
+  etaMinutes   Int
+  status       String   @default("ACTIVE") // ACTIVE | ACKNOWLEDGED
+  createdAt    DateTime @default(now())
+
+  sourceFarm   Farm     @relation("PlumeSourceFarm", fields: [sourceFarmId], references: [id], onDelete: Cascade)
+  targetFarm   Farm     @relation("PlumeTargetFarm", fields: [targetFarmId], references: [id], onDelete: Cascade)
+
+  @@index([targetFarmId, status, createdAt])
+}
+
+model SoilHealthCardScan {
+  id            String   @id @default(cuid())
+  farmId        String
+  rawOcrText    String
+  extractedJson Json
+  confidence    Float
+  appliedToFarm Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  farm          Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+
+  @@index([farmId, createdAt])
+}
+
+model SensorMaintenanceAlert {
+  id        String   @id @default(cuid())
+  farmId    String
+  deviceId  String
+  issueType String   // BATTERY_LOW | RSSI_WEAK | TDS_EC_DRIFT | FLATLINE | CALIBRATION_DUE
+  severity  String
+  checklist Json
+  resolved  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  farm      Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+
+  @@index([farmId, resolved, createdAt])
 }

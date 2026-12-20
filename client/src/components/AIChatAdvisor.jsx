@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { Send, Bot, User, RotateCcw } from 'lucide-react'
+import { Send, Bot, User, RotateCcw, Mic, MicOff, Volume2 } from 'lucide-react'
 import { api } from '../lib/api.js'
 
 const LANG_CONFIG = {
@@ -51,6 +51,33 @@ export function AIChatAdvisor({ farmId, farmName, externalQuestion, language: co
   const [internalLanguage, setInternalLanguage] = useState(() => {
     try { return localStorage.getItem('salinity-shield-lang') || 'en' } catch { return 'en' }
   })
+  const [listening, setListening] = useState(false)
+  const SpeechRecognitionAPI = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null
+  const speechSynthSupported = typeof window !== 'undefined' && 'speechSynthesis' in window
+
+  const startVoiceInput = () => {
+    if (!SpeechRecognitionAPI || listening) return
+    const recognition = new SpeechRecognitionAPI()
+    recognition.lang = language === 'gu' ? 'gu-IN' : language === 'hi' ? 'hi-IN' : 'en-IN'
+    recognition.interimResults = false
+    recognition.maxAlternatives = 1
+    setListening(true)
+    recognition.onresult = (e) => {
+      const transcript = e.results?.[0]?.[0]?.transcript || ''
+      if (transcript) setInput(prev => (prev ? `${prev} ${transcript}` : transcript))
+    }
+    recognition.onerror = () => setListening(false)
+    recognition.onend = () => setListening(false)
+    recognition.start()
+  }
+
+  const speakMessage = (text) => {
+    if (!speechSynthSupported || !text) return
+    window.speechSynthesis.cancel()
+    const utter = new SpeechSynthesisUtterance(String(text).replace(/\*\*/g, ''))
+    utter.lang = language === 'gu' ? 'gu-IN' : language === 'hi' ? 'hi-IN' : 'en-IN'
+    window.speechSynthesis.speak(utter)
+  }
   const language = controlledLanguage !== undefined ? controlledLanguage : internalLanguage
   const setLanguage = (newLang) => {
     setInternalLanguage(newLang)
@@ -271,6 +298,27 @@ export function AIChatAdvisor({ farmId, farmName, externalQuestion, language: co
                   </span>
                 ))}
               </div>
+              {msg.role === 'assistant' && speechSynthSupported && (
+                <button
+                  type="button"
+                  onClick={() => speakMessage(msg.content)}
+                  title="Listen"
+                  style={{
+                    alignSelf: 'flex-start',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    fontSize: '0.7rem',
+                    color: 'var(--text-muted)',
+                    background: 'transparent',
+                    border: 'none',
+                    cursor: 'pointer',
+                    paddingLeft: 4,
+                  }}
+                >
+                  <Volume2 size={12} /> Listen
+                </button>
+              )}
               {msg.isDemo && (
                 <span style={{ fontSize: '0.75rem', color: 'var(--risk-medium)', opacity: 0.7, paddingLeft: 4 }}>⚠ Fallback mode — verify local AI provider (Ollama)</span>
               )}
@@ -343,6 +391,25 @@ export function AIChatAdvisor({ farmId, farmName, externalQuestion, language: co
           onKeyDown={handleKeyDown}
           disabled={mutation.isPending || !farmId}
         />
+        {SpeechRecognitionAPI && (
+          <button
+            type="button"
+            onClick={startVoiceInput}
+            disabled={mutation.isPending || !farmId}
+            title={listening ? 'Listening...' : 'Voice Input'}
+            style={{
+              background: listening ? 'rgba(255,85,77,0.18)' : 'var(--bg-elevated)',
+              color: listening ? '#FF554D' : 'var(--text-secondary)',
+              border: '1px solid var(--border)',
+              borderRadius: 12,
+              padding: '0.625rem 0.75rem',
+              cursor: 'pointer',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+            }}
+          >
+            {listening ? <MicOff size={16} /> : <Mic size={16} />}
+          </button>
+        )}
         <button
           onClick={() => send()}
           disabled={!input.trim() || mutation.isPending || !farmId}

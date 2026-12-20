@@ -21,7 +21,21 @@ const char* FARM_ID         = "YOUR_FARM_ID";
 const char* DEVICE_API_KEY  = "YOUR_ONE_TIME_DEVICE_API_KEY";
 
 const unsigned long POLL_INTERVAL_MS = 300000; // 5 minutes
+const unsigned long OFFLINE_FAILSAFE_MS = 60000; // 60s offline threshold for edge fail-safe
+const unsigned long DRY_RUN_FAILSAFE_MS = 15000; // 15s zero-flow dry-run cut-off
 unsigned long seqCounter = 1;
+unsigned long highSalinityOfflineStartMs = 0;
+unsigned long dryRunStartMs = 0;
+volatile unsigned long flowPulses = 0;
+
+// ── Relay / Actuator / Sensor Pin Definitions (adjust for your relay board) ──
+const int PUMP_RELAY_PIN = 26;         // Borewell pump relay (HIGH = ON, LOW = OFF)
+const int INTAKE_VALVE_PIN = 27;       // Intake sluice valve relay (HIGH = OPEN, LOW = CLOSED)
+const int SSD_SUMP_RELAY_PIN = 25;     // Sub-surface drainage sump pump relay (HIGH = ON, LOW = OFF)
+const int FLOW_METER_PIN = 34;         // Hall-effect flow sensor pulse input
+const int MANUAL_OVERRIDE_SW_PIN = 35; // Physical hardware override toggle switch
+
+void IRAM_ATTR onFlowPulse() { flowPulses++; }
 
 // Simple offline ring buffer (stores up to 12 unsent JSON payloads during Wi-Fi outages)
 const int BUFFER_SIZE = 12;
@@ -60,6 +74,16 @@ void flushOfflineBuffer() {
 
 void setup() {
   Serial.begin(115200);
+  pinMode(PUMP_RELAY_PIN, OUTPUT);
+  pinMode(INTAKE_VALVE_PIN, OUTPUT);
+  pinMode(SSD_SUMP_RELAY_PIN, OUTPUT);
+  pinMode(FLOW_METER_PIN, INPUT_PULLUP);
+  pinMode(MANUAL_OVERRIDE_SW_PIN, INPUT_PULLUP);
+  attachInterrupt(digitalPinToInterrupt(FLOW_METER_PIN), onFlowPulse, RISING);
+  digitalWrite(PUMP_RELAY_PIN, HIGH);
+  digitalWrite(INTAKE_VALVE_PIN, HIGH);
+  digitalWrite(SSD_SUMP_RELAY_PIN, LOW);
+
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   Serial.print("Connecting Wi-Fi");
   while (WiFi.status() != WL_CONNECTED) {
@@ -67,6 +91,59 @@ void setup() {
     Serial.print(".");
   }
   Serial.println("\nWi-Fi connected.");
+}
+
+// MQTT downlink /command callback stub (wire with PubSubClient::setCallback)
+void onMqttCommand(const char* topic, byte* payload, unsigned int length) {
+  String msg;
+  for (unsigned int i = 0; i < length; i++) msg += (char)payload[i];
+  Serial.printf("[MQTT] Command on %s: %s\n", topic, msg.c_str());
+
+  if (digitalRead(MANUAL_OVERRIDE_SW_PIN) == LOW) {
+    Serial.println("[MQTT] Hardware manual override switch active — command ignored.");
+    return;
+  }
+
+  // Parse command & toggle relays safely (pump off before valve close)
+  if (msg.indexOf("STOP_BOREWELL_PUMP") >= 0 || msg.indexOf("CUT_PUMP_RELAY_DRY_RUN") >= 0) {
+    digitalWrite(PUMP_RELAY_PIN, LOW);
+  }
+  if (msg.indexOf("CLOSE_INTAKE_SLUICE_VALVE") >= 0 || msg.indexOf("PRECLOSE_INTAKE_SLUICE_VALVE") >= 0) {
+    digitalWrite(PUMP_RELAY_PIN, LOW);
+    digitalWrite(INTAKE_VALVE_PIN, LOW);
+  }
+  if (msg.indexOf("START_SSD_SUMP_PUMP") >= 0) {
+    digitalWrite(SSD_SUMP_RELAY_PIN, HIGH);
+  }
+  // TODO: Publish JSON ack {"executionId":"...","deviceId":DEVICE_ID,"state":"OFF","status":"CONFIRMED"} to /ack
+}
+
+void evaluateDryRunFailSafe() {
+  bool pumpOn = digitalRead(PUMP_RELAY_PIN) == HIGH;
+  if (pumpOn && flowPulses == 0) {
+    if (dryRunStartMs == 0) dryRunStartMs = millis();
+    if (millis() - dryRunStartMs >= DRY_RUN_FAILSAFE_MS) {
+      digitalWrite(PUMP_RELAY_PIN, LOW);
+      Serial.println("[FAIL-SAFE] Dry-run zero-flow >= 15s: Borewell pump de-energized.");
+    }
+  } else {
+    dryRunStartMs = 0;
+  }
+}
+
+// Local Offline Edge Fail-Safe: shut down pump & intake if GW EC >= 4.0 dS/m persists for 60s offline
+void evaluateOfflineEdgeFailSafe(float groundwaterEC) {
+  if (WiFi.status() != WL_CONNECTED && groundwaterEC >= 4.0) {
+    if (highSalinityOfflineStartMs == 0) {
+      highSalinityOfflineStartMs = millis();
+    } else if (millis() - highSalinityOfflineStartMs >= OFFLINE_FAILSAFE_MS) {
+      digitalWrite(PUMP_RELAY_PIN, LOW);
+      digitalWrite(INTAKE_VALVE_PIN, LOW);
+      Serial.println("[FAIL-SAFE] Offline GW EC >= 4.0 dS/m for 60s — PUMP & VALVE shut off locally.");
+    }
+  } else {
+    highSalinityOfflineStartMs = 0;
+  }
 }
 
 void loop() {
@@ -77,6 +154,8 @@ void loop() {
   float soilPH = 7.0;
   float moisture = 0.0;
   float waterLevel = 0.0;
+
+  evaluateOfflineEdgeFailSafe(groundwaterEC);
 
   String payload = "{";
   payload += "\"deviceId\":\"" + String(DEVICE_ID) + "\",";

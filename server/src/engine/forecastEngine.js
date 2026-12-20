@@ -11,32 +11,59 @@ import { THRESHOLDS, calculateRisk } from './riskEngine.js'
 const MIN_READINGS_FOR_FORECAST = 5
 
 /**
- * Simple linear regression on (index, value) pairs
+ * Simple linear regression on (x, y) pairs or numeric value arrays
  * Returns { slope, intercept, r2 }
  */
-function linearRegression(values) {
-  const n = values.length
-  if (n < 2) return { slope: 0, intercept: values[0] ?? 0, r2: 0 }
-
-  let sumX = 0, sumY = 0, sumXY = 0, sumX2 = 0, sumY2 = 0
-  for (let i = 0; i < n; i++) {
-    sumX += i
-    sumY += values[i]
-    sumXY += i * values[i]
-    sumX2 += i * i
-    sumY2 += values[i] * values[i]
+function linearRegression(points) {
+  const n = points.length
+  if (n < 2) {
+    const y0 = typeof points[0] === 'number' ? points[0] : (points[0]?.y ?? 0)
+    return { slope: 0, intercept: y0, r2: 0 }
   }
 
-  const slope = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX)
+  let sumX = 0, sumY = 0, sumXY = 0, sumX2 = 0
+  for (let i = 0; i < n; i++) {
+    const x = typeof points[i] === 'number' ? i : points[i].x
+    const y = typeof points[i] === 'number' ? points[i] : points[i].y
+    sumX += x
+    sumY += y
+    sumXY += x * y
+    sumX2 += x * x
+  }
+
+  const denom = n * sumX2 - sumX * sumX
+  const slope = denom === 0 ? 0 : (n * sumXY - sumX * sumY) / denom
   const intercept = (sumY - slope * sumX) / n
 
   // R² coefficient of determination
   const yMean = sumY / n
-  const ssTot = values.reduce((acc, v) => acc + (v - yMean) ** 2, 0)
-  const ssRes = values.reduce((acc, v, i) => acc + (v - (slope * i + intercept)) ** 2, 0)
+  const ssTot = points.reduce((acc, pt) => {
+    const y = typeof pt === 'number' ? pt : pt.y
+    return acc + (y - yMean) ** 2
+  }, 0)
+  const ssRes = points.reduce((acc, pt, i) => {
+    const x = typeof pt === 'number' ? i : pt.x
+    const y = typeof pt === 'number' ? pt : pt.y
+    return acc + (y - (slope * x + intercept)) ** 2
+  }, 0)
   const r2 = ssTot === 0 ? 1 : Math.max(0, 1 - ssRes / ssTot)
 
   return { slope, intercept, r2 }
+}
+
+/**
+ * Exponentially Weighted Moving Average (EWMA) short-term surge detector
+ * @param {number[]} values
+ * @param {number} [alpha=0.35]
+ */
+function detectEwmaSurge(values, alpha = 0.35) {
+  if (!values || values.length < 3) return false
+  let ewma = values[0]
+  for (let i = 1; i < values.length - 1; i++) {
+    ewma = alpha * values[i] + (1 - alpha) * ewma
+  }
+  const latest = values[values.length - 1]
+  return ewma > 0 && (latest - ewma) / ewma >= 0.20
 }
 
 /**
@@ -87,33 +114,46 @@ export function computeForecast(readings) {
 
   const ordered = [...readings].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp))
 
-  const soilECValues = ordered.map(r => r.soilEC)
-  const gwECValues   = ordered.map(r => r.groundwaterEC)
-  const tdsValues    = ordered.map(r => r.tds)
-
-  const soilReg = linearRegression(soilECValues)
-  const gwReg   = linearRegression(gwECValues)
-  const tdsReg  = linearRegression(tdsValues)
-
-  // Average readings per day based on actual timestamps.
-  // BUG-014 fix: when rapid simulator bursts arrive within <1 day, cap readingsPerDay
-  // to avoid multiplying short-term bursts into unrealistic 90-day step counts.
   const first = new Date(ordered[0].timestamp)
   const last  = new Date(ordered[ordered.length - 1].timestamp)
   const rawDaySpan = (last - first) / (1000 * 60 * 60 * 24)
-  const daySpan = Math.max(1, rawDaySpan)
-  const readingsPerDay = rawDaySpan < 1 ? 1 : Math.min(4, ordered.length / daySpan)
 
-  // Current (latest) values
+  // Use actual timestamp deltas (in days) when span >= 1 day; fall back to bounded index for sub-day bursts
+  const useTimestampAxis = rawDaySpan >= 1
+  const soilPoints = ordered.map((r, i) => ({
+    x: useTimestampAxis ? (new Date(r.timestamp) - first) / (1000 * 60 * 60 * 24) : i,
+    y: r.soilEC,
+  }))
+  const gwPoints = ordered.map((r, i) => ({
+    x: useTimestampAxis ? (new Date(r.timestamp) - first) / (1000 * 60 * 60 * 24) : i,
+    y: r.groundwaterEC,
+  }))
+  const tdsPoints = ordered.map((r, i) => ({
+    x: useTimestampAxis ? (new Date(r.timestamp) - first) / (1000 * 60 * 60 * 24) : i,
+    y: r.tds,
+  }))
+
+  const soilReg = linearRegression(soilPoints)
+  const gwReg   = linearRegression(gwPoints)
+  const tdsReg  = linearRegression(tdsPoints)
+
+  // EWMA (alpha = 0.35) short-term surge detector
+  const surgeDetected =
+    detectEwmaSurge(ordered.map(r => r.soilEC), 0.35) ||
+    detectEwmaSurge(ordered.map(r => r.groundwaterEC), 0.35)
+
   const latest = ordered[ordered.length - 1]
+  const lastX = useTimestampAxis ? rawDaySpan : (ordered.length - 1)
+  // For timestamp axis, slope is already per-day; for sub-day burst, cap at 1 step/day
+  const stepsPerDay = 1
 
   // Project forward: 7, 30, 90 days
   const horizons = [7, 30, 90]
   const projections = horizons.map(days => {
-    const steps = days * readingsPerDay
-    const projSoilEC = Math.max(0, soilReg.slope * (ordered.length - 1 + steps) + soilReg.intercept)
-    const projGwEC   = Math.max(0, gwReg.slope   * (ordered.length - 1 + steps) + gwReg.intercept)
-    const projTds    = Math.max(0, tdsReg.slope   * (ordered.length - 1 + steps) + tdsReg.intercept)
+    const deltaX = days * stepsPerDay
+    const projSoilEC = Math.max(0, soilReg.slope * (lastX + deltaX) + soilReg.intercept)
+    const projGwEC   = Math.max(0, gwReg.slope   * (lastX + deltaX) + gwReg.intercept)
+    const projTds    = Math.max(0, tdsReg.slope   * (lastX + deltaX) + tdsReg.intercept)
 
     const soilScore = calcECScore(projSoilEC, 'soilEC')
     const gwScore   = calcECScore(projGwEC,   'groundwaterEC')
@@ -147,8 +187,8 @@ export function computeForecast(readings) {
   const alreadyCritical = currentRiskLevel === 'CRITICAL'
 
   if (!alreadyCritical) {
-    const soilDays = daysUntilCritical(latest.soilEC, soilReg.slope * readingsPerDay, criticalThresholds.soilEC, 1)
-    const gwDays   = daysUntilCritical(latest.groundwaterEC, gwReg.slope * readingsPerDay, criticalThresholds.groundwaterEC, 1)
+    const soilDays = daysUntilCritical(latest.soilEC, soilReg.slope * stepsPerDay, criticalThresholds.soilEC, 1)
+    const gwDays   = daysUntilCritical(latest.groundwaterEC, gwReg.slope * stepsPerDay, criticalThresholds.groundwaterEC, 1)
 
     const candidates = [soilDays, gwDays].filter(d => d !== null && d > 0)
     if (candidates.length > 0) {
@@ -167,11 +207,11 @@ export function computeForecast(readings) {
   // Add 30-day forecast points (weekly)
   const forecastPoints = []
   for (let w = 7; w <= 30; w += 7) {
-    const steps = w * readingsPerDay
+    const deltaX = w * stepsPerDay
     forecastPoints.push({
       date: `+${w}d`,
-      soilEC:       Math.round(Math.max(0, soilReg.slope * (ordered.length - 1 + steps) + soilReg.intercept) * 100) / 100,
-      groundwaterEC: Math.round(Math.max(0, gwReg.slope  * (ordered.length - 1 + steps) + gwReg.intercept)  * 100) / 100,
+      soilEC:       Math.round(Math.max(0, soilReg.slope * (lastX + deltaX) + soilReg.intercept) * 100) / 100,
+      groundwaterEC: Math.round(Math.max(0, gwReg.slope  * (lastX + deltaX) + gwReg.intercept)  * 100) / 100,
       type: 'forecast',
     })
   }
@@ -185,6 +225,7 @@ export function computeForecast(readings) {
     currentRiskScore,
     currentRiskLevel,
     alreadyCritical,
+    surgeDetected,
     projections,           // [7d, 30d, 90d]
     timeToCriticalDays,    // null if already critical, declining, or insufficient slope
     chartHistory,
