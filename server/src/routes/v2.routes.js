@@ -4,7 +4,7 @@ import { authenticate, canAccessFarm, requireRole } from '../auth/authService.js
 import { evaluateMeasurementMethodology } from '../engine/measurementMethodology.js'
 import { assessIrrigationWaterQuality } from '../engine/waterQualityEngine.js'
 import { interpolateRegionalSalinity } from '../engine/geospatialEngine.js'
-import { listModelArtifacts, getInferenceAuditLog } from '../ml/mlPipeline.js'
+import { loadModelArtifactsFromDb, getInferenceAuditLog } from '../ml/mlPipeline.js'
 
 const waterAssessSchema = z.object({
   groundwaterEC: z.number().optional(),
@@ -104,7 +104,7 @@ export async function v2Routes(fastify) {
 
   // GET /api/v2/ml/status
   fastify.get('/api/v2/ml/status', { preHandler: authenticate() }, async () => {
-    const models = listModelArtifacts()
+    const models = await loadModelArtifactsFromDb(prisma)
     const latest = models[models.length - 1] || null
     const sampleCount = await prisma.salinityReading.count({ where: { qualityStatus: { not: 'INVALID' } } })
     const labelSource = latest?.labelSource || 'FUTURE_OUTCOME'

@@ -3,26 +3,45 @@
  *
  * Translates authenticated ChirpStack uplink JSON into the common
  * ingestDeviceTelemetry() pipeline without duplicating risk/DB logic.
+ * Replay protection is persisted atomically in PostgreSQL (IotDevice.lastFrameCounter).
  */
 
 import crypto from 'node:crypto'
 import prisma from '../db/client.js'
 import { ingestDeviceTelemetry } from './iotService.js'
 
-const lastFrameCounters = new Map()
+let _warnedUnauthenticated = false
 
 export function verifyLorawanWebhookSecret(providedSecret) {
   const expected = process.env.LORAWAN_WEBHOOK_SECRET || ''
-  if (!expected) return process.env.NODE_ENV !== 'production'
+  if (!expected) {
+    const allowUnauth = process.env.NODE_ENV !== 'production' && process.env.LORAWAN_ALLOW_UNAUTHENTICATED === 'true'
+    if (allowUnauth) {
+      if (!_warnedUnauthenticated) {
+        _warnedUnauthenticated = true
+        console.warn('[LoRaWAN] WARNING: LORAWAN_WEBHOOK_SECRET is unset; allowing unauthenticated webhook because LORAWAN_ALLOW_UNAUTHENTICATED=true (non-production only).')
+      }
+      return true
+    }
+    if (!_warnedUnauthenticated) {
+      _warnedUnauthenticated = true
+      console.warn('[LoRaWAN] Rejecting webhook: LORAWAN_WEBHOOK_SECRET is not configured.')
+    }
+    return false
+  }
   if (!providedSecret) return false
   const a = Buffer.from(String(providedSecret))
   const b = Buffer.from(expected)
   return a.length === b.length && crypto.timingSafeEqual(a, b)
 }
 
+export function _resetLorawanWarnFlagForTests() {
+  _warnedUnauthenticated = false
+}
+
 export async function handleLorawanUplink({ body, webhookSecret, io }) {
   if (!verifyLorawanWebhookSecret(webhookSecret)) {
-    return { ok: false, status: 401, error: 'Invalid LoRaWAN webhook secret' }
+    return { ok: false, status: 401, error: 'Invalid or unconfigured LoRaWAN webhook secret' }
   }
 
   const devEui = body?.deviceInfo?.devEui || body?.devEUI || body?.deviceId
@@ -30,18 +49,27 @@ export async function handleLorawanUplink({ body, webhookSecret, io }) {
     return { ok: false, status: 400, error: 'Missing deviceInfo.devEui or deviceId' }
   }
 
-  const fCnt = typeof body?.fCnt === 'number' ? body.fCnt : null
-  if (fCnt !== null) {
-    const prev = lastFrameCounters.get(devEui)
-    if (prev !== undefined && fCnt <= prev) {
-      return { ok: false, status: 200, duplicate: true, error: 'Replay/duplicate LoRaWAN frame counter' }
-    }
-    lastFrameCounters.set(devEui, fCnt)
-  }
-
   const device = await prisma.iotDevice.findUnique({ where: { deviceId: devEui } })
   if (!device) {
     return { ok: false, status: 404, error: `Unregistered LoRaWAN device: ${devEui}` }
+  }
+
+  const fCnt = typeof body?.fCnt === 'number' && Number.isInteger(body.fCnt) && body.fCnt >= 0 ? body.fCnt : null
+  if (fCnt !== null) {
+    // Atomic DB-backed replay protection: succeeds only if lastFrameCounter is NULL or < fCnt
+    const updated = await prisma.iotDevice.updateMany({
+      where: {
+        id: device.id,
+        OR: [
+          { lastFrameCounter: null },
+          { lastFrameCounter: { lt: fCnt } },
+        ],
+      },
+      data: { lastFrameCounter: fCnt },
+    })
+    if (updated.count === 0) {
+      return { ok: false, status: 200, duplicate: true, error: 'Replay/duplicate LoRaWAN frame counter' }
+    }
   }
 
   const obj = body?.object || body?.measurements || body

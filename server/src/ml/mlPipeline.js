@@ -344,6 +344,60 @@ export function getInferenceAuditLog() {
 }
 
 /**
+ * Persist a model artifact to PostgreSQL (MlModelArtifact).
+ * Falls back gracefully when called in pure unit tests without a DB client.
+ */
+export async function persistModelArtifact(prismaClient, artifact, metrics = {}) {
+  if (!prismaClient?.mlModelArtifact || !artifact?.modelId) return null
+  return prismaClient.mlModelArtifact.upsert({
+    where: { modelId: artifact.modelId },
+    update: {
+      name: artifact.algorithm || artifact.modelId,
+      version: artifact.modelVersion || '1.0.0',
+      status: artifact.activationStatus || 'CANDIDATE_NOT_DEPLOYED',
+      labelSource: artifact.labelSource || 'FUTURE_OUTCOME',
+      circular: Boolean(artifact.circular),
+      metrics,
+      artifact,
+      trainedAt: artifact.trainedAt ? new Date(artifact.trainedAt) : new Date(),
+    },
+    create: {
+      modelId: artifact.modelId,
+      name: artifact.algorithm || artifact.modelId,
+      version: artifact.modelVersion || '1.0.0',
+      status: artifact.activationStatus || 'CANDIDATE_NOT_DEPLOYED',
+      labelSource: artifact.labelSource || 'FUTURE_OUTCOME',
+      circular: Boolean(artifact.circular),
+      metrics,
+      artifact,
+      trainedAt: artifact.trainedAt ? new Date(artifact.trainedAt) : new Date(),
+    },
+  })
+}
+
+export async function loadModelArtifactsFromDb(prismaClient) {
+  if (!prismaClient?.mlModelArtifact) return listModelArtifacts()
+  try {
+    const rows = await prismaClient.mlModelArtifact.findMany({ orderBy: { trainedAt: 'asc' } })
+    if (rows.length === 0) return listModelArtifacts()
+    return rows.map(r => ({
+      ...(r.artifact && typeof r.artifact === 'object' ? r.artifact : {}),
+      modelId: r.modelId,
+      name: r.name,
+      modelVersion: r.version,
+      activationStatus: r.status,
+      labelSource: r.labelSource,
+      circular: r.circular,
+      metrics: r.metrics,
+      trainedAt: r.trainedAt,
+      persisted: true,
+    }))
+  } catch {
+    return listModelArtifacts()
+  }
+}
+
+/**
  * V2.0 Bagged Decision-Stump Ensemble (Random-Forest style nonlinear regressor).
  */
 export function trainBaggedStumpEnsemble(trainRows = [], { numTrees = 12, modelVersion = '2.0.0-rf' } = {}) {

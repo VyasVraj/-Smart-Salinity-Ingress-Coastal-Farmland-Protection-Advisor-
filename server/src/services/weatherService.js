@@ -1,6 +1,9 @@
 /**
  * Salinity Shield AI — Open-Meteo Weather & Coastal Pre-Emption Service
  * Caches 30 min per coordinate; degrades gracefully offline.
+ *
+ * NOTE (single-instance cache): `cache` is an in-process Map; in a multi-instance
+ * deployment each worker maintains its own 30-min cache independently.
  */
 
 const cache = new Map()

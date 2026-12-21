@@ -219,6 +219,7 @@ model IotDevice {
   failureCount     Int       @default(0)
   lastHeartbeatAt  DateTime?
   lastSeenAt       DateTime?
+  lastFrameCounter Int?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
@@ -480,4 +481,20 @@ model RefreshToken {
 
   @@index([userId])
   @@index([familyId])
+}
+
+model MlModelArtifact {
+  id          String   @id @default(cuid())
+  modelId     String   @unique
+  name        String
+  version     String
+  status      String   @default("CANDIDATE_NOT_DEPLOYED")
+  labelSource String
+  circular    Boolean  @default(false)
+  metrics     Json     @default("{}")
+  artifact    Json     @default("{}")
+  trainedAt   DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  @@index([status, trainedAt])
 }

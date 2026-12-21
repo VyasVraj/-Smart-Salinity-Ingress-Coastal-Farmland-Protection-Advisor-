@@ -1,8 +1,8 @@
 /**
  * Salinity Shield AI — Rate Limiter
  *
- * Uses single-process in-memory sliding buckets by default.
- * When REDIS_URL is set, lazy-loads `ioredis` for multi-instance rate limiting.
+ * NOTE (single-instance fallback): Uses single-process in-memory sliding buckets by default.
+ * For multi-instance deployments, set REDIS_URL so `ioredis` is lazy-loaded and limits are shared.
  */
 
 const buckets = new Map()

@@ -15,7 +15,7 @@ import {
 import { SENSOR_REGISTRY, DEVICE_TYPES, SUPPORTED_PROTOCOLS, TELEMETRY_CONTRACT_VERSION } from '../iot/sensorRegistry.js'
 import { getMqttStatus } from '../iot/mqttAdapter.js'
 import { handleLorawanUplink } from '../iot/lorawanAdapter.js'
-import { authenticate, canAccessFarm } from '../auth/authService.js'
+import { authenticate, canAccessFarm, requireRole } from '../auth/authService.js'
 import { rateLimit } from '../security/rateLimiter.js'
 
 export async function iotRoutes(fastify) {
@@ -161,6 +161,32 @@ export async function iotRoutes(fastify) {
       data: { status: 'REVOKED' },
       select: { id: true, deviceId: true, status: true },
     })
+  })
+
+  // ADMIN-only: reset persisted LoRaWAN frame counter (e.g. after hardware rejoin/OTAA reset)
+  fastify.put('/api/iot/devices/:deviceId/reset-frame-counter', { preHandler: [authenticate(), requireRole('ADMIN')] }, async (req, reply) => {
+    const existing = await prisma.iotDevice.findUnique({ where: { deviceId: req.params.deviceId } })
+    if (!existing) return reply.code(404).send({ error: 'Device not found' })
+
+    const updated = await prisma.iotDevice.update({
+      where: { id: existing.id },
+      data: { lastFrameCounter: null },
+      select: { id: true, deviceId: true, farmId: true, lastFrameCounter: true },
+    })
+
+    await prisma.auditLog.create({
+      data: {
+        userId: req.user?.sub || null,
+        farmId: existing.farmId,
+        action: 'LORAWAN_FRAME_COUNTER_RESET',
+        detail: {
+          deviceId: existing.deviceId,
+          previousFrameCounter: existing.lastFrameCounter,
+        },
+      },
+    })
+
+    return { ok: true, device: updated }
   })
 
   fastify.put('/api/iot/devices/:deviceId/status', { preHandler: authenticate() }, async (req, reply) => {
