@@ -51,15 +51,48 @@ for (const tool of optionalTools) {
   console.log(`  [${checkTool(tool) ? 'INSTALLED' : 'NOT INSTALLED'}] ${tool}`)
 }
 
+const KNOWN_PLACEHOLDERS = [
+  'change-this-to-a-long-random-secret-in-production',
+  'change-me',
+  'CHANGE_ME_JWT_SECRET_64_HEX_CHARS',
+  'dev-secret',
+  'your-secret',
+]
+
+function evaluateJwtSecret(secret, nodeEnv) {
+  const isProd = nodeEnv === 'production'
+  const val = String(secret || '').trim()
+  if (!val) {
+    return { status: isProd ? 'FAIL' : 'WARN', detail: 'JWT_SECRET is missing (length=0)' }
+  }
+  const lower = val.toLowerCase()
+  const isPlaceholder = KNOWN_PLACEHOLDERS.some(p => lower.includes(p.toLowerCase()))
+  if (val.length < 32 || isPlaceholder) {
+    return {
+      status: isProd ? 'FAIL' : 'WARN',
+      detail: `JWT_SECRET length=${val.length} (${isPlaceholder ? 'placeholder/default detected' : 'shorter than 32 chars'})`,
+    }
+  }
+  return { status: 'PASS', detail: `JWT_SECRET length=${val.length}` }
+}
+
+const effectiveNodeEnv = process.env.NODE_ENV || 'development'
+let jwtToCheck = process.env.JWT_SECRET
 if (fs.existsSync(path.join(root, 'server/.env'))) {
   const envSrc = fs.readFileSync(path.join(root, 'server/.env'), 'utf8')
   const hasDb = /^DATABASE_URL=.+/m.test(envSrc)
-  const hasJwt = /^JWT_SECRET=.+/m.test(envSrc)
   console.log(`\n[${hasDb ? 'PASS' : 'WARN'}] server/.env DATABASE_URL set`)
-  console.log(`[${hasJwt ? 'PASS' : 'WARN'}] server/.env JWT_SECRET set`)
+  if (jwtToCheck === undefined) {
+    const m = envSrc.match(/^JWT_SECRET=(.*)$/m)
+    jwtToCheck = m ? m[1].trim() : ''
+  }
 } else {
   console.log('\n[WARN] server/.env not present (copy from server/.env.example to run server)')
 }
+
+const jwtEval = evaluateJwtSecret(jwtToCheck, effectiveNodeEnv)
+console.log(`[${jwtEval.status}] ${jwtEval.detail} (NODE_ENV=${effectiveNodeEnv})`)
+if (jwtEval.status === 'FAIL') failed = true
 
 try {
   execFileSync(process.execPath, [path.join(root, 'scripts/check-doc-counts.mjs')], { stdio: 'pipe' })

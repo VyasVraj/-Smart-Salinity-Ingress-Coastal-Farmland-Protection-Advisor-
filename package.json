@@ -12,7 +12,8 @@
     "test:risk": "cd server && node src/tests/riskEngine.test.js",
     "stats": "node scripts/count-stats.mjs",
     "check:docs": "node scripts/check-doc-counts.mjs",
-    "preflight": "node scripts/preflight.mjs"
+    "preflight": "node scripts/preflight.mjs",
+    "gen-secrets": "node scripts/gen-secrets.mjs"
   },
   "devDependencies": {
     "concurrently": "^10.0.5"
