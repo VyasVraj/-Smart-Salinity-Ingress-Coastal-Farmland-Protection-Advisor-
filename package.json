@@ -9,7 +9,9 @@
     "install:all": "cd server && npm install && cd ../client && npm install",
     "db:push": "cd server && npx prisma db push",
     "db:seed": "cd server && node prisma/seed.js",
-    "test:risk": "cd server && node src/tests/riskEngine.test.js"
+    "test:risk": "cd server && node src/tests/riskEngine.test.js",
+    "stats": "node scripts/count-stats.mjs",
+    "check:docs": "node scripts/check-doc-counts.mjs"
   },
   "devDependencies": {
     "concurrently": "^10.0.5"

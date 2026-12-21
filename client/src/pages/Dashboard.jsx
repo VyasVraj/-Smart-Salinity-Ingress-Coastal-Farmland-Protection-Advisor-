@@ -47,9 +47,9 @@ function riskBorder(level) {
 
 const SEV_ORDER = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 }
 
-// ── GraniteStatusBadge ────────────────────────────────────────────────────────
+// ── AIStatusBadge ────────────────────────────────────────────────────────────
 
-function GraniteStatusBadge() {
+function AIStatusBadge() {
   const { user } = useAuth()
   const { data } = useQuery({
     queryKey: ['ai-health'],
@@ -655,7 +655,7 @@ export default function Dashboard() {
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
               <h1 style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.03em' }}>Salinity Shield AI</h1>
-              <GraniteStatusBadge />
+              <AIStatusBadge />
             </div>
             <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 1 }}>{t('dashboard.subtitle', 'Coastal Farmland Intelligence Center · Gujarat')}</div>
           </div>

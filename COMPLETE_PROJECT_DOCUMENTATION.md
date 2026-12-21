@@ -1,6 +1,6 @@
 # SALINITY SHIELD AI — COMPLETE PROJECT DOCUMENTATION
 
-> **Single Canonical Master Project Encyclopedia** — Updated `2026-12-20` (`main` branch).  
+> **Single Canonical Master Project Encyclopedia** — Updated `2026-12-21` (`main` branch, base commit `f4944ff` + Phase 1 housekeeping).  
 > **Project:** Salinity Shield AI — Smart Salinity Ingress & Coastal Farmland Protection Advisor  
 > **Target Classification:** **FUNDING / SHOWCASE-READY SOFTWARE PROTOTYPE WITH HARDWARE-READY ARCHITECTURE**  
 > **Verification Principle:** Counts, routes, models, and event inventories are generated from the repository by `scripts/count-stats.mjs` plus manual review; see [AUDIT_FINDINGS.md](./docs/AUDIT_FINDINGS.md). Historical `2026-11-28` (`migration/open-source-ai-iot`) and earlier snapshots are explicitly marked as superseded where applicable.
@@ -63,8 +63,8 @@
 
 ## 3.1 Programming, Markup, Query & Scripting Languages Actually Used
 1. **JavaScript (ES Modules, `.js` / `.mjs`)** — Core backend (`server/src/**`), Prisma seed/scripts (`server/prisma/seed.js`, `server/scripts/*.mjs`), root utilities (`scripts/count-stats.mjs`), client hooks/API/libs (`client/src/lib/*.js`, `client/src/hooks/*.js`), Playwright tests (`client/e2e/smoke.spec.mjs`).
-2. **JSX (React 18, `.jsx`)** — All 15 frontend pages (`client/src/pages/*.jsx`), UI components (`client/src/components/**/*.jsx`), `AuthContext.jsx`, and `App.jsx`.
-3. **SQL & Prisma Schema Language (`.prisma`, `.sql`)** — PostgreSQL 16 schema (`server/prisma/schema.prisma`, `23` models) and `9` tracked migration SQL files (`server/prisma/migrations/*/migration.sql`).
+2. **JSX (React 18, `.jsx`)** — All `16` frontend pages (`client/src/pages/*.jsx`), UI components (`client/src/components/**/*.jsx`), `AuthContext.jsx`, and `App.jsx`.
+3. **SQL & Prisma Schema Language (`.prisma`, `.sql`)** — PostgreSQL 16 schema (`server/prisma/schema.prisma`, `24` models) and `12` tracked migration SQL files (`server/prisma/migrations/*/migration.sql`).
 4. **C++ / Arduino (`.ino`)** — ESP32 edge node firmware template (`firmware/esp32_salinity_node/esp32_salinity_node.ino`).
 5. **HTML5 & CSS3 / Tailwind CSS** — `client/index.html`, `client/src/index.css`, `client/tailwind.config.js`, `client/postcss.config.js`.
 6. **JSON** — Package manifests (`package.json`, `server/package.json`, `client/package.json`), i18n dictionaries (`client/src/i18n/{en,hi,gu}.json`), eval fixtures (`server/src/tests/fixtures/gu_hi_eval.json`).
@@ -78,19 +78,19 @@
 |---|---|---|---|---|
 | **Frontend Core** | React `^18.3.1`, Vite `^5.4.5` | SPA & build bundler | `client/src/App.jsx` (`React.lazy` + `Suspense`), `client/vite.config.js` | `VERIFIED (Build Passed)` |
 | **Styling** | Tailwind CSS `^3.4.11`, CSS vars | Dark/Light coastal UI | `client/tailwind.config.js`, `client/src/index.css` | `VERIFIED` |
-| **State & Routing** | TanStack Query `^5.56.2`, React Router `^6.26.2` | Server cache & 17 routes | `client/src/App.jsx`, `client/src/hooks/useFarm.js` | `VERIFIED` |
-| **Maps & Charts** | Leaflet `^1.9.4`, Recharts `^2.12.7`, `@vis.gl/react-google-maps` `^1.9.0` | Live Risk Map, Heatmap, Charts | `LeafletRiskMap.jsx`, `SalinityCharts.jsx`, `GoogleRiskMap.jsx` | `VERIFIED` |
+| **State & Routing** | TanStack Query `^5.56.2`, React Router `^6.26.2` | Server cache & `18` React Router routes | `client/src/App.jsx`, `client/src/hooks/useFarm.js` | `VERIFIED` |
+| **Maps & Charts** | Leaflet `^1.9.4`, Recharts `^2.12.7` | Live Risk Map, Heatmap, Charts | `LeafletRiskMap.jsx`, `SalinityCharts.jsx` | `VERIFIED` |
 | **Offline PWA & Voice** | `vite-plugin-pwa` `^2.0.0`, Web Speech API | Offline queue + EN/HI/GU voice | `client/vite.config.js`, `offlineQueue.js`, `AIChatAdvisor.jsx` | `IMPLEMENTED` |
-| **Backend Server** | Node.js 24, Fastify `^4.28.1`, `@fastify/cors` `^9.0.1` | 77 REST endpoints + security headers | `server/src/server.js`, `server/src/routes/*.js` | `VERIFIED (Test Passed)` |
-| **Real-Time** | Socket.IO `^4.7.5` (`socket.io` + `socket.io-client`) | 19 live events (`tv` cookie auth) | `server/src/server.js`, `client/src/lib/socket.js` | `VERIFIED` |
+| **Backend Server** | Node.js 24, Fastify `^4.28.1`, `@fastify/cors` `^9.0.1` | `82` Fastify REST endpoints + security headers | `server/src/server.js`, `server/src/routes/*.js` | `VERIFIED (Test Passed)` |
+| **Real-Time** | Socket.IO `^4.7.5` (`socket.io` + `socket.io-client`) | `19` live events (`tv` cookie auth) | `server/src/server.js`, `client/src/lib/socket.js` | `VERIFIED` |
 | **Validation** | Zod `^3.23.8` | Request & AI output validation | `server/src/validation/schemas.js`, `server/src/ai/aiService.js` | `VERIFIED (Test Passed)` |
-| **Database & ORM** | PostgreSQL 16, Prisma `^5.22.0` | 23 models, 9 tracked migrations | `server/prisma/schema.prisma`, `server/src/db/client.js` | `VERIFIED` |
+| **Database & ORM** | PostgreSQL 16, Prisma `^5.22.0` | `24` Prisma models, `12` tracked migrations | `server/prisma/schema.prisma`, `server/src/db/client.js` | `VERIFIED` |
 | **AI Inference** | Ollama (`qwen2.5:3b` default), `AIProvider` | Local LLM + deterministic fallback | `server/src/ai/providers/*.js`, `server/src/ai/agents/*.js` | `IMPLEMENTED (Offline Fallback Tested)` |
 | **OCR & PDF** | `tesseract.js` `^7.0.0`, `pdfkit` `^0.21.0` | Soil Health Card OCR & PMFBY PDF | `shcScannerService.js`, `auditReportService.js` | `VERIFIED (Test Passed)` |
 | **IoT & Messaging** | `mqtt` `^5.16.1`, Mosquitto, ChirpStack | HTTP, MQTT, LoRaWAN ingestion | `mqttAdapter.js`, `lorawanAdapter.js`, `iotService.js` | `IMPLEMENTED (Software Tested)` |
-| **Auth & Security** | `node:crypto` (`scrypt`, HMAC-SHA256), `ioredis` (optional) | Password hashing, JWT cookies, rate limit | `authService.js`, `rateLimiter.js` | `VERIFIED (Test Passed)` |
+| **Auth & Security** | `node:crypto` (`scrypt` `N=131072`), `jose` HS256 JWT, `ioredis` (optional) | Password hashing, rotating JWT cookies, rate limit | `authService.js`, `rateLimiter.js` | `VERIFIED (Test Passed)` |
 | **Notifications** | `NotificationProvider` (`Mock` / `Twilio` via `fetch`) | Alert SMS / WhatsApp dispatch | `server/src/notifications/*.js` | `IMPLEMENTED (Mock Verified)` |
-| **CI / Testing** | Node test scripts, Playwright config, GitHub Actions | 14 server test files, 4 E2E specs | `server/src/tests/**`, `client/e2e/smoke.spec.mjs`, `.github/workflows/ci.yml` | `VERIFIED (Server Tests)` |
+| **CI / Testing** | Node test scripts, Playwright config, GitHub Actions | `19` server test files (`15` suites in `npm run test:all`), 4 E2E specs | `server/src/tests/**`, `client/e2e/smoke.spec.mjs`, `.github/workflows/ci.yml` | `VERIFIED (Server Tests)` |
 
 ---
 
@@ -101,7 +101,7 @@
 2. **API & Security Gateway (`server/src/server.js`, `routes/`):** Fastify 4 server with `@fastify/cors`, security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, HSTS in prod), per-route rate limiters (`authLimiter`, `chatLimiter`, `readingLimiter`, `telemetryLimiter`, `aiTestLimiter`), Zod schema validation, and `authenticate()` + `canAccessFarm()` + `requireRole()` RBAC.
 3. **Deterministic Agronomic & Safety Layer (`server/src/engine/`, `pipeline/`):** Pure arithmetic calculations (`riskEngine`, `riskExplainer`, `forecastEngine`, `whatIfEngine`, `waterQualityEngine`, `measurementMethodology`, `geospatialEngine`, `economicsEngine`, `schemeMatcherEngine`, `actionPolicyEngine`) and `readingPipeline.js` (anti-false-trigger, Haversine plume check, salt-removed drainage logs).
 4. **AI & Experimental ML Layer (`server/src/ai/`, `ml/`, `knowledge/`):** Provider-independent `AIProvider` (`OllamaProvider` / `MockAIProvider` + optional `AI_FALLBACK_PROVIDER`), `orchestrator.js` bounded-concurrency agent runner, `supervisor.js` contradiction detector, `domainClassifier.js`, `agriKnowledgeBase.js` RAG search, and `mlPipeline.js` (experimental synthetic-data models).
-5. **Persistence & Real-Time Layer (`server/prisma/`, `Socket.IO`):** PostgreSQL 16 via Prisma 5 (`23` models, `9` migrations), `AuditLog`, `NotificationLog`, and Socket.IO event broadcast (`19` events).
+5. **Persistence & Real-Time Layer (`server/prisma/`, `Socket.IO`):** PostgreSQL 16 via Prisma 5 (`24` Prisma models, `12` migrations), `AuditLog`, `NotificationLog`, `RefreshToken`, and Socket.IO event broadcast (`19` Socket.IO events).
 6. **Edge / IoT Layer (`firmware/`, `iot/`):** ESP32 C++ template with RS485/Modbus/analog placeholders, 12-slot ring buffer, `esp_task_wdt.h` watchdog, `MAX_PUMP_ON_SECONDS = 1800`, HTTP `/api/iot/telemetry`, Mosquitto MQTT, and ChirpStack LoRaWAN webhook.
 
 ```mermaid
@@ -117,12 +117,12 @@ flowchart TB
     Det --> Orch["Orchestrator (6+2 AI Agents + Supervisor)"]
     Orch --> Ollama["OllamaProvider (qwen2.5:3b) / Deterministic Fallback"]
     Det --> Notif["NotificationService (Mock / Twilio SMS & WhatsApp)"]
-    Det --> DB[("PostgreSQL 16 + Prisma 5 (23 Models)")]
+    Det --> DB[("PostgreSQL 16 + Prisma 5 (24 Models)")]
     Orch --> DB
   end
 
   subgraph Frontend["React 18 + Vite PWA"]
-    DB -->|"77 REST Endpoints + 19 Socket.IO Events"| UI["15 Lazy-Loaded Pages + Leaflet + Recharts + EN/HI/GU"]
+    DB -->|"82 REST Endpoints + 19 Socket.IO Events"| UI["16 Lazy-Loaded Pages + Leaflet + Recharts + EN/HI/GU"]
   end
 ```
 
@@ -204,7 +204,7 @@ flowchart TB
    - Priority order: `SAFETY_FAULT` (dry-run pump cutoff) -> `PREEMPT` (heavy rain rainwater inlet) -> `CONTAIN` (stop borewell pump *before* closing intake sluice; coastal edge isolation) -> `EVACUATE` (SSD gate + sump pump + `saltRemovedKg`) -> `RECOVER` (Leaching Requirement `LR`, Gypsum bypass for sodic soil, Conjunctive Blending `freshFraction`).
    - Interlocks: `manualOverride` blocks automated commands; intake valve close is blocked if borewell pump remains `ON`.
 9. **Security Algorithms (`server/src/auth/authService.js`, `iotService.js`):**
-   - `crypto.scrypt` (`N=16384, r=8, p=1`, 64-byte derived key, timing-safe comparison), HMAC-SHA256 JWT signing/verification with `tokenVersion` (`tv`), and SHA-256 device API key hashing + `MQTT_COMMAND_SECRET` HMAC signing.
+   - `crypto.scrypt` (`N=131072, r=8, p=1`, 64-byte derived key, timing-safe comparison; transparent rehash on login for legacy `N=16384` hashes), `jose` HS256 JWT signing/verification with `tokenVersion` (`tv`) and rotating `RefreshToken` reuse detection, and SHA-256 device API key hashing + `MQTT_COMMAND_SECRET` HMAC signing.
 
 ---
 
@@ -219,7 +219,7 @@ flowchart TB
 
 # PART 9 — DATABASE AND DATA MODEL DOCUMENTATION
 
-## 9.1 All `23` Prisma Models (`server/prisma/schema.prisma`)
+## 9.1 All `24` Prisma Models (`server/prisma/schema.prisma`)
 1. `User` (15 fields) — Auth credentials, `role`, `preferredLanguage`, `phone`, `notifyChannel`, `notifyMinSeverity`, `tokenVersion`.
 2. `Farm` (43 fields) — Farm profile, GPS, `autonomyMode`, `fullAutoEnabled/At/By`, `soilTexture`, `season`, pond capacity/level/EC.
 3. `SalinityReading` (36 fields) — Soil/GW EC, TDS, pH, moisture, water level, `source` (`SENSOR`/`SIMULATOR`/`MANUAL`), `qualityStatus`, `validationFlags`, optional NPK/SAR/RSC/Cl/sump/flow metrics.
@@ -243,8 +243,9 @@ flowchart TB
 21. `StandardsValidation` (9 fields) — Expert validation status (`PENDING`/`APPROVED`) per agronomic standard.
 22. `LabSample` (15 fields) — Imported laboratory soil/water samples (`method`, `soilEC`, `sar`, `rsc`, `labelRiskLevel`).
 23. `NotificationLog` (15 fields) — SMS/WhatsApp dispatch history (`channel`, `recipient`, `status`, `provider`, `externalId`).
+24. `RefreshToken` (9 fields) — Rotating refresh token storage (`familyId`, `tokenHash`, `expiresAt`, `revokedAt`, `replacedById`) for reuse detection.
 
-## 9.2 Tracked Prisma Migrations (`9` Total)
+## 9.2 Tracked Prisma Migrations (`12` Total)
 1. `20261128000001_open_source_ai_auth_iot`
 2. `20261128000002_data_quality_iot_calibration`
 3. `20261220000001_add_autonomous_actuation_and_standards`
@@ -288,7 +289,7 @@ erDiagram
   FieldZone ||--o{ Actuator : contains
   Actuator ||--o{ ActionExecution : executes
   AuditLog }o--o| User : records_actor
-  StandardsValidation }o--o| Farm : validates_standards
+  StandardsValidation["StandardsValidation (standalone governance table)"]
 ```
 
 ---
@@ -325,7 +326,7 @@ erDiagram
 
 # PART 14 — TESTING AND PERFORMANCE
 
-- **Verified Server Test Suite (`cd server ; npm run test:all` — 15 suites, 0 failures):**
+- **Verified Server Test Suite (`cd server ; npm run test:all` — `15` suites in `npm run test:all`, 0 failures):**
   - `riskEngine.test.js` (`21` passed)
   - `migrationRegression.test.mjs` (`9` passed)
   - `insightService.test.mjs` (`7` passed)
@@ -341,10 +342,11 @@ erDiagram
   - `metricsAuth.test.mjs` (passed)
   - `e2e/pipelineSmoke.e2e.mjs` (passed)
   - `e2e/socketIsolation.e2e.mjs` (passed)
-- **Additional Suites:**
+- **Remaining `4` Standalone Server Test Files (`19` total in `server/src/tests/` vs `15` in `npm run test:all`):**
+  - `node server/src/tests/aiProviderTest.mjs`: standalone AI provider smoke check (requires live/configured provider).
   - `node server/src/tests/domainClassifier.eval.mjs`: `30/30` domain classification passed (**classifier accuracy only, NOT language generation quality**).
   - `node server/src/tests/langEval.mjs`: generation-quality eval (`SKIPPED` when Ollama is offline).
-  - `server/src/tests/mqttIntegration.test.mjs`: Skips gracefully when MQTT broker is unreachable.
+  - `server/src/tests/mqttIntegration.test.mjs`: skips gracefully when MQTT broker is unreachable.
   - `client/e2e/smoke.spec.mjs`: 4 Playwright smoke specs (`NOT RUN LOCALLY`; wired as a non-blocking CI job).
 - **Frontend Production Build (`cd client ; npm run build`):** Succeeded in `3.01s`; entry JS chunk reduced from `1,112.04 kB` (`308.45 kB` gzip) to `298.08 kB` (`93.70 kB` gzip) via `React.lazy` code splitting; PWA precache `42` entries (`1174.56 KiB`).
 
@@ -353,11 +355,11 @@ erDiagram
 # PART 15 — COMPLETE PROJECT DIRECTORY EXPLANATION
 
 - `server/src/` — Backend source (`server.js`, `config/env.js`, `db/client.js`, `auth/authService.js`, `security/rateLimiter.js`, `validation/schemas.js`, `engine/*.js`, `pipeline/readingPipeline.js`, `ai/**`, `ml/mlPipeline.js`, `knowledge/agriKnowledgeBase.js`, `iot/*.js`, `notifications/*.js`, `services/*.js`, `routes/*.js`, `tests/**`).
-- `server/prisma/` — `schema.prisma` (`23` models), `seed.js` (`4` Gujarat farms + `StandardsValidation`), `migrations/` (`9` migrations).
-- `client/src/` — Frontend SPA (`App.jsx`, `main.jsx`, `index.css`, `pages/*.jsx` (`15`), `components/**`, `context/AuthContext.jsx`, `hooks/*.js`, `i18n/{en,hi,gu}.json`, `lib/*.js`, `utils/offlineQueue.js`).
+- `server/prisma/` — `schema.prisma` (`24` Prisma models), `seed.js` (`4` Gujarat farms + `StandardsValidation`), `migrations/` (`12` migrations).
+- `client/src/` — Frontend SPA (`App.jsx`, `main.jsx`, `index.css`, `pages/*.jsx` (`16` lazy-loaded pages), `components/**`, `context/AuthContext.jsx`, `hooks/*.js`, `i18n/{en,hi,gu}.json`, `lib/*.js`, `utils/offlineQueue.js`).
 - `firmware/` — `esp32_salinity_node/esp32_salinity_node.ino`, `README.md`, `HARDWARE_SAFETY.md`.
-- `scripts/` — `count-stats.mjs`, `backup-cron.example`, `backup-task.ps1` (+ `server/scripts/backup-db.mjs`, `restore-db.mjs`).
-- `docs/` — `SECURITY_UPGRADE_PLAN.md`.
+- `scripts/` — `count-stats.mjs`, `check-doc-counts.mjs`, `backup-cron.example`, `backup-task.ps1` (+ `server/scripts/backup-db.mjs`, `restore-db.mjs`).
+- `docs/` — `SECURITY_UPGRADE_PLAN.md`, `AUDIT_FINDINGS.md`, `archive/` (superseded historical reports).
 - `.github/workflows/ci.yml` — Automated CI (`server`, `client`, `firmware`, `integration`, non-blocking `client-e2e`).
 
 ---
@@ -366,7 +368,7 @@ erDiagram
 
 - **Root (`package.json`):** `concurrently` `^10.0.5` (dev).
 - **Server (`server/package.json`):** Runtime: `@fastify/cors` `^9.0.1`, `@prisma/client` `^5.22.0`, `dotenv` `^16.4.5`, `fastify` `^4.28.1`, `mqtt` `^5.16.1`, `pdfkit` `^0.21.0`, `socket.io` `^4.7.5`, `tesseract.js` `^7.0.0`, `zod` `^3.23.8`. Dev: `nodemon` `^3.1.9`, `prisma` `^5.22.0`. Optional lazy import: `ioredis` (only if installed & `REDIS_URL` set).
-- **Client (`client/package.json`):** Runtime: `@tanstack/react-query` `^5.56.2`, `@vis.gl/react-google-maps` `^1.9.0`, `leaflet` `^1.9.4`, `lucide-react` `^0.441.0`, `react` `^18.3.1`, `react-dom` `^18.3.1`, `react-router-dom` `^6.26.2`, `recharts` `^2.12.7`, `socket.io-client` `^4.7.5`. Dev: `@types/react` `^18.3.5`, `@types/react-dom` `^18.3.0`, `@vitejs/plugin-react` `^4.3.1`, `autoprefixer` `^10.4.20`, `postcss` `^8.4.45`, `tailwindcss` `^3.4.11`, `vite` `^5.4.5`, `vite-plugin-pwa` `^2.0.0`.
+- **Client (`client/package.json`):** Runtime: `@tanstack/react-query` `^5.56.2`, `leaflet` `^1.9.4`, `lucide-react` `^0.441.0`, `react` `^18.3.1`, `react-dom` `^18.3.1`, `react-router-dom` `^6.26.2`, `recharts` `^2.12.7`, `socket.io-client` `^4.7.5`. Dev: `@types/react` `^18.3.5`, `@types/react-dom` `^18.3.0`, `@vitejs/plugin-react` `^4.3.1`, `autoprefixer` `^10.4.20`, `postcss` `^8.4.45`, `tailwindcss` `^3.4.11`, `vite` `^5.4.5`, `vite-plugin-pwa` `^2.0.0`.
 
 ---
 
@@ -443,3 +445,173 @@ flowchart LR
   - **Satellite NDSI/NDVI Offline Overlay & Digital Twin Actuators:** `SIMULATED`
   - **ESP32 Firmware & Physical Hardware Control:** `TEMPLATE — NOT HIL TESTED`
   - **Agronomic Threshold Sign-Off (`StandardsValidation`):** `REQUIRES VALIDATION` (`PENDING`)
+
+
+---
+
+# COMPLETE PROJECT STATUS AUDIT
+
+**Audit Execution Date:** `2026-12-21 18:05 +05:30`  
+**Branch / HEAD:** `main` @ `f4944ff` (`phase-8: final documentation update, verified counts, and remaining real-world work table`)  
+**Audit Mode:** **READ-ONLY** (no application source code, database records, dependencies, or configurations were modified).
+
+---
+
+## 1. Executive Summary & Current Project Status
+
+Salinity Shield AI is a **software-verified, funding/showcase-ready prototype with hardware-ready architecture**. All `15` backend test suites in `npm run test:all`, the `30/30` EN/HI/GU domain-classifier check, and the `client` Vite PWA production build (`3.48s`) pass cleanly. However, it is **NOT** physically hardware-tested, field-validated, scientifically signed off, or production-deployed.
+
+| Repository Metric (`node scripts/count-stats.mjs`) | Verified Value |
+|---|---:|
+| Fastify REST Routes | `82` |
+| Prisma Models (`server/prisma/schema.prisma`) | `24` |
+| Tracked Prisma Migrations (`server/prisma/migrations/`) | `12` |
+| AI Agent Modules (`server/src/ai/agents/`) | `8` |
+| Unique Socket.IO Events | `19` |
+| Frontend Pages (`client/src/pages/`) | `16` |
+| Frontend React Router Routes (`client/src/App.jsx`) | `18` |
+| Server Test Files (`server/src/tests/`) | `19` |
+| Server Test Suites (`npm run test:all`) | `15` |
+
+---
+
+## 2. Project Structure, Unused & Legacy Audit
+
+| File / Folder | Purpose | Status | Issues Found |
+|---|---|---|---|
+| `client/src/components/LeafletRiskMap.jsx` | Active coastal salinity map | `WORKING AND TESTED` | None identified in build |
+| `client/src/components/GoogleRiskMap.jsx` | Google Maps alternative | `NOT INTEGRATED` (unused) | Never imported anywhere; `@vis.gl/react-google-maps` remains in `client/package.json` |
+| `client/update.js` | One-off CSS replacement script | `DEPRECATED` / stray | Leftover utility script inside `client/` |
+| `client/src/pages/Dashboard.jsx` (`GraniteStatusBadge`) | AI online/fallback status badge | `WORKING AND TESTED` | Legacy IBM Granite naming residue (`GraniteStatusBadge`) |
+| `server/src/routes/analytics.routes.js` (`graniteExplanation`) | Risk & What-If explanation response | `WORKING AND TESTED` | Legacy key `graniteExplanation` still returned and read by `ExplainableRiskScore.jsx` and `WhatIfPage.jsx` |
+| `PROJECT_DOCUMENTATION/`, root `PHASE_*.md`, `FINAL_PROJECT_AUDIT_REPORT.md` | Historical audit snapshots | `DEPRECATED` (historical) | Contain older pre-Phase-8 counts (`44`/`69` routes, `12`/`19` models) |
+| `firmware/esp32_salinity_node/esp32_salinity_node.ino` | ESP32 edge telemetry/control node | `REQUIRES PHYSICAL HARDWARE TESTING` | Template only — not compiled/HIL-tested locally |
+
+---
+
+## 3. Programming Languages & Dependency Audit
+
+- **Active Languages:** JavaScript (ES Modules `.js`/`.mjs`), JSX (`.jsx`), Prisma Schema (`.prisma`), SQL (`.sql`), C++/Arduino (`.ino`), HTML5, CSS3/Tailwind, JSON, YAML, Dockerfile/Nginx/Mosquitto/Caddy config, PowerShell (`.ps1`), Windows Batch (`.bat`).
+- **Not Used in Active Code:** Python, TypeScript (`.ts`/`.tsx`).
+- **Production Dependency Audit (`npm audit --omit=dev`):**
+  - **Root (`package.json`):** `0` vulnerabilities.
+  - **Server (`server/package.json`):** `7` vulnerabilities (`3` moderate, `4` high, `0` critical) — **regression from earlier `3 high` baseline** after adding `@fastify/swagger@^8.15.0`, `@fastify/swagger-ui@^4.2.0`, and `prom-client@15.1.3`. Note: `prom-client@15.1.3` is marked deprecated in favor of `@prometheus-io/client`.
+  - **Client (`client/package.json`):** `2` vulnerabilities (`1` moderate, `1` high, `0` critical).
+- **Prior-Major Stack Debt:** `fastify ^4.28.1`, `zod ^3.23.8`, `react-router-dom ^6.26.2`, `vite ^5.4.5` (upgrade roadmap documented in `docs/SECURITY_UPGRADE_PLAN.md`).
+
+---
+
+## 4. Complete Subsystem & Feature Status Matrix
+
+| Subsystem | Status | Evidence / Key Limitations |
+|---|---|---|
+| Frontend (`16` lazy-loaded pages, `18` routes) | `WORKING AND TESTED` (build) | `vite build` passed in `3.48s` (`45` precache entries); Playwright `client/e2e/smoke.spec.mjs` `NOT RUN LOCALLY` |
+| Backend REST API (`82` routes) & OpenAPI | `WORKING AND TESTED` | `docs/openapi.json` matches `73` paths / `82` operations; request ID + secret redaction enabled |
+| Database & Prisma (`24` models, `12` migrations) | `WORKING AND TESTED` | Additive migrations only; `RefreshToken`, `StandardsValidation`, `LabSample`, `NotificationLog`, `AuditLog` present |
+| Real-Time Socket.IO (`19` events) | `WORKING AND TESTED` | Room-scoped `emitToFarm(io, farmId, ...)` verified by `socketIsolation.e2e.mjs` (Farmer A=1, Farmer B=0, ADMIN=1) |
+| Auth, Sessions & Security | `WORKING AND TESTED` | `jose` HS256 JWT, `RefreshToken` rotation + reuse detection, `scrypt$131072$8$1` + legacy rehash, CSRF origin check, endpoint lockdown |
+| AI Provider & `8` Agent Modules | `PARTIALLY WORKING` | Deterministic fallbacks & `domainClassifier.eval.mjs` (`30/30`) pass; **Ollama offline** at `http://localhost:11434` (`langEval.mjs` `SKIPPED`) |
+| ML Pipeline (`server/src/ml/mlPipeline.js`) | `EXPERIMENTAL` | `FUTURE_OUTCOME` non-circular default, circular `RISK_ENGINE` blocked (`evaluationValid: false`); **synthetic data only**; in-memory `modelRegistryStore` lost on restart |
+| Deterministic Engines (`riskEngine`, `forecastEngine`, `economicsEngine`, etc.) | `WORKING AND TESTED` | Math verified by unit tests; `StandardsValidation` rows remain `PENDING` agronomist sign-off (`REQUIRES SCIENTIFIC VALIDATION`) |
+| Regional Intelligence & Heatmap | `PARTIALLY WORKING` | Haversine `<= 5 km` proximity alerts & IDW interpolation implemented; proximity does **not** prove hydraulic connectivity |
+| Satellite NDSI/NDVI & Weather (`weatherService.js`) | `SIMULATED` / `PARTIALLY WORKING` | Offline NDSI/NDVI overlay is `SIMULATED`; Open-Meteo has 30-min in-memory cache; **`highTideSurge` hardcoded `false` (no tide source)** |
+| Digital Twin & Closed-Loop Actuators | `SIMULATED` | Software policy (`CONTAIN`/`EVACUATE`/`RECOVER`/`PREEMPT`/`SAFETY_FAULT`) & interlocks tested; physical relays not connected |
+| IoT, MQTT, LoRaWAN & ESP32 Firmware | `REQUIRES PHYSICAL HARDWARE TESTING` | `lorawanAdapter.js` `lastFrameCounters` is in-memory only; `mqttIntegration.test.mjs` needs live broker; `.ino` is template only |
+| Soil Health Card OCR (`shcScannerService.js`) | `WORKING BUT NOT TESTED` (real cards) | Editable review table & `TESSERACT_LANGS` fallback added; `eval-shc-ocr.mjs` `NOT RUN` (no real card images) |
+
+---
+
+## 5. Per-Dimension Readiness Self-Assessment (Replaces Single Composite Score)
+
+| Dimension | Status / Evidence | Honest Caveat |
+|---|---|---|
+| Software Architecture & Modularity | Strong (`VERIFIED` via tests & build) | Single-instance in-memory fallbacks remain for weather cache and rate limiter without Redis |
+| Security & Auth Hygiene | Strong (`VERIFIED` via `authSession.test.mjs` & `socketIsolation.e2e.mjs`) | Prior-major deps (`fastify@4`, `zod@3`, `react-router-dom@6`, `vite@5`) and `npm audit` findings tracked in `docs/SECURITY_UPGRADE_PLAN.md` |
+| Automated Testing (Software) | `15/15` suites in `npm run test:all` pass | Playwright E2E, live MQTT broker, live Ollama `langEval.mjs`, and `k6` not yet executed locally |
+| AI / Multilingual Quality | Deterministic fallbacks & `30/30` classifier verified | Live Ollama generation quality (`EN/HI/GU`) `NOT RUN` (Ollama offline) |
+| Agronomic & Scientific Validation | Formulas tested against code constants | `StandardsValidation` rows remain `PENDING` agronomist sign-off; no field-lab paired dataset |
+| Physical IoT & Field Deployment | ESP32 `.ino` template & adapters present | Not HIL-tested, not deployed to VPS, no physical relays/sensors connected |
+| SMS / WhatsApp Notifications | `PARTIALLY WORKING` | `MockNotificationProvider` tested; WhatsApp falls back to SMS without `TWILIO_WHATSAPP_TEMPLATE_SID`; live Twilio/TRAI DLT unverified |
+| Privacy, Consent, Retention & Backups | `WORKING AND TESTED` | `/privacy` EN/HI/GU draft notice (needs legal review); export/delete & retention tested; encrypted backup/restore verified |
+| CI/CD & Production Deployment | `NOT RUN` / `PENDING OPS` | `.github/workflows/ci.yml` defined (first GitHub run pending); `docker-compose.prod.yml` & `Caddyfile` not deployed |
+
+---
+
+## 5. Testing Execution Summary (`2026-12-21`)
+
+| Test Suite / Check | Result | Notes |
+|---|---|---|
+| `cd server && npm run test:all` (`15` suites) | **PASS** (exit `0`) | `riskEngine` (`21`), `migrationRegression` (`9`), `insightService` (`7`), `chatAdvisorDomain` (`33`), `automation` (`13`), `fullAutomation` (`14`), `mlAndSupervisor` (`6`), `v2Engines` (`8`), `authSession` (`7`), `notifications` (`3`), `staleData`, `privacyRetention`, `metricsAuth`, `pipelineSmoke.e2e`, `socketIsolation.e2e` |
+| `node server/src/tests/domainClassifier.eval.mjs` | **PASS** (`30/30`) | Domain-classifier accuracy only (NOT language generation quality) |
+| `node server/src/tests/langEval.mjs` | **SKIPPED** | `SKIPPED (provider offline at http://localhost:11434)` |
+| `node server/scripts/eval-shc-ocr.mjs` | **NOT RUN** | No real SHC card images / ground-truth JSON provided |
+| `client/e2e/smoke.spec.mjs` (Playwright) | **NOT RUN LOCALLY** | Non-blocking CI job configured |
+| `perf/k6-readings.js` (k6 load test) | **NOT RUN** | No live server benchmark executed |
+| `server/src/tests/mqttIntegration.test.mjs` | **NOT RUN** | Requires live Mosquitto broker |
+| `cd client && npm run build` | **PASS** (`3.48s`) | `2493` modules transformed, `45` PWA precache entries |
+
+---
+
+## 6. Bug & Issue Register (Prioritized)
+
+| ID | Issue | Severity | Affected Module | Evidence | Impact | Recommended Fix |
+|---|---|---|---|---|---|---|
+| **AUD-001** | `server` prod dependencies have `7` vulnerabilities (`3` mod, `4` high) | `HIGH` | `server/package.json` | `npm audit --omit=dev` | Known CVEs in transitive deps | Plan Fastify 5 / `@fastify/swagger` v9 / `@prometheus-io/client` upgrade |
+| **AUD-002** | `prom-client@15.1.3` deprecated upstream | `LOW` | `server/package.json` | npm install warning | Maintenance debt | Migrate to `@prometheus-io/client` |
+| **AUD-003** | No real tide data source (`highTideSurge` hardcoded `false`) | `MEDIUM` | `server/src/services/weatherService.js:31,35` | Direct inspection | Coastal tidal pre-emption never fires | Integrate real tide API or document as unsupported |
+| **AUD-004** | In-memory-only runtime stores (`weatherService` cache, `lorawanAdapter` `lastFrameCounters`, `mlPipeline` `modelRegistryStore` & `inferenceAuditLog`) | `MEDIUM` | `weatherService.js:6`, `lorawanAdapter.js:12`, `mlPipeline.js:17-18` | Direct inspection | Lost on restart; breaks multi-instance scaling | Move frame counters & ML artifacts to PostgreSQL or Redis |
+| **AUD-005** | `lorawanAdapter.js` allows missing `LORAWAN_WEBHOOK_SECRET` outside `production` | `LOW` | `server/src/iot/lorawanAdapter.js:16` | Direct inspection | Unauthenticated webhook in staging/dev | Log loud warning or require explicit opt-out flag |
+| **AUD-006** | Unused `GoogleRiskMap.jsx` & unused `@vis.gl/react-google-maps` dep | `LOW` | `client/src/components/GoogleRiskMap.jsx`, `client/package.json` | Zero imports found | Extra bundle/dependency surface | Remove or wire behind feature flag |
+| **AUD-007** | Stray patch script `client/update.js` | `LOW` | `client/update.js` | Direct inspection | Repo clutter | Delete after confirming unused |
+| **AUD-008** | Legacy IBM Granite naming (`GraniteStatusBadge`, `graniteExplanation`) | `INFORMATIONAL` | `Dashboard.jsx:50-52`, `analytics.routes.js:54,243`, `ExplainableRiskScore.jsx:235`, `WhatIfPage.jsx:218` | Direct inspection | Confusing terminology | Rename to `AIStatusBadge` / keep `aiExplanation` only after deprecation window |
+| **AUD-009** | `client` prod dependencies have `2` vulnerabilities (`1` mod, `1` high) | `MEDIUM` | `client/package.json` | `npm audit --omit=dev` | Known client transitive CVEs | Schedule `react-router-dom` / `vite` major upgrades |
+| **AUD-010** | Historical root `.md` reports contain outdated counts | `INFORMATIONAL` | `FINAL_PROJECT_AUDIT_REPORT.md`, `PHASE_*.md`, `PROJECT_DOCUMENTATION/` | Repo listing | Confusion for new readers | Keep clearly archived or point to `COMPLETE_PROJECT_DOCUMENTATION.md` |
+
+---
+
+## 7. Prioritized Improvement Roadmap
+
+- **Phase A (Critical / Security):** Resolve `server` (`7`) and `client` (`2`) `npm audit --omit=dev` advisories on an upgrade branch; confirm production secrets & TLS/HTTPS before any live launch.
+- **Phase B (Core Functionality):** Persist `lorawanAdapter` frame counters & `mlPipeline` artifacts in PostgreSQL; remove stray `client/update.js` and unused `GoogleRiskMap.jsx` (or wire behind a flag); run Playwright `client/e2e/smoke.spec.mjs` against a live dev server.
+- **Phase C (Scientific & AI/ML Validation):** Start Ollama (`qwen2.5:3b` and `qwen2.5:7b`) and run `langEval.mjs`; obtain Gujarat agronomist sign-off for `StandardsValidation` (`icar_sodic_ph_cutoff`, `bis_c1_c4_wording`, crop citations); collect >= 10 paired `LabSample` readings and run `eval-shc-ocr.mjs` on real cards.
+- **Phase D (IoT & Hardware Readiness):** Execute `docs/PILOT_RUNBOOK.md` on a single real borewell with ESP32 + calibrated EC/TDS probe and hardware relay interlock HIL tests (`firmware/HARDWARE_SAFETY.md`).
+- **Phase E (Scalability & Production Readiness):** Deploy `docker-compose.prod.yml` + `Caddyfile` to a staging VPS, configure Redis for rate limiting, configure live Twilio + India TRAI DLT templates, run `perf/k6-readings.js`, and complete legal review of `/privacy`.
+- **Phase F (Future Enhancements):** Replace `highTideSurge: false` with a real coastal tide API; rename legacy `GraniteStatusBadge` / `graniteExplanation` identifiers.
+
+---
+
+## 8. Engineering Health Scores (Out of 10 — Self-Assessment, Not Certification)
+
+| # | Dimension | Score | Main Reason & Weakness |
+|---|---|---:|---|
+| 1 | Frontend functionality | `7.5/10` | Clean lazy-loaded build & i18n; Playwright E2E not run locally |
+| 2 | Backend functionality | `8.0/10` | `82` routes, Zod validation, OpenAPI; some in-memory stores |
+| 3 | Database reliability | `8.0/10` | `24` models, `12` additive migrations, encrypted backup/restore tested |
+| 4 | API integration | `7.5/10` | Consistent API + OpenAPI; live external integrations mostly untested |
+| 5 | AI implementation | `6.5/10` | Strong provider abstraction & RAG; Ollama offline during audit |
+| 6 | ML implementation | `4.5/10` | Honest non-circular default; synthetic data only & in-memory registry |
+| 7 | Algorithm correctness | `7.5/10` | Unit-tested deterministic formulas & BIS reconciliation |
+| 8 | Agricultural scientific reliability | `5.0/10` | Citations tracked, but `StandardsValidation` pending expert sign-off & uncalibrated ECa |
+| 9 | Regional intelligence | `6.5/10` | Haversine `<= 5 km` & IDW work; proximity != hydraulic connectivity |
+| 10 | Satellite & weather integration | `4.5/10` | Open-Meteo works w/ fallback; satellite overlay `SIMULATED` & no tide API |
+| 11 | Digital Twin | `6.0/10` | Good rule-based UI simulation; not physically calibrated |
+| 12 | IoT readiness | `6.0/10` | Software pipeline strong; no physical hardware / HIL test |
+| 13 | Automation safety | `7.5/10` | Opt-in `FULL_AUTO`, interlocks, watchdog template; no physical relay test |
+| 14 | Security | `7.5/10` | `jose`, refresh rotation/reuse, scrypt `131072`, CSRF; `7` server + `2` client prod audit items |
+| 15 | Performance | `6.0/10` | Good code-splitting (`305 kB` entry JS); k6 load test `NOT RUN` |
+| 16 | Testing quality | `7.5/10` | `15` server suites pass; browser E2E, live LLM & MQTT tests not run |
+| 17 | Documentation accuracy | `8.0/10` | `COMPLETE_PROJECT_DOCUMENTATION.md` synced to `count-stats.mjs`; old root `.md` files remain |
+| 18 | **Overall software prototype maturity** | **`7.0/10`** | Strong showcase/pilot-software base; requires real data, expert review & hardware HIL |
+
+---
+
+## 9. Final Readiness Assessment
+
+- **Academic project readiness:** **READY** — well-architected, honest, well-documented, `15/15` test suites passing.
+- **Hackathon / showcase readiness:** **READY** — polished UI, Digital Twin simulation, EN/HI/GU chat & fallback mode.
+- **Demonstration readiness:** **READY** — seeded 4-farm Gujarat demo with 5 km plume warning and offline-resilient AI fallback.
+- **Software prototype readiness:** **READY** — auth, RBAC, isolation, privacy, OpenAPI, metrics, backups verified in software.
+- **Scientific validation readiness:** **PENDING** — awaiting agronomist `StandardsValidation` sign-off and real paired `ECe` lab samples.
+- **Hardware integration readiness:** **ARCHITECTURE READY / NOT TESTED** — firmware is a template pending physical procurement & HIL tests.
+- **Real farm pilot readiness:** **NOT READY** — needs live calibrated sensor node, live Ollama/Twilio, legal privacy review, and VPS deployment.
+- **Production deployment readiness:** **NOT READY** — needs `npm audit` remediation, persistent stores for LoRaWAN/ML, live VPS/HTTPS deploy, and k6 load test.

@@ -51,7 +51,8 @@ export async function analyticsRoutes(fastify) {
     )
     if (r.success) aiExplanation = r.text
 
-    return { ...explanation, graniteExplanation: aiExplanation, aiExplanation, farm: { id: farm.id, farmName: farm.farmName, district: farm.district } }
+    // Deprecated alias: graniteExplanation will be removed in v2.1 (target 2027-03-01); use aiExplanation.
+    return { ...explanation, aiExplanation, graniteExplanation: aiExplanation, farm: { id: farm.id, farmName: farm.farmName, district: farm.district } }
   })
 
   // ── GET /api/farms/:id/forecast ────────────────────────────────────────────
@@ -240,7 +241,8 @@ export async function analyticsRoutes(fastify) {
       aiExplanation = langMap[language] || langMap.en
     }
 
-    return { ...result, graniteExplanation: aiExplanation, aiExplanation, scenarios: Object.values(SCENARIOS).map(s => ({ id: s.id, label: s.label, description: s.description })) }
+    // Deprecated alias: graniteExplanation will be removed in v2.1 (target 2027-03-01); use aiExplanation.
+    return { ...result, aiExplanation, graniteExplanation: aiExplanation, scenarios: Object.values(SCENARIOS).map(s => ({ id: s.id, label: s.label, description: s.description })) }
   })
 
   // ── GET /api/what-if/scenarios ─────────────────────────────────────────────

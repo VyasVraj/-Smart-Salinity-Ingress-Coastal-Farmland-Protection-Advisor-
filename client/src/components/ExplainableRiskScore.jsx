@@ -232,14 +232,14 @@ export function ExplainableRiskScore({ farmId }) {
             </div>
           </div>
 
-          {data.graniteExplanation && (
+          {(data.aiExplanation || data.graniteExplanation) && (
             <div style={{ background: 'var(--bg-card)', borderRadius: 8, padding: '0.75rem' }}>
               <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>🧠 AI Summary</p>
-              <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0 }}>{data.graniteExplanation}</p>
+              <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0 }}>{data.aiExplanation || data.graniteExplanation}</p>
             </div>
           )}
 
-          {!data.graniteExplanation && data.reasoningSummary && (
+          {!(data.aiExplanation || data.graniteExplanation) && data.reasoningSummary && (
             <div style={{ background: 'var(--bg-card)', borderRadius: 8, padding: '0.75rem' }}>
               <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Risk Summary</p>
               <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', margin: 0 }}>{data.reasoningSummary}</p>
