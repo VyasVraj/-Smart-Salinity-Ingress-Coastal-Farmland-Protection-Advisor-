@@ -27,12 +27,18 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-salinity_shield}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
       MQTT_COMMAND_SECRET: ${MQTT_COMMAND_SECRET:?Set MQTT_COMMAND_SECRET}
+      LORAWAN_WEBHOOK_SECRET: ${LORAWAN_WEBHOOK_SECRET:-}
       CLIENT_URL: ${CLIENT_URL:?Set CLIENT_URL}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
       AI_PROVIDER: ${AI_PROVIDER:-ollama}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
       ENABLE_API_DOCS: ${ENABLE_API_DOCS:-false}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      REDIS_URL: ${REDIS_URL:-}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      TIDE_API_URL: ${TIDE_API_URL:-}
+      TIDE_API_KEY: ${TIDE_API_KEY:-}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:5000/api/health || exit 1"]
       interval: 15s
@@ -48,6 +54,8 @@ services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:-localhost}
     ports:
       - "80:80"
       - "443:443"

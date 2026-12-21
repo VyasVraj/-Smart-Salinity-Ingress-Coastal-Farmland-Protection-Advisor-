@@ -1,31 +1,41 @@
 # VPS Production Deployment Guide (`docker-compose.prod.yml` + `Caddyfile`)
 
-Status: **NOT DEPLOYED** (Stack has not been deployed from this repository; follow and record a real run before marking verified).
+> **Status: `NOT DEPLOYED`** — This stack has **not** been deployed from this repository. Static review of `docker-compose.prod.yml` and `Caddyfile` passed; `docker compose config` was **not** run locally because `docker` is not installed on this machine.
 
-## 1. Required Environment Variables (`.env`)
-- `NODE_ENV=production`
-- `REQUIRE_AUTH=true`
-- `POSTGRES_PASSWORD=<strong-db-password>`
-- `JWT_SECRET=<64-char-random-hex>`
-- `MQTT_COMMAND_SECRET=<64-char-random-hex>`
-- `CLIENT_URL=https://your-domain.example`
-- `ALLOWED_ORIGINS=https://your-domain.example`
-- `SITE_DOMAIN=your-domain.example`
+## 1. Prerequisites
+- Linux VPS (Ubuntu 22.04/24.04 recommended) with Docker Engine and Docker Compose v2.
+- Domain DNS `A` record pointing to the VPS IP.
+- Open firewall ports: `80/tcp` and `443/tcp` (keep `5432` and `5000` internal to the Docker network; expose `1883/tcp` or TLS `8883/tcp` **only** if using `--profile mosquitto`).
 
-## 2. Firewall Ports
-- Allow `80/tcp` and `443/tcp` (Caddy automatic HTTPS).
-- Keep `5432` (PostgreSQL) and `5000` (Fastify) internal to the Docker network.
-- Allow `1883/tcp` (or TLS `8883/tcp`) only if `--profile mosquitto` is enabled for field IoT devices.
+## 2. Configure Environment
+```bash
+cp .env.production.example .env
+# Edit .env and set strong values for:
+# POSTGRES_PASSWORD, JWT_SECRET, MQTT_COMMAND_SECRET, LORAWAN_WEBHOOK_SECRET,
+# SITE_DOMAIN, CLIENT_URL, ALLOWED_ORIGINS
+```
 
-## 3. First-Run Commands
+## 3. Start Stack & Run Migrations
 ```bash
 docker compose -f docker-compose.prod.yml up -d --build
 docker compose -f docker-compose.prod.yml exec server npx prisma migrate deploy
-docker compose -f docker-compose.prod.yml exec server node prisma/seed.js
+```
+*(Optional profiles: add `--profile ollama` for local LLM inference or `--profile mosquitto` for MQTT broker.)*
+
+## 4. Bootstrap Admin Account (Do NOT seed demo accounts in prod)
+```bash
+docker compose -f docker-compose.prod.yml exec \
+  -e ADMIN_EMAIL=admin@your-domain.example \
+  -e ADMIN_PASSWORD='<strong-12+-char-password>' \
+  -e ADMIN_NAME='Admin User' \
+  server node scripts/create-admin.mjs
 ```
 
-## 4. Backup Cron & Post-Deploy Checklist
-- Schedule `server/scripts/backup-db.mjs` daily with `BACKUP_ENCRYPTION_KEY` and `BACKUP_UPLOAD_COMMAND`.
-- Verify `/api/health` returns `{ status: "ok" }` (no internals exposed).
-- Verify `/api/ai/health` returns `401` when unauthenticated.
-- Verify HTTPS certificate issuance via Caddy.
+## 5. Run Post-Deploy Smoke Test
+```bash
+node scripts/smoke-test.mjs https://your-domain.example
+```
+Expected: `6/6 passed` (`/api/health` returns `{ status: "ok", time }` with no internals; `/api/ai/health`, `/api/farms`, and `/api/metrics` return `401`).
+
+## 6. Daily Encrypted Backups
+Schedule `server/scripts/backup-db.mjs` via cron (`scripts/backup-cron.example`) with `BACKUP_ENCRYPTION_KEY` and `BACKUP_UPLOAD_COMMAND`.
