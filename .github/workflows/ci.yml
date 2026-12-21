@@ -113,10 +113,18 @@ jobs:
           node-version: '24'
       - name: Install Playwright and run smoke tests (non-blocking)
         working-directory: client
+        env:
+          E2E_START_SERVER: 'true'
         run: |
           npm ci
           npx playwright install --with-deps chromium
           npm run test:e2e
+      - name: Upload Playwright report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: docs/results/playwright-report/
 
   npm-audit:
     runs-on: ubuntu-latest
