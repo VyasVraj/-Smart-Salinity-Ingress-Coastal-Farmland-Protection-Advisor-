@@ -7,6 +7,7 @@ import {
   _resetLorawanWarnFlagForTests,
 } from '../iot/lorawanAdapter.js'
 import { persistModelArtifact, loadModelArtifactsFromDb } from '../ml/mlPipeline.js'
+import { waitForOrchestratorIdle } from '../ai/orchestrator.js'
 
 console.log('\n🔒 Phase 2 Persistence Hardening Tests (LoRaWAN + ML Artifacts)\n')
 
@@ -115,6 +116,8 @@ try {
     assert.equal(afterNext.lastFrameCounter, 11)
     ok('LoRaWAN accepts higher counter (fCnt=11) and updates DB atomically')
   } finally {
+    await waitForOrchestratorIdle(10000).catch(() => {})
+    await prisma.agentRun.deleteMany({ where: { reading: { deviceId: testDevEui } } }).catch(() => {})
     await prisma.salinityReading.deleteMany({ where: { deviceId: testDevEui } }).catch(() => {})
     await prisma.iotDevice.delete({ where: { id: device.id } }).catch(() => {})
   }

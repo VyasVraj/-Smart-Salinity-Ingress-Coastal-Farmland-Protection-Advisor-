@@ -8,7 +8,8 @@
 
 import prisma from '../db/client.js'
 import { calculateRisk } from '../engine/riskEngine.js'
-import { orchestrate } from '../ai/orchestrator.js'
+import { orchestrate, trackOrchestration, waitForOrchestratorIdle } from '../ai/orchestrator.js'
+export { waitForOrchestratorIdle }
 import { evaluateSensorHealth } from '../iot/iotService.js'
 import { emitToFarm } from '../realtime/socketRooms.js'
 import { readingsIngestedCounter } from '../observability/metrics.js'
@@ -233,21 +234,27 @@ export async function processReading(data, io) {
     }).catch(() => {})
   }
 
-  setImmediate(async () => {
-    try {
-      await orchestrate({
-        farm,
-        reading,
-        riskResult,
-        riskAssessmentId: riskAssessment.id,
-        history,
-        io,
-        language: data.language || farm.user?.preferredLanguage || 'en',
+  trackOrchestration(
+    new Promise((resolve) => {
+      setImmediate(async () => {
+        try {
+          await orchestrate({
+            farm,
+            reading,
+            riskResult,
+            riskAssessmentId: riskAssessment.id,
+            history,
+            io,
+            language: data.language || farm.user?.preferredLanguage || 'en',
+          })
+        } catch (err) {
+          console.error('[Pipeline] Orchestration error:', err.message)
+        } finally {
+          resolve()
+        }
       })
-    } catch (err) {
-      console.error('[Pipeline] Orchestration error:', err.message)
-    }
-  })
+    })
+  )
 
   return { reading, riskAssessment, duplicate: false }
 }

@@ -179,22 +179,51 @@ export function detectAgentContradictions(advisoriesByType = {}, reading = {}, r
   return contradictions
 }
 
-export async function orchestrate({ farm, reading, riskResult, riskAssessmentId, history, io, language }) {
+const inFlightOrchestrations = new Set()
+
+/**
+ * Track a background orchestration promise so tests/shutdown can await completion
+ * without changing production fire-and-forget behavior.
+ */
+export function trackOrchestration(promise) {
+  const p = Promise.resolve(promise).finally(() => {
+    inFlightOrchestrations.delete(p)
+  })
+  inFlightOrchestrations.add(p)
+  return p
+}
+
+export async function waitForOrchestratorIdle(timeoutMs = 10000) {
+  const deadline = Date.now() + timeoutMs
+  while (inFlightOrchestrations.size > 0) {
+    const remaining = deadline - Date.now()
+    if (remaining <= 0) {
+      throw new Error(`waitForOrchestratorIdle timed out after ${timeoutMs}ms (${inFlightOrchestrations.size} still running)`)
+    }
+    await Promise.race([
+      Promise.allSettled([...inFlightOrchestrations]),
+      new Promise((_, reject) => setTimeout(() => reject(new Error(`waitForOrchestratorIdle timed out after ${timeoutMs}ms`)), remaining)),
+    ])
+  }
+}
+
+export async function orchestrate({ farm, reading, riskResult, riskAssessmentId, history, io, language, prismaClient = prisma }) {
   const targetLang = language || farm.user?.preferredLanguage || 'en'
+  let phase0Failed = false
 
   // ── Phase 0: Priority Closed-Loop Actuation ──
   try {
-    const actuators = await prisma.actuator.findMany({ where: { farmId: farm.id } })
+    const actuators = await prismaClient.actuator.findMany({ where: { farmId: farm.id } })
     if (actuators.length > 0) {
       const recentReadings = Array.isArray(history) && history.length > 0
         ? history
-        : await prisma.sensorReading.findMany({
+        : await prismaClient.salinityReading.findMany({
             where: { farmId: farm.id },
             orderBy: { timestamp: 'desc' },
             take: 6,
           })
       const latestCal = reading?.deviceId
-        ? await prisma.deviceCalibration.findFirst({
+        ? await prismaClient.deviceCalibration.findFirst({
             where: { deviceId: reading.deviceId },
             orderBy: { calibratedAt: 'desc' },
           })
@@ -202,7 +231,7 @@ export async function orchestrate({ farm, reading, riskResult, riskAssessmentId,
 
       const [weatherContext, customRules] = await Promise.all([
         getWeatherContext(farm.latitude, farm.longitude),
-        prisma.automationRule.findMany({ where: { farmId: farm.id, enabled: true } }),
+        prismaClient.automationRule.findMany({ where: { farmId: farm.id, enabled: true } }),
       ])
       const { proposals, blocked } = evaluateAutonomousActions({
         farm,
@@ -225,16 +254,53 @@ export async function orchestrate({ farm, reading, riskResult, riskAssessmentId,
           verificationResult,
           io,
           language: targetLang,
+          prismaClient,
         })
       }
     }
   } catch (err) {
+    // Fail-safe: on any Phase 0 error, no actuator command is dispatched and any FULL_AUTO
+    // farm is treated as APPROVE_TO_ACT for this reading so unsafe actions never fire silently.
+    phase0Failed = true
     console.error('[Orchestrator] Phase 0 AutonomousActionAgent failed:', err.message)
+
+    try {
+      await prismaClient.agentRun?.create({
+        data: {
+          farmId: farm.id,
+          readingId: reading?.id || null,
+          agentName: 'AutonomousActionAgent',
+          triggerReason: `Phase 0 failure | Risk: ${riskResult?.riskLevel || 'UNKNOWN'}`,
+          status: 'FAILED',
+          outputSummary: String(err.message || err).slice(0, 500),
+        },
+      })
+    } catch { /* non-fatal in partial test DBs */ }
+
+    try {
+      await prismaClient.auditLog?.create({
+        data: {
+          farmId: farm.id,
+          action: 'AUTONOMOUS_AGENT_FAILED',
+          detail: {
+            readingId: reading?.id || null,
+            error: String(err.message || err).slice(0, 500),
+            effectiveModeFallback: farm?.autonomyMode === 'FULL_AUTO' ? 'APPROVE_TO_ACT' : (farm?.autonomyMode || 'ADVISORY_ONLY'),
+          },
+        },
+      })
+    } catch { /* non-fatal */ }
+
+    emit(io, farm.id, 'agent:failed', {
+      agentName: 'AutonomousActionAgent',
+      farmId: farm.id,
+      error: String(err.message || err),
+    })
   }
 
   if (!riskResult.triggerAgents) {
     console.log(`[Orchestrator] No agents triggered for farm ${farm.id} — LOW risk, STABLE trend`)
-    return
+    return { phase0Failed, effectiveAutonomyMode: phase0Failed && farm?.autonomyMode === 'FULL_AUTO' ? 'APPROVE_TO_ACT' : (farm?.autonomyMode || 'ADVISORY_ONLY') }
   }
 
   const agentsToRun = selectAgents(riskResult.riskLevel, riskResult.trend)
