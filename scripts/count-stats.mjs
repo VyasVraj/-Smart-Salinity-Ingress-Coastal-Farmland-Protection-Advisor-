@@ -94,11 +94,20 @@ export function collectStats() {
 
   const serverPkg = JSON.parse(read('server/package.json'))
   const testAllCmd = serverPkg.scripts?.['test:all'] || ''
-  const testAllSuites = testAllCmd
-    .split('&&')
-    .map(s => s.trim())
-    .filter(Boolean)
-    .map(s => s.replace(/^node\s+src\/tests\//, ''))
+  let testAllSuites = []
+  if (testAllCmd.includes('run-all-tests.mjs')) {
+    const runnerSrc = read('server/scripts/run-all-tests.mjs')
+    const arrMatch = runnerSrc.match(/export const SUITES\s*=\s*\[([\s\S]*?)\]/)
+    if (arrMatch) {
+      testAllSuites = [...arrMatch[1].matchAll(/['"]([^'"]+)['"]/g)].map(m => m[1])
+    }
+  } else {
+    testAllSuites = testAllCmd
+      .split('&&')
+      .map(s => s.trim())
+      .filter(Boolean)
+      .map(s => s.replace(/^node\s+src\/tests\//, ''))
+  }
 
   return {
     fastifyRoutes: routeCount,

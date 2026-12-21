@@ -6,18 +6,20 @@ import assert from 'node:assert/strict'
 import { classifyQuestion, getDomainResponseMessage } from '../ai/domainClassifier.js'
 import { runChatAdvisor } from '../ai/agents/chatAdvisor.js'
 import { OllamaProvider } from '../ai/providers/OllamaProvider.js'
+import { createTestReport } from './helpers/testReport.mjs'
 
-let passed = 0
-let failed = 0
+const report = createTestReport()
 
 async function test(name, fn) {
   try {
-    await fn()
-    console.log(`  [PASS] ${name}`)
-    passed++
+    const res = await fn()
+    if (res && res.skipped) {
+      report.skip(name, res.reason)
+      return
+    }
+    report.pass(name)
   } catch (err) {
-    console.error(`  [FAIL] ${name}: ${err.message}`)
-    failed++
+    report.fail(name, err)
   }
 }
 
@@ -165,8 +167,7 @@ await test('Live Ollama farm-related query succeeds and respects farm data', asy
   const provider = new OllamaProvider()
   const hc = await provider.healthCheck()
   if (!hc.ok) {
-    console.log(`    (Skipping live inference assertion: ${hc.details})`)
-    return
+    return { skipped: true, reason: hc.details }
   }
   const res = await runChatAdvisor({
     question: 'Why is my farm risk increasing?',
@@ -189,5 +190,4 @@ await test('searchKnowledge returns top-k grounded agronomic sources for gypsum/
   assert.equal(hits[0].id, 'KB-ICAR-CSSRI-SODIC')
 })
 
-console.log(`\n=== SUMMARY: ${passed} passed, ${failed} failed ===\n`)
-if (failed > 0) process.exit(1)
+report.summary()
