@@ -5,7 +5,9 @@ import { collectStats } from './count-stats.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(__dirname, '..')
-const docPath = path.join(root, 'COMPLETE_PROJECT_DOCUMENTATION.md')
+const docPath = process.env.DOC_CHECK_PATH
+  ? path.resolve(process.env.DOC_CHECK_PATH)
+  : path.join(root, 'COMPLETE_PROJECT_DOCUMENTATION.md')
 
 const stats = collectStats()
 const doc = fs.readFileSync(docPath, 'utf8')
@@ -152,6 +154,48 @@ for (let i = 0; i < headingLines.length; i++) {
       failures++
     } else {
       seenHeadings.add(key)
+    }
+  }
+}
+
+// E1a: Forbid legacy heading "COMPLETE PROJECT STATUS AUDIT" in master doc
+checked++
+if (/^#\s+COMPLETE PROJECT STATUS AUDIT\s*$/m.test(doc)) {
+  console.error('FORBIDDEN HEADING: Found "# COMPLETE PROJECT STATUS AUDIT" (must use "# CURRENT PROJECT STATUS AUDIT")')
+  failures++
+}
+
+// E1b: Any "<N> suites" mention in master doc must match real runner count
+for (const m of doc.matchAll(/\b(\d+)\s+suites\b/gi)) {
+  checked++
+  const found = Number(m[1])
+  if (found !== stats.serverTestSuitesInAll) {
+    console.error(`MISMATCH [suite mention]: doc has "${m[0]}", actual test:all suites = ${stats.serverTestSuitesInAll}`)
+    failures++
+  }
+}
+
+// E1c: Forbid known stale phrases in master doc
+for (const phrase of ['82 operations', 'pre-Phase-2', '1 route behind']) {
+  checked++
+  if (doc.includes(phrase)) {
+    console.error(`STALE PHRASE: found "${phrase}" in master document`)
+    failures++
+  }
+}
+
+// E1d: Build time ("built in X.XXs") must agree between Part 14 and # CURRENT PROJECT STATUS AUDIT
+const auditStart = doc.indexOf('# CURRENT PROJECT STATUS AUDIT')
+if (auditStart !== -1) {
+  const beforeAudit = doc.slice(0, auditStart)
+  const inAudit = doc.slice(auditStart)
+  const m1 = beforeAudit.match(/built in `?(\d+\.\d+s)`?/i)
+  const m2 = inAudit.match(/built in `?(\d+\.\d+s)`?/i)
+  if (m1 && m2) {
+    checked++
+    if (m1[1] !== m2[1]) {
+      console.error(`MISMATCH [build time]: Part 14 has "${m1[1]}" vs current audit "${m2[1]}"`)
+      failures++
     }
   }
 }
