@@ -1,27 +1,20 @@
 # Owner Action Checklist (External / Hardware / Human Tasks)
 
-Items that **cannot** be completed automatically inside the repository alone:
+> **All items below remain `PENDING`** — they require external accounts, physical hardware, live services, or human/legal/expert review outside this repository.
 
-## A. Security & Dependencies
-- [ ] Schedule isolated upgrade branches for major versions in `docs/SECURITY_UPGRADE_PLAN.md` (`fastify@5`, `zod@4`, `react-router-dom@7`, `vite@6`, `@prometheus-io/client`).
-- [ ] Generate unique 64-hex-char production secrets for `JWT_SECRET`, `MQTT_COMMAND_SECRET`, `LORAWAN_WEBHOOK_SECRET`, and `BACKUP_ENCRYPTION_KEY`.
-- [ ] Replace placeholder values in `server/.env` / VPS `.env` (never commit `.env`).
-
-## B. Local / Cloud Verification Not Run Yet
-- [ ] Run Playwright smoke E2E (`cd client && npm run test:e2e`) in an environment with Chromium installed.
-- [ ] Pull and run live Ollama (`qwen2.5:3b` and/or `qwen2.5:7b`) and run `node server/src/tests/langEval.mjs` to measure real EN/HI/GU generation quality.
-- [ ] Start Mosquitto broker (`docker compose up mosquitto`) and run `node server/src/tests/mqttIntegration.test.mjs`.
-- [ ] Run `k6 run perf/k6-readings.js` against a staging instance.
-- [ ] Push to GitHub and confirm `.github/workflows/ci.yml` passes (including `doc-counts`, `server`, `client`, `firmware`, `integration`).
-
-## C. Deployment & Ops
-- [ ] Provision Linux VPS + DNS `A` record, configure `.env` from `.env.production.example`, deploy `docker-compose.prod.yml` + `Caddyfile`.
-- [ ] Run `node server/scripts/create-admin.mjs` and `node scripts/smoke-test.mjs https://<your-domain>`.
-- [ ] Configure daily cron for `server/scripts/backup-db.mjs` and test restore on a staging DB.
-
-## D. Scientific, Legal & Hardware Validation
-- [ ] Send `docs/AGRONOMIST_REVIEW_PACKET.md` (using `docs/templates/outreach_email_agronomist.md`) to a coastal Gujarat agronomist and record sign-off via `PUT /api/validation/:id`.
-- [ ] Run the 14-day single-borewell pilot (`docs/PILOT_RUNBOOK.md`) with paired lab ECe samples (`docs/templates/lab_samples_template.csv`).
-- [ ] Evaluate `shcScannerService.js` on real Gujarat Soil Health Card images (`eval-shc-ocr.mjs`).
-- [ ] Compile and HIL-test `firmware/esp32_salinity_node/esp32_salinity_node.ino` with physical relays and interlocks (`firmware/HARDWARE_SAFETY.md`).
-- [ ] Obtain legal review of the draft `/privacy` notice and India TRAI DLT registration for live Twilio SMS/WhatsApp.
+| # | Action | Exact Commands | Expected Output | Where to Paste Evidence | Status | Date / Link |
+|---:|---|---|---|---|---|---|
+| 1 | Push to GitHub & check first CI run | `git push origin main` | All blocking jobs (`doc-counts`, `server`, `client`, `firmware`, `integration`) green | GitHub Actions URL | `PENDING` | TBD |
+| 2 | Run Playwright smoke E2E locally | `cd client && npm install && npm run e2e:install && E2E_START_SERVER=true npm run test:e2e` | `4 passed` + HTML report in `docs/results/playwright-report/` | `docs/results/playwright-report/` | `PENDING` | TBD |
+| 3 | Live Ollama `qwen2.5:3b` & `qwen2.5:7b` eval | `ollama pull qwen2.5:3b && ollama serve` then `OLLAMA_MODEL=qwen2.5:3b node server/src/tests/langEval.mjs` (repeat for `qwen2.5:7b`) | Non-skipped EN/HI/GU generation eval report | `docs/results/lang-eval-<date>.txt` | `PENDING` | TBD |
+| 4 | Load test with `k6` | `k6 run perf/k6-readings.js` (against staging URL) | p95 latency & error rate summary | `docs/results/k6-<date>.txt` | `PENDING` | TBD |
+| 5 | Compile ESP32 firmware template | `arduino-cli compile --fqbn esp32:esp32:esp32 firmware/esp32_salinity_node/esp32_salinity_node.ino` | Clean compile with 0 errors | `docs/results/firmware-compile-<date>.txt` | `PENDING` | TBD |
+| 6 | Live MQTT broker integration test | `docker compose up -d mosquitto && MQTT_BROKER_URL=mqtt://localhost:1883 node server/src/tests/mqttIntegration.test.mjs` | Non-skipped PASS | `docs/results/mqtt-test-<date>.txt` | `PENDING` | TBD |
+| 7 | Validate Compose & deploy VPS | `docker compose -f docker-compose.prod.yml config` then deploy per `docs/DEPLOY_VPS.md`, run `node server/scripts/create-admin.mjs`, then `node scripts/smoke-test.mjs https://<domain>` | `6/6 passed` | `docs/results/smoke-<date>.txt` | `PENDING` | TBD |
+| 8 | Agronomist review & sign-off | Email `docs/AGRONOMIST_REVIEW_PACKET.md` using `docs/templates/outreach_email_agronomist.md`; record via `PUT /api/validation/:id` | `APPROVED` / `REVISION_REQUESTED` rows in `StandardsValidation` | `docs/AGRONOMIST_REVIEW_PACKET.md` | `PENDING` | TBD |
+| 9 | Order 1 ESP32 + EC/TDS probe & 14-day pilot | Follow `docs/PILOT_RUNBOOK.md` and `firmware/HARDWARE_SAFETY.md` | 14-day continuous sensor log | Pilot log archive | `PENDING` | TBD |
+| 10 | Collect 10+ paired lab `ECe` samples | Fill `docs/templates/lab_samples_template.csv` & POST `/api/farms/:id/lab-samples/import` + `/eca-calibration` | Fitted slope/intercept/R² (`pairsUsed >= 10`) | Farm calibration record | `PENDING` | TBD |
+| 11 | Real Gujarat SHC OCR evaluation | Run `node server/scripts/eval-shc-ocr.mjs` on real anonymized cards | Character/field accuracy report | `docs/results/shc-ocr-<date>.txt` | `PENDING` | TBD |
+| 12 | Legal review of `/privacy` notice | Share `client/src/pages/PrivacyPage.jsx` with legal counsel | Approved DPDP-aligned notice | Legal sign-off note | `PENDING` | TBD |
+| 13 | Live Twilio SMS/WhatsApp & India TRAI DLT | Configure `TWILIO_*` env vars, register DLT sender/template per `docs/NOTIFICATIONS.md` | `SENT` row in `NotificationLog` | `NotificationLog` screenshot/ID | `PENDING` | TBD |
+| 14 | Isolated major-version upgrade branch | Follow `docs/SECURITY_UPGRADE_PLAN.md` (`fastify@5`, `zod@4`, `react-router-dom@7`, `vite@6`, `@prometheus-io/client`) | `npm audit --omit=dev` reduced & `npm run test:all` passing | Upgrade PR URL | `PENDING` | TBD |
