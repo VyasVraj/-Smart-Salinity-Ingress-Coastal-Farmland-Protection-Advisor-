@@ -20,7 +20,7 @@ An event-driven, open-source multi-agent AI and IoT agricultural platform for mo
 | Provider-Independent AI (Ollama) | **Implemented & Tested** | Abstracted via `AIProvider` + `OllamaProvider` (`qwen2.5:3b` default) + deterministic fallbacks |
 | Contextual Multi-Turn Chatbot | **Implemented & Tested** | English, Hindi (हिंदी), Gujarati (ગુજરાતી) with DB-persisted conversation history |
 | Analytics & Experimental ML | **Implemented & Tested** | Forecast, What-If Simulator, Explainable Risk Score, Decision Trace, Risk Heatmap, OLS + bagged decision stumps (experimental) |
-| Auth & Security | **Implemented & Tested** | Fail-safe `REQUIRE_AUTH=true` default, `scrypt` hashing, HMAC-SHA256 JWT + `tokenVersion` revocation, rate limiting |
+| Auth & Security | **Implemented & Tested** | Fail-safe `REQUIRE_AUTH=true` default, `scrypt` (`N=131072`) hashing, `jose` HS256 JWT + rotating `RefreshToken` reuse detection, CSRF origin check, rate limiting |
 | Farmer Notifications (SMS/WA) | **Implemented (Mock Tested)** | `NotificationProvider` (`MockNotificationProvider` / `TwilioProvider`) + `NotificationLog` + E.164 preferences |
 | IoT & MQTT Ingestion Layer | **Implemented (Software)** | Device registration, hashed API keys, telemetry validation, Mosquitto MQTT adapter; ESP32 firmware is `TEMPLATE - NOT HIL TESTED` |
 | Docker Compose Deployment | **Implemented (Config)** | `docker-compose.yml` for PostgreSQL, Ollama, Mosquitto, Fastify, Nginx |
@@ -103,7 +103,7 @@ docker compose exec ollama ollama pull qwen2.5:3b
 ## Running Tests
 ```bash
 cd server
-npm run test:all                    # Full 15-suite backend verification + stale-data + E2E
+npm run test:all                    # Full 17-suite backend verification + stale-data + persistence + E2E
 node src/tests/domainClassifier.eval.mjs  # 30-prompt EN/HI/GU domain-classifier accuracy check
 node src/tests/langEval.mjs         # Live Ollama generation-quality eval (skips if offline)
 npm run docs:openapi                # Export OpenAPI 3.0 spec to docs/openapi.json
@@ -123,6 +123,9 @@ npm run test:e2e                    # Playwright 4-flow smoke suite (NOT RUN loc
 - [Notifications & TRAI DLT](./docs/NOTIFICATIONS.md)
 - [VPS Deployment Guide](./docs/DEPLOY_VPS.md)
 - [Performance & k6](./docs/PERFORMANCE.md)
+- [Demo Guide](./docs/DEMO.md) · [Demo Script](./docs/DEMO_SCRIPT.md) · [Pitch Summary](./docs/PITCH.md) · [Judges FAQ](./docs/FAQ_JUDGES.md)
+- [Agronomist Review Packet](./docs/AGRONOMIST_REVIEW_PACKET.md) · [Owner Action Checklist](./docs/OWNER_ACTION_CHECKLIST.md)
+- [Final Release Report](./docs/FINAL_RELEASE_REPORT.md)
 
 ---
 
