@@ -679,13 +679,16 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* ── Regional Saline Plume Early Warning Banner ─────────────────────── */}
+      {/* ── Nearby High-Salinity Groundwater Proximity Alert Banner ─────────── */}
       {plumeAlerts.length > 0 && (
-        <div style={{ marginBottom: '0.875rem', padding: '0.75rem 1rem', borderRadius: 10, background: 'rgba(255,45,120,0.1)', border: '1px solid rgba(255,45,120,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
+        <div
+          title="Proximity does not confirm hydraulic connection."
+          style={{ marginBottom: '0.875rem', padding: '0.75rem 1rem', borderRadius: 10, background: 'rgba(255,45,120,0.1)', border: '1px solid rgba(255,45,120,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}
+        >
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#FF2D78', fontSize: '0.8125rem', fontWeight: 600 }}>
             <AlertTriangle size={16} />
             <span>
-              REGIONAL SALINE PLUME WARNING: Upstream farm {plumeAlerts[0].sourceFarm?.farmName || 'nearby'} recorded {plumeAlerts[0].sourceECiw} dS/m ({plumeAlerts[0].distanceKm} km away · ETA {plumeAlerts[0].etaMinutes} min).
+              Nearby farm ({plumeAlerts[0].sourceFarm?.farmName || 'nearby'}, {plumeAlerts[0].distanceKm} km away) reports high groundwater salinity ({plumeAlerts[0].sourceECiw} dS/m) — check your borewell. Indicative ETA: ~{plumeAlerts[0].etaMinutes} min.
             </span>
           </div>
           <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center' }}>

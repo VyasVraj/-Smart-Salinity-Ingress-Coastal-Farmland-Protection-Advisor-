@@ -20,7 +20,7 @@
     "test:automation": "node src/tests/automation.test.mjs",
     "test:e2e": "node src/tests/e2e/pipelineSmoke.e2e.mjs",
     "docs:openapi": "node scripts/export-openapi.mjs",
-    "test:all": "node src/tests/riskEngine.test.js && node src/tests/migrationRegression.test.mjs && node src/tests/insightService.test.mjs && node src/tests/chatAdvisorDomain.test.mjs && node src/tests/automation.test.mjs && node src/tests/fullAutomation.test.mjs && node src/tests/mlAndSupervisor.test.mjs && node src/tests/v2Engines.test.mjs && node src/tests/authSession.test.mjs && node src/tests/notifications.test.mjs && node src/tests/staleData.test.mjs && node src/tests/privacyRetention.test.mjs && node src/tests/metricsAuth.test.mjs && node src/tests/persistenceHardening.test.mjs && node src/tests/e2e/pipelineSmoke.e2e.mjs && node src/tests/e2e/socketIsolation.e2e.mjs"
+    "test:all": "node src/tests/riskEngine.test.js && node src/tests/migrationRegression.test.mjs && node src/tests/insightService.test.mjs && node src/tests/chatAdvisorDomain.test.mjs && node src/tests/automation.test.mjs && node src/tests/fullAutomation.test.mjs && node src/tests/mlAndSupervisor.test.mjs && node src/tests/v2Engines.test.mjs && node src/tests/authSession.test.mjs && node src/tests/notifications.test.mjs && node src/tests/staleData.test.mjs && node src/tests/privacyRetention.test.mjs && node src/tests/metricsAuth.test.mjs && node src/tests/persistenceHardening.test.mjs && node src/tests/tideProvider.test.mjs && node src/tests/e2e/pipelineSmoke.e2e.mjs && node src/tests/e2e/socketIsolation.e2e.mjs"
   },
   "dependencies": {
     "@fastify/cors": "^9.0.1",

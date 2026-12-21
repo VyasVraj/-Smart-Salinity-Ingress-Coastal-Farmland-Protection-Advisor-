@@ -327,7 +327,7 @@ export function evaluateAutonomousActions({
         })
       }
     }
-    if (weatherContext.highTideSurge && sluice && sluice.state === 'OPEN') {
+    if (weatherContext.tide?.available === true && weatherContext.highTideSurge === true && sluice && sluice.state === 'OPEN') {
       rawCandidates.push({
         priority: 7,
         defenseStage: 'PREEMPT',

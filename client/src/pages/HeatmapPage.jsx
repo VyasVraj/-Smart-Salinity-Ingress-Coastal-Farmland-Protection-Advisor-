@@ -138,7 +138,7 @@ export default function HeatmapPage() {
           </span>
         </div>
         <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginTop: '0.2rem', marginBottom: 0 }}>
-          Gujarat coastal farmland — live risk visualization · OpenStreetMap
+          Gujarat coastal farmland — live risk visualization · OpenStreetMap · Spatial IDW estimates are indicative only (isEstimated: true) and do not confirm hydraulic connection.
         </p>
       </div>
 
