@@ -114,6 +114,48 @@ for (const check of checks) {
   }
 }
 
+// E2: Verify docs/openapi.json operation count matches Fastify route count
+const openapiPath = path.join(root, 'docs/openapi.json')
+if (fs.existsSync(openapiPath)) {
+  const spec = JSON.parse(fs.readFileSync(openapiPath, 'utf8'))
+  let openapiOps = 0
+  for (const methods of Object.values(spec.paths || {})) {
+    openapiOps += Object.keys(methods || {}).length
+  }
+  checked++
+  if (openapiOps !== stats.fastifyRoutes) {
+    console.error(`MISMATCH [OpenAPI operations]: docs/openapi.json has ${openapiOps}, Fastify routes = ${stats.fastifyRoutes}`)
+    failures++
+  }
+} else {
+  console.error('MISSING [OpenAPI snapshot]: docs/openapi.json not found')
+  failures++
+}
+
+// F2: Fail if two headings with identical text exist at the same level in COMPLETE_PROJECT_DOCUMENTATION.md
+const seenHeadings = new Set()
+const headingLines = doc.split(/\r?\n/)
+let inFence = false
+for (let i = 0; i < headingLines.length; i++) {
+  const line = headingLines[i]
+  if (/^```/.test(line.trim())) {
+    inFence = !inFence
+    continue
+  }
+  if (inFence) continue
+  const hm = line.match(/^(#{1,6})\s+(.+?)\s*$/)
+  if (hm) {
+    const key = `${hm[1].length}:${hm[2].toLowerCase()}`
+    checked++
+    if (seenHeadings.has(key)) {
+      console.error(`DUPLICATE HEADING [level ${hm[1].length}]: "${hm[2]}" at line ${i + 1}`)
+      failures++
+    } else {
+      seenHeadings.add(key)
+    }
+  }
+}
+
 if (failures > 0) {
   console.error(`\nFAILED: ${failures} doc-count mismatch(es) found across ${checked} checks.`)
   process.exit(1)

@@ -1331,6 +1331,36 @@
         }
       }
     },
+    "/api/iot/devices/{deviceId}/reset-frame-counter": {
+      "put": {
+        "tags": [
+          "IoT"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "deviceId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/iot/devices/{deviceId}/status": {
       "put": {
         "tags": [
