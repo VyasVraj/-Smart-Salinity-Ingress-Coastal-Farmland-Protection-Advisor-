@@ -64,7 +64,7 @@
 ## 3.1 Programming, Markup, Query & Scripting Languages Actually Used
 1. **JavaScript (ES Modules, `.js` / `.mjs`)** — Core backend (`server/src/**`), Prisma seed/scripts (`server/prisma/seed.js`, `server/scripts/*.mjs`), root utilities (`scripts/count-stats.mjs`), client hooks/API/libs (`client/src/lib/*.js`, `client/src/hooks/*.js`), Playwright tests (`client/e2e/smoke.spec.mjs`).
 2. **JSX (React 18, `.jsx`)** — All `16` frontend pages (`client/src/pages/*.jsx`), UI components (`client/src/components/**/*.jsx`), `AuthContext.jsx`, and `App.jsx`.
-3. **SQL & Prisma Schema Language (`.prisma`, `.sql`)** — PostgreSQL 16 schema (`server/prisma/schema.prisma`, `24` models) and `12` tracked migration SQL files (`server/prisma/migrations/*/migration.sql`).
+3. **SQL & Prisma Schema Language (`.prisma`, `.sql`)** — PostgreSQL 16 schema (`server/prisma/schema.prisma`, `25` Prisma models) and `13` tracked migration SQL files (`server/prisma/migrations/*/migration.sql`).
 4. **C++ / Arduino (`.ino`)** — ESP32 edge node firmware template (`firmware/esp32_salinity_node/esp32_salinity_node.ino`).
 5. **HTML5 & CSS3 / Tailwind CSS** — `client/index.html`, `client/src/index.css`, `client/tailwind.config.js`, `client/postcss.config.js`.
 6. **JSON** — Package manifests (`package.json`, `server/package.json`, `client/package.json`), i18n dictionaries (`client/src/i18n/{en,hi,gu}.json`), eval fixtures (`server/src/tests/fixtures/gu_hi_eval.json`).
@@ -81,16 +81,16 @@
 | **State & Routing** | TanStack Query `^5.56.2`, React Router `^6.26.2` | Server cache & `18` React Router routes | `client/src/App.jsx`, `client/src/hooks/useFarm.js` | `VERIFIED` |
 | **Maps & Charts** | Leaflet `^1.9.4`, Recharts `^2.12.7` | Live Risk Map, Heatmap, Charts | `LeafletRiskMap.jsx`, `SalinityCharts.jsx` | `VERIFIED` |
 | **Offline PWA & Voice** | `vite-plugin-pwa` `^2.0.0`, Web Speech API | Offline queue + EN/HI/GU voice | `client/vite.config.js`, `offlineQueue.js`, `AIChatAdvisor.jsx` | `IMPLEMENTED` |
-| **Backend Server** | Node.js 24, Fastify `^4.28.1`, `@fastify/cors` `^9.0.1` | `82` Fastify REST endpoints + security headers | `server/src/server.js`, `server/src/routes/*.js` | `VERIFIED (Test Passed)` |
+| **Backend Server** | Node.js 24, Fastify `^4.28.1`, `@fastify/cors` `^9.0.1` | `83` Fastify REST endpoints + security headers | `server/src/server.js`, `server/src/routes/*.js` | `VERIFIED (Test Passed)` |
 | **Real-Time** | Socket.IO `^4.7.5` (`socket.io` + `socket.io-client`) | `19` live events (`tv` cookie auth) | `server/src/server.js`, `client/src/lib/socket.js` | `VERIFIED` |
 | **Validation** | Zod `^3.23.8` | Request & AI output validation | `server/src/validation/schemas.js`, `server/src/ai/aiService.js` | `VERIFIED (Test Passed)` |
-| **Database & ORM** | PostgreSQL 16, Prisma `^5.22.0` | `24` Prisma models, `12` tracked migrations | `server/prisma/schema.prisma`, `server/src/db/client.js` | `VERIFIED` |
+| **Database & ORM** | PostgreSQL 16, Prisma `^5.22.0` | `25` Prisma models, `13` tracked migrations | `server/prisma/schema.prisma`, `server/src/db/client.js` | `VERIFIED` |
 | **AI Inference** | Ollama (`qwen2.5:3b` default), `AIProvider` | Local LLM + deterministic fallback | `server/src/ai/providers/*.js`, `server/src/ai/agents/*.js` | `IMPLEMENTED (Offline Fallback Tested)` |
 | **OCR & PDF** | `tesseract.js` `^7.0.0`, `pdfkit` `^0.21.0` | Soil Health Card OCR & PMFBY PDF | `shcScannerService.js`, `auditReportService.js` | `VERIFIED (Test Passed)` |
 | **IoT & Messaging** | `mqtt` `^5.16.1`, Mosquitto, ChirpStack | HTTP, MQTT, LoRaWAN ingestion | `mqttAdapter.js`, `lorawanAdapter.js`, `iotService.js` | `IMPLEMENTED (Software Tested)` |
 | **Auth & Security** | `node:crypto` (`scrypt` `N=131072`), `jose` HS256 JWT, `ioredis` (optional) | Password hashing, rotating JWT cookies, rate limit | `authService.js`, `rateLimiter.js` | `VERIFIED (Test Passed)` |
 | **Notifications** | `NotificationProvider` (`Mock` / `Twilio` via `fetch`) | Alert SMS / WhatsApp dispatch | `server/src/notifications/*.js` | `IMPLEMENTED (Mock Verified)` |
-| **CI / Testing** | Node test scripts, Playwright config, GitHub Actions | `19` server test files (`15` suites in `npm run test:all`), 4 E2E specs | `server/src/tests/**`, `client/e2e/smoke.spec.mjs`, `.github/workflows/ci.yml` | `VERIFIED (Server Tests)` |
+| **CI / Testing** | Node test scripts, Playwright config, GitHub Actions | `21` server test files (`17` suites in `npm run test:all`), 4 E2E specs | `server/src/tests/**`, `client/e2e/smoke.spec.mjs`, `.github/workflows/ci.yml` | `VERIFIED (Server Tests)` |
 
 ---
 
@@ -101,7 +101,7 @@
 2. **API & Security Gateway (`server/src/server.js`, `routes/`):** Fastify 4 server with `@fastify/cors`, security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, HSTS in prod), per-route rate limiters (`authLimiter`, `chatLimiter`, `readingLimiter`, `telemetryLimiter`, `aiTestLimiter`), Zod schema validation, and `authenticate()` + `canAccessFarm()` + `requireRole()` RBAC.
 3. **Deterministic Agronomic & Safety Layer (`server/src/engine/`, `pipeline/`):** Pure arithmetic calculations (`riskEngine`, `riskExplainer`, `forecastEngine`, `whatIfEngine`, `waterQualityEngine`, `measurementMethodology`, `geospatialEngine`, `economicsEngine`, `schemeMatcherEngine`, `actionPolicyEngine`) and `readingPipeline.js` (anti-false-trigger, Haversine plume check, salt-removed drainage logs).
 4. **AI & Experimental ML Layer (`server/src/ai/`, `ml/`, `knowledge/`):** Provider-independent `AIProvider` (`OllamaProvider` / `MockAIProvider` + optional `AI_FALLBACK_PROVIDER`), `orchestrator.js` bounded-concurrency agent runner, `supervisor.js` contradiction detector, `domainClassifier.js`, `agriKnowledgeBase.js` RAG search, and `mlPipeline.js` (experimental synthetic-data models).
-5. **Persistence & Real-Time Layer (`server/prisma/`, `Socket.IO`):** PostgreSQL 16 via Prisma 5 (`24` Prisma models, `12` migrations), `AuditLog`, `NotificationLog`, `RefreshToken`, and Socket.IO event broadcast (`19` Socket.IO events).
+5. **Persistence & Real-Time Layer (`server/prisma/`, `Socket.IO`):** PostgreSQL 16 via Prisma 5 (`25` Prisma models, `13` migrations), `AuditLog`, `NotificationLog`, `RefreshToken`, `MlModelArtifact`, and Socket.IO event broadcast (`19` Socket.IO events).
 6. **Edge / IoT Layer (`firmware/`, `iot/`):** ESP32 C++ template with RS485/Modbus/analog placeholders, 12-slot ring buffer, `esp_task_wdt.h` watchdog, `MAX_PUMP_ON_SECONDS = 1800`, HTTP `/api/iot/telemetry`, Mosquitto MQTT, and ChirpStack LoRaWAN webhook.
 
 ```mermaid
@@ -117,12 +117,12 @@ flowchart TB
     Det --> Orch["Orchestrator (6+2 AI Agents + Supervisor)"]
     Orch --> Ollama["OllamaProvider (qwen2.5:3b) / Deterministic Fallback"]
     Det --> Notif["NotificationService (Mock / Twilio SMS & WhatsApp)"]
-    Det --> DB[("PostgreSQL 16 + Prisma 5 (24 Models)")]
+    Det --> DB[("PostgreSQL 16 + Prisma 5 (25 Models)")]
     Orch --> DB
   end
 
   subgraph Frontend["React 18 + Vite PWA"]
-    DB -->|"82 REST Endpoints + 19 Socket.IO Events"| UI["16 Lazy-Loaded Pages + Leaflet + Recharts + EN/HI/GU"]
+    DB -->|"83 REST Endpoints + 19 Socket.IO Events"| UI["16 Lazy-Loaded Pages + Leaflet + Recharts + EN/HI/GU"]
   end
 ```
 
@@ -219,7 +219,7 @@ flowchart TB
 
 # PART 9 — DATABASE AND DATA MODEL DOCUMENTATION
 
-## 9.1 All `24` Prisma Models (`server/prisma/schema.prisma`)
+## 9.1 All `25` Prisma Models (`server/prisma/schema.prisma`)
 1. `User` (15 fields) — Auth credentials, `role`, `preferredLanguage`, `phone`, `notifyChannel`, `notifyMinSeverity`, `tokenVersion`.
 2. `Farm` (43 fields) — Farm profile, GPS, `autonomyMode`, `fullAutoEnabled/At/By`, `soilTexture`, `season`, pond capacity/level/EC.
 3. `SalinityReading` (36 fields) — Soil/GW EC, TDS, pH, moisture, water level, `source` (`SENSOR`/`SIMULATOR`/`MANUAL`), `qualityStatus`, `validationFlags`, optional NPK/SAR/RSC/Cl/sump/flow metrics.
@@ -244,8 +244,9 @@ flowchart TB
 22. `LabSample` (15 fields) — Imported laboratory soil/water samples (`method`, `soilEC`, `sar`, `rsc`, `labelRiskLevel`).
 23. `NotificationLog` (15 fields) — SMS/WhatsApp dispatch history (`channel`, `recipient`, `status`, `provider`, `externalId`).
 24. `RefreshToken` (9 fields) — Rotating refresh token storage (`familyId`, `tokenHash`, `expiresAt`, `revokedAt`, `replacedById`) for reuse detection.
+25. `MlModelArtifact` (11 fields) — Persisted experimental ML model artifacts (`modelId`, `name`, `version`, `status`, `labelSource`, `circular`, `metrics`, `artifact`, `trainedAt`).
 
-## 9.2 Tracked Prisma Migrations (`12` Total)
+## 9.2 Tracked Prisma Migrations (`13` Total)
 1. `20261128000001_open_source_ai_auth_iot`
 2. `20261128000002_data_quality_iot_calibration`
 3. `20261220000001_add_autonomous_actuation_and_standards`
@@ -258,6 +259,7 @@ flowchart TB
 10. `20261221_000005_refresh_tokens`
 11. `20261221_000006_eca_calibration_fields`
 12. `20261221_000007_privacy_consent_and_deletion`
+13. `20261221_000008_lorawan_fcnt_and_ml_artifacts`
 
 ```mermaid
 erDiagram
@@ -296,7 +298,7 @@ erDiagram
 
 # PART 10 — COMPLETE BACKEND API & REAL-TIME SPECIFICATION
 
-- **Total Fastify REST Routes:** `82` (`docs/openapi.json` exports `73` paths, `82` operations; `count-stats.mjs` counts `82` route registrations across `server.js` and `server/src/routes/*.js`).
+- **Total Fastify REST Routes:** `83` (`82` in `docs/openapi.json` snapshot pre-Phase-2 + `PUT /api/iot/devices/:deviceId/reset-frame-counter` added in Phase 2).
 - **Total Unique Socket.IO Events (`19`):** `action:approval_required`, `action:executed`, `action:rejected`, `actuator:command`, `actuator:updated`, `agent:completed`, `agent:failed`, `agent:started`, `alert:created`, `device:status`, `error`, `farm:autonomy_updated`, `orchestrator:completed`, `orchestrator:started`, `plume:acknowledged`, `plume:warning`, `reading:received`, `risk:assessed`, `sensor_health:resolved`.
 
 ---
@@ -326,7 +328,7 @@ erDiagram
 
 # PART 14 — TESTING AND PERFORMANCE
 
-- **Verified Server Test Suite (`cd server ; npm run test:all` — `15` suites in `npm run test:all`, 0 failures):**
+- **Verified Server Test Suite (`cd server ; npm run test:all` — `17` suites in `npm run test:all`, 0 failures):**
   - `riskEngine.test.js` (`21` passed)
   - `migrationRegression.test.mjs` (`9` passed)
   - `insightService.test.mjs` (`7` passed)
@@ -342,7 +344,7 @@ erDiagram
   - `metricsAuth.test.mjs` (passed)
   - `e2e/pipelineSmoke.e2e.mjs` (passed)
   - `e2e/socketIsolation.e2e.mjs` (passed)
-- **Remaining `4` Standalone Server Test Files (`19` total in `server/src/tests/` vs `15` in `npm run test:all`):**
+- **Remaining `4` Standalone Server Test Files (`21` total in `server/src/tests/` vs `17` in `npm run test:all`):**
   - `node server/src/tests/aiProviderTest.mjs`: standalone AI provider smoke check (requires live/configured provider).
   - `node server/src/tests/domainClassifier.eval.mjs`: `30/30` domain classification passed (**classifier accuracy only, NOT language generation quality**).
   - `node server/src/tests/langEval.mjs`: generation-quality eval (`SKIPPED` when Ollama is offline).
@@ -355,7 +357,7 @@ erDiagram
 # PART 15 — COMPLETE PROJECT DIRECTORY EXPLANATION
 
 - `server/src/` — Backend source (`server.js`, `config/env.js`, `db/client.js`, `auth/authService.js`, `security/rateLimiter.js`, `validation/schemas.js`, `engine/*.js`, `pipeline/readingPipeline.js`, `ai/**`, `ml/mlPipeline.js`, `knowledge/agriKnowledgeBase.js`, `iot/*.js`, `notifications/*.js`, `services/*.js`, `routes/*.js`, `tests/**`).
-- `server/prisma/` — `schema.prisma` (`24` Prisma models), `seed.js` (`4` Gujarat farms + `StandardsValidation`), `migrations/` (`12` migrations).
+- `server/prisma/` — `schema.prisma` (`25` Prisma models), `seed.js` (`4` Gujarat farms + `StandardsValidation`), `migrations/` (`13` migrations).
 - `client/src/` — Frontend SPA (`App.jsx`, `main.jsx`, `index.css`, `pages/*.jsx` (`16` lazy-loaded pages), `components/**`, `context/AuthContext.jsx`, `hooks/*.js`, `i18n/{en,hi,gu}.json`, `lib/*.js`, `utils/offlineQueue.js`).
 - `firmware/` — `esp32_salinity_node/esp32_salinity_node.ino`, `README.md`, `HARDWARE_SAFETY.md`.
 - `scripts/` — `count-stats.mjs`, `check-doc-counts.mjs`, `backup-cron.example`, `backup-task.ps1` (+ `server/scripts/backup-db.mjs`, `restore-db.mjs`).
@@ -408,7 +410,7 @@ flowchart LR
 
 # PART 20 — FINAL PROJECT STATUS AND TECHNOLOGY SUMMARY
 
-- **Summary:** Salinity Shield AI is a **funding/showcase-ready software prototype with hardware-ready architecture** (`82` Fastify routes, `24` Prisma models, `12` migrations, `8` AI agent modules, `19` Socket.IO events, `16` lazy-loaded React pages / `18` routes, `19` server test files).
+- **Summary:** Salinity Shield AI is a **funding/showcase-ready software prototype with hardware-ready architecture** (`83` Fastify routes, `25` Prisma models, `13` migrations, `8` AI agent modules, `19` Socket.IO events, `16` lazy-loaded React pages / `18` routes, `21` server test files).
 
 ## 2026-12-20 Hardening Update (Phases 0–7)
 
@@ -463,15 +465,15 @@ Salinity Shield AI is a **software-verified, funding/showcase-ready prototype wi
 
 | Repository Metric (`node scripts/count-stats.mjs`) | Verified Value |
 |---|---:|
-| Fastify REST Routes | `82` |
-| Prisma Models (`server/prisma/schema.prisma`) | `24` |
-| Tracked Prisma Migrations (`server/prisma/migrations/`) | `12` |
+| Fastify REST Routes | `83` |
+| Prisma Models (`server/prisma/schema.prisma`) | `25` |
+| Tracked Prisma Migrations (`server/prisma/migrations/`) | `13` |
 | AI Agent Modules (`server/src/ai/agents/`) | `8` |
 | Unique Socket.IO Events | `19` |
 | Frontend Pages (`client/src/pages/`) | `16` |
 | Frontend React Router Routes (`client/src/App.jsx`) | `18` |
-| Server Test Files (`server/src/tests/`) | `19` |
-| Server Test Suites (`npm run test:all`) | `15` |
+| Server Test Files (`server/src/tests/`) | `21` |
+| Server Test Suites (`npm run test:all`) | `17` |
 
 ---
 
@@ -507,7 +509,7 @@ Salinity Shield AI is a **software-verified, funding/showcase-ready prototype wi
 |---|---|---|
 | Frontend (`16` lazy-loaded pages, `18` routes) | `WORKING AND TESTED` (build) | `vite build` passed in `3.48s` (`45` precache entries); Playwright `client/e2e/smoke.spec.mjs` `NOT RUN LOCALLY` |
 | Backend REST API (`82` routes) & OpenAPI | `WORKING AND TESTED` | `docs/openapi.json` matches `73` paths / `82` operations; request ID + secret redaction enabled |
-| Database & Prisma (`24` models, `12` migrations) | `WORKING AND TESTED` | Additive migrations only; `RefreshToken`, `StandardsValidation`, `LabSample`, `NotificationLog`, `AuditLog` present |
+| Database & Prisma (`25` models, `13` migrations) | `WORKING AND TESTED` | Additive migrations only; `RefreshToken`, `StandardsValidation`, `LabSample`, `NotificationLog`, `AuditLog`, `MlModelArtifact` present |
 | Real-Time Socket.IO (`19` events) | `WORKING AND TESTED` | Room-scoped `emitToFarm(io, farmId, ...)` verified by `socketIsolation.e2e.mjs` (Farmer A=1, Farmer B=0, ADMIN=1) |
 | Auth, Sessions & Security | `WORKING AND TESTED` | `jose` HS256 JWT, `RefreshToken` rotation + reuse detection, `scrypt$131072$8$1` + legacy rehash, CSRF origin check, endpoint lockdown |
 | AI Provider & `8` Agent Modules | `PARTIALLY WORKING` | Deterministic fallbacks & `domainClassifier.eval.mjs` (`30/30`) pass; **Ollama offline** at `http://localhost:11434` (`langEval.mjs` `SKIPPED`) |
@@ -527,7 +529,7 @@ Salinity Shield AI is a **software-verified, funding/showcase-ready prototype wi
 |---|---|---|
 | Software Architecture & Modularity | Strong (`VERIFIED` via tests & build) | Single-instance in-memory fallbacks remain for weather cache and rate limiter without Redis |
 | Security & Auth Hygiene | Strong (`VERIFIED` via `authSession.test.mjs` & `socketIsolation.e2e.mjs`) | Prior-major deps (`fastify@4`, `zod@3`, `react-router-dom@6`, `vite@5`) and `npm audit` findings tracked in `docs/SECURITY_UPGRADE_PLAN.md` |
-| Automated Testing (Software) | `15/15` suites in `npm run test:all` pass | Playwright E2E, live MQTT broker, live Ollama `langEval.mjs`, and `k6` not yet executed locally |
+| Automated Testing (Software) | `17` suites in `npm run test:all` pass | Playwright E2E, live MQTT broker, live Ollama `langEval.mjs`, and `k6` not yet executed locally |
 | AI / Multilingual Quality | Deterministic fallbacks & `30/30` classifier verified | Live Ollama generation quality (`EN/HI/GU`) `NOT RUN` (Ollama offline) |
 | Agronomic & Scientific Validation | Formulas tested against code constants | `StandardsValidation` rows remain `PENDING` agronomist sign-off; no field-lab paired dataset |
 | Physical IoT & Field Deployment | ESP32 `.ino` template & adapters present | Not HIL-tested, not deployed to VPS, no physical relays/sensors connected |

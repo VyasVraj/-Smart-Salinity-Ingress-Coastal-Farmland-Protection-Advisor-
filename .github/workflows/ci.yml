@@ -7,6 +7,16 @@ on:
     branches: [main]
 
 jobs:
+  doc-counts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify documentation counts match repository
+        run: node scripts/check-doc-counts.mjs
+
   server:
     runs-on: ubuntu-latest
     services:
@@ -88,8 +98,9 @@ jobs:
             sleep 3
           done
           cd server && npm ci && MQTT_BROKER_URL=mqtt://localhost:1883 node src/tests/mqttIntegration.test.mjs
-        finally: |
-          docker compose down -v
+      - name: Tear down Docker Compose stack
+        if: always()
+        run: docker compose down -v
 
   client-e2e:
     runs-on: ubuntu-latest
