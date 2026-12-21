@@ -1,5 +1,3 @@
-import swagger from '@fastify/swagger'
-import swaggerUi from '@fastify/swagger-ui'
 import { zodToJsonSchema } from 'zod-to-json-schema'
 import {
   readingSchema,
@@ -48,7 +46,10 @@ function inferSecurity(url) {
   return [{ cookieAuth: [] }, { bearerAuth: [] }]
 }
 
-export async function registerOpenApi(fastify, { enableUi = false } = {}) {
+export async function registerOpenApi(fastify, { enableUi = false, enabled = true } = {}) {
+  if (!enabled && !enableUi) return
+
+  const { default: swagger } = await import('@fastify/swagger')
   await fastify.register(swagger, {
     openapi: {
       openapi: '3.0.3',
@@ -68,6 +69,7 @@ export async function registerOpenApi(fastify, { enableUi = false } = {}) {
   })
 
   if (enableUi) {
+    const { default: swaggerUi } = await import('@fastify/swagger-ui')
     await fastify.register(swaggerUi, {
       routePrefix: '/api/docs',
       uiConfig: { docExpansion: 'list', deepLinking: true },

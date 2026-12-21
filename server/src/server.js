@@ -84,7 +84,9 @@ const fastify = Fastify({
 const enableDocs = process.env.ENABLE_API_DOCS
   ? process.env.ENABLE_API_DOCS === 'true'
   : config.nodeEnv !== 'production'
-await registerOpenApi(fastify, { enableUi: enableDocs })
+if (enableDocs) {
+  await registerOpenApi(fastify, { enableUi: true, enabled: true })
+}
 
 await fastify.register(cors, {
   origin: config.allowedOrigins,

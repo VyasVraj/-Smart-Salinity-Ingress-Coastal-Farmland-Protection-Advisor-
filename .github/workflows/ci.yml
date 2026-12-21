@@ -117,6 +117,12 @@ jobs:
           node-version: '24'
       - name: Production dependency vulnerability audit (non-blocking report)
         run: |
-          npm audit --omit=dev || true
-          cd server && npm audit --omit=dev || true
-          cd ../client && npm audit --omit=dev || true
+          mkdir -p audit-reports
+          npm audit --omit=dev --audit-level=high > audit-reports/root.txt 2>&1 || true
+          (cd server && npm audit --omit=dev --audit-level=high > ../audit-reports/server.txt 2>&1) || true
+          (cd client && npm audit --omit=dev --audit-level=high > ../audit-reports/client.txt 2>&1) || true
+      - name: Upload audit report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-audit-report
+          path: audit-reports/
