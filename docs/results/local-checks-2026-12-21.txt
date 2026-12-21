@@ -1,0 +1,27 @@
+﻿=== Local Verification Checks (2026-12-21) ===
+
+--- domainClassifier.eval.mjs ---
+
+🏷️  Domain Classifier Accuracy Check (NOT language generation quality)
+
+
+📊 Classifier Accuracy: 30/30 passed, 0 failed
+
+
+--- langEval.mjs ---
+SKIPPED (provider offline at http://localhost:11434)
+
+--- mqttIntegration.test.mjs ---
+SKIPPED: MQTT broker unreachable at mqtt://localhost:1883 ()
+
+--- Ollama HTTP reachability ---
+Ollama offline / unreachable at http://localhost:11434 (ollama binary installed locally)
+
+--- k6 / docker / mosquitto / arduino-cli ---
+k6: NOT INSTALLED
+docker: NOT INSTALLED
+mosquitto: NOT INSTALLED
+arduino-cli: NOT INSTALLED
+
+--- Playwright check ---
+@playwright/test NOT INSTALLED in client/node_modules
