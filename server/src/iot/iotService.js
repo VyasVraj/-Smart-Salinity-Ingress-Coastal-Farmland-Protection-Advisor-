@@ -212,23 +212,89 @@ export async function recordCalibration(deviceId, payload) {
   })
 }
 
-export async function ingestDeviceTelemetry({ deviceId, apiKey, skipApiKeyCheck = false, payload, io }) {
+export async function ingestDeviceTelemetry({ deviceId, apiKey, skipApiKeyCheck = false, protocol = 'HTTP', payload, io }) {
   const device = await prisma.iotDevice.findUnique({
     where: { deviceId },
     include: { calibrations: { orderBy: { calibratedAt: 'desc' }, take: 1 } },
   })
-  if (!device) return { ok: false, status: 404, error: `Unknown device: ${deviceId}` }
-  if (device.status === 'REVOKED' || device.status === 'DISABLED') {
-    return { ok: false, status: 403, error: `Device is ${device.status}` }
+  if (!device) {
+    // Auto-discovery on first telemetry: create PENDING_APPROVAL record without API key
+    const targetFarm = payload?.farmId
+      ? await prisma.farm.findUnique({ where: { id: payload.farmId } })
+      : await prisma.farm.findFirst({ orderBy: { createdAt: 'asc' } })
+    if (!targetFarm) return { ok: false, status: 404, error: `Unknown device: ${deviceId}` }
+
+    const discovered = await prisma.iotDevice.create({
+      data: {
+        deviceId,
+        farmId: targetFarm.id,
+        name: payload?.name || `Auto-Discovered (${deviceId})`,
+        protocol: String(protocol || 'MQTT').toUpperCase(),
+        apiKeyHash: null,
+        status: 'PENDING_APPROVAL',
+      },
+    })
+    await prisma.auditLog.create({
+      data: {
+        farmId: targetFarm.id,
+        action: 'DEVICE_AUTO_DISCOVERED',
+        detail: { deviceId, protocol: discovered.protocol },
+      },
+    }).catch(() => {})
+    emitToFarm(io, targetFarm.id, 'device:discovered', {
+      deviceId,
+      farmId: targetFarm.id,
+      protocol: discovered.protocol,
+      status: 'PENDING_APPROVAL',
+      timestamp: new Date().toISOString(),
+    })
+    return {
+      ok: false,
+      status: 202,
+      discovered: true,
+      deviceStatus: 'PENDING_APPROVAL',
+      error: `Device ${deviceId} auto-discovered as PENDING_APPROVAL; admin must approve and provision key.`,
+    }
   }
 
-  if (!skipApiKeyCheck && (!apiKey || hashDeviceKey(apiKey) !== device.apiKeyHash)) {
+  if (device.status === 'REVOKED' || device.status === 'DISABLED' || device.status === 'PENDING_APPROVAL') {
+    return { ok: false, status: 403, deviceStatus: device.status, error: `Device is ${device.status}` }
+  }
+
+  if (!skipApiKeyCheck && (!apiKey || !device.apiKeyHash || hashDeviceKey(apiKey) !== device.apiKeyHash)) {
     await prisma.iotDevice.update({ where: { id: device.id }, data: { failureCount: { increment: 1 } } }).catch(() => {})
     return { ok: false, status: 401, error: 'Invalid device API key' }
   }
 
   if (payload?.farmId && payload.farmId !== device.farmId) {
     return { ok: false, status: 403, error: 'Device is not authorized for the specified farmId' }
+  }
+
+  // Batched offline ring-buffer sync support
+  const batchItems = Array.isArray(payload) ? payload : (Array.isArray(payload?.readings) ? payload.readings : null)
+  if (batchItems) {
+    let processed = 0
+    let duplicates = 0
+    let failed = 0
+    const results = []
+    for (const item of batchItems.slice(0, 50)) {
+      const single = await ingestDeviceTelemetry({
+        deviceId,
+        apiKey,
+        skipApiKeyCheck: true,
+        protocol,
+        payload: { ...item, deviceId, farmId: device.farmId },
+        io,
+      })
+      results.push(single)
+      if (single.ok) {
+        if (single.duplicate) duplicates++
+        else processed++
+      } else {
+        failed++
+      }
+    }
+    return { ok: true, status: 202, batch: true, total: batchItems.length, processed, duplicates, failed, results }
   }
 
   const latestCal = device.calibrations?.[0] || null

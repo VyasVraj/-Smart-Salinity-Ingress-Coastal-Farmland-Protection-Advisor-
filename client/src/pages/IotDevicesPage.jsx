@@ -1,16 +1,18 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Cpu, Plus, Key, ShieldOff, CheckCircle2, AlertTriangle, RefreshCw, Wrench } from 'lucide-react'
 import { api } from '../lib/api.js'
+import { socket } from '../lib/socket.js'
 import { useFarms } from '../hooks/useFarm.js'
 import { formatTime } from '../lib/utils.js'
 
 const STATUS_STYLE = {
-  ACTIVE:   { color: '#45D483', bg: 'rgba(69,212,131,0.1)',  border: 'rgba(69,212,131,0.3)' },
-  PENDING:  { color: '#F5B942', bg: 'rgba(245,185,66,0.1)',  border: 'rgba(245,185,66,0.3)' },
-  OFFLINE:  { color: '#FF554D', bg: 'rgba(255,85,77,0.1)',   border: 'rgba(255,85,77,0.3)' },
-  DISABLED: { color: '#94A3B8', bg: 'rgba(148,163,184,0.1)', border: 'rgba(148,163,184,0.3)' },
-  REVOKED:  { color: '#FF2D78', bg: 'rgba(255,45,120,0.1)',  border: 'rgba(255,45,120,0.3)' },
+  ACTIVE:           { color: '#45D483', bg: 'rgba(69,212,131,0.1)',  border: 'rgba(69,212,131,0.3)' },
+  PENDING:          { color: '#F5B942', bg: 'rgba(245,185,66,0.1)',  border: 'rgba(245,185,66,0.3)' },
+  PENDING_APPROVAL: { color: '#38BDF8', bg: 'rgba(56,189,248,0.12)', border: 'rgba(56,189,248,0.35)' },
+  OFFLINE:          { color: '#FF554D', bg: 'rgba(255,85,77,0.1)',   border: 'rgba(255,85,77,0.3)' },
+  DISABLED:         { color: '#94A3B8', bg: 'rgba(148,163,184,0.1)', border: 'rgba(148,163,184,0.3)' },
+  REVOKED:          { color: '#FF2D78', bg: 'rgba(255,45,120,0.1)',  border: 'rgba(255,45,120,0.3)' },
 }
 
 export default function IotDevicesPage() {
@@ -30,6 +32,28 @@ export default function IotDevicesPage() {
   const [calForm, setCalForm] = useState({ sensorField: 'soilEC', method: '2-Point KCl Standard', referenceStandard: '1.413 / 12.88 mS/cm', result: 'PASS', operatorName: '', notes: '' })
 
   const [actionFeedback, setActionFeedback] = useState(null)
+
+  useEffect(() => {
+    const refresh = () => queryClient.invalidateQueries({ queryKey: ['iot-devices'] })
+    socket.on('device:discovered', refresh)
+    socket.on('device:status', refresh)
+    return () => {
+      socket.off('device:discovered', refresh)
+      socket.off('device:status', refresh)
+    }
+  }, [queryClient])
+
+  const approveMut = useMutation({
+    mutationFn: (id) => api.iot.setStatus(id, 'ACTIVE'),
+    onSuccess: (res, id) => {
+      if (res?.apiKey) {
+        setProvisioned({ device: res, apiKey: res.apiKey, note: 'Approved auto-discovered device and provisioned API key.' })
+      }
+      setActionFeedback({ type: 'success', msg: `Approved device ${id}` })
+      queryClient.invalidateQueries({ queryKey: ['iot-devices'] })
+    },
+    onError: (err) => setActionFeedback({ type: 'error', msg: `Approve failed: ${err.message}` }),
+  })
 
   const registerMut = useMutation({
     mutationFn: (payload) => api.iot.registerDevice(payload),
@@ -225,6 +249,16 @@ export default function IotDevicesPage() {
                 </div>
               </div>
               <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                {dev.status === 'PENDING_APPROVAL' && (
+                  <button
+                    className="btn-primary"
+                    style={{ fontSize: '0.75rem' }}
+                    disabled={approveMut.isPending}
+                    onClick={() => approveMut.mutate(dev.deviceId)}
+                  >
+                    <CheckCircle2 size={13} /> Approve & Provision Key
+                  </button>
+                )}
                 <button className="btn-ghost" style={{ fontSize: '0.75rem' }} onClick={() => setCalDevice(dev.deviceId)}>
                   <Wrench size={13} /> Calibrate
                 </button>

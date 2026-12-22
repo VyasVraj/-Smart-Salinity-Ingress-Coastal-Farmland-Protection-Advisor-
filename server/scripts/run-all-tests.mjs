@@ -29,6 +29,7 @@ export const SUITES = [
   'privacyHttp.test.mjs',
   'metricsAuth.test.mjs',
   'persistenceHardening.test.mjs',
+  'iotPlugAndPlay.test.mjs',
   'tideProvider.test.mjs',
   'phase0Failure.test.mjs',
   'e2e/pipelineSmoke.e2e.mjs',

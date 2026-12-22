@@ -1153,6 +1153,26 @@
         }
       }
     },
+    "/api/iot/mqtt-health": {
+      "get": {
+        "tags": [
+          "IoT"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/iot/sensor-registry": {
       "get": {
         "tags": [
@@ -1369,6 +1389,64 @@
       }
     },
     "/api/iot/devices/{deviceId}/status": {
+      "put": {
+        "tags": [
+          "IoT"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "deviceId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/iot/devices/{deviceId}/config": {
+      "get": {
+        "tags": [
+          "IoT"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "deviceId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
       "put": {
         "tags": [
           "IoT"

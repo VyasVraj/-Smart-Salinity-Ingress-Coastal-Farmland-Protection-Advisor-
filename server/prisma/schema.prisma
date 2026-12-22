@@ -210,16 +210,21 @@ model IotDevice {
   protocol         String    @default("HTTP") // HTTP | MQTT | LORAWAN
   sensorType       String    @default("SOIL_GW_EC_TDS")
   supportedSensors String?   // JSON array of supported sensor IDs
-  firmwareVersion  String?
-  calibrationMeta  String?
-  apiKeyHash       String
-  status           String    @default("PENDING") // PENDING | ACTIVE | OFFLINE | DISABLED | REVOKED
-  batteryLevel     Float?
-  signalRssi       Int?
-  failureCount     Int       @default(0)
-  lastHeartbeatAt  DateTime?
-  lastSeenAt       DateTime?
-  lastFrameCounter Int?
+  firmwareVersion         String?
+  calibrationMeta         String?
+  apiKeyHash              String?
+  status                  String    @default("PENDING") // PENDING | PENDING_APPROVAL | ACTIVE | OFFLINE | DISABLED | REVOKED
+  batteryLevel            Float?
+  signalRssi              Int?
+  failureCount            Int       @default(0)
+  lastHeartbeatAt         DateTime?
+  lastSeenAt              DateTime?
+  lastFrameCounter        Int?
+  samplingIntervalSeconds Int       @default(300)
+  ecThresholdHigh         Float     @default(4.0)
+  ecThresholdCritical     Float     @default(8.0)
+  batteryLowThreshold     Float     @default(20.0)
+  maxPumpOnSeconds        Int       @default(1800)
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 

@@ -21,6 +21,8 @@ import {
 let _mqttClient = null
 let _lastError = null
 let _reconnectCount = 0
+let _lastMessageAt = null
+const _pendingAckTimers = new Map()
 
 function getMqttCommandSecret() {
   if (process.env.MQTT_COMMAND_SECRET) return process.env.MQTT_COMMAND_SECRET
@@ -84,6 +86,7 @@ export function getMqttStatus() {
     connected: Boolean(_mqttClient?.connected),
     protocolVersion: config.mqtt.protocolVersion,
     reconnectCount: _reconnectCount,
+    lastMessageAt: _lastMessageAt,
     lastError: _lastError,
     topicPattern: `${config.mqtt.topicPrefix}/+/telemetry`,
     commandTopicPattern: `${config.mqtt.topicPrefix}/+/command`,
@@ -91,11 +94,85 @@ export function getMqttStatus() {
   }
 }
 
+export async function getMqttHealth() {
+  const subscribedDevices = await prisma.iotDevice.count({ where: { status: 'ACTIVE' } }).catch(() => 0)
+  return {
+    connected: Boolean(_mqttClient?.connected),
+    subscribedDevices,
+    lastMessageAt: _lastMessageAt,
+    reconnectCount: _reconnectCount,
+    brokerUrl: config.mqtt.enabled ? config.mqtt.brokerUrl : null,
+  }
+}
+
+export async function publishDeviceConfig(deviceId, deviceConfig) {
+  const topic = `${config.mqtt.topicPrefix}/${deviceId}/config`
+  if (!_mqttClient?.connected) {
+    return { published: false, topic, reason: 'MQTT client not connected' }
+  }
+  const payload = JSON.stringify({ deviceId, ...deviceConfig, updatedAt: new Date().toISOString() })
+  try {
+    await new Promise((resolve, reject) => {
+      _mqttClient.publish(topic, payload, { qos: 1 }, (err) => (err ? reject(err) : resolve()))
+    })
+    return { published: true, topic }
+  } catch (err) {
+    return { published: false, topic, reason: err.message }
+  }
+}
+
+export function clearPendingAckTimer(executionId) {
+  const t = _pendingAckTimers.get(executionId)
+  if (t) {
+    clearTimeout(t)
+    _pendingAckTimers.delete(executionId)
+  }
+}
+
+function scheduleAckVerification(deviceId, { executionId, command, ttlSeconds, io, attempt = 0, ackTimeoutMs = 30_000, retryDelayMs = 10_000, maxRetries = 3 }) {
+  if (!executionId) return
+  clearPendingAckTimer(executionId)
+  const delay = attempt === 0 ? ackTimeoutMs : retryDelayMs
+  const timer = setTimeout(async () => {
+    _pendingAckTimers.delete(executionId)
+    try {
+      const exec = await prisma.actionExecution.findUnique({ where: { id: executionId } })
+      if (!exec || exec.confirmedAt) return
+      if (attempt < maxRetries) {
+        await publishActuatorCommand(deviceId, { executionId, command, ttlSeconds, _attempt: attempt + 1, ackTimeoutMs, retryDelayMs, maxRetries }, io)
+      } else {
+        await prisma.actionExecution.update({
+          where: { id: executionId },
+          data: { approvalStatus: 'FAILED' },
+        }).catch(() => {})
+        await prisma.auditLog.create({
+          data: {
+            farmId: exec.farmId,
+            action: 'ACTUATOR_COMMAND_FAILED',
+            detail: { executionId, deviceId, command, retries: maxRetries },
+          },
+        }).catch(() => {})
+        emitToFarm(io, exec.farmId, 'actuator:command_failed', {
+          executionId,
+          deviceId,
+          command,
+          retries: maxRetries,
+          timestamp: new Date().toISOString(),
+        })
+      }
+    } catch {
+      // Non-fatal in background timer
+    }
+  }, delay)
+  if (typeof timer.unref === 'function') timer.unref()
+  _pendingAckTimers.set(executionId, timer)
+}
+
 /**
  * Publish an HMAC-SHA256 signed actuator command to an edge device over MQTT (QoS 1).
  * When MQTT 5 is negotiated, also attaches properties.messageExpiryInterval = ttlSeconds.
  */
-export async function publishActuatorCommand(deviceId, { executionId, command, ttlSeconds = 120 }) {
+export async function publishActuatorCommand(deviceId, { executionId, command, ttlSeconds = 120, _attempt = 0, ackTimeoutMs = 30_000, retryDelayMs = 10_000, maxRetries = 3 }, io = null) {
   const topic = `${config.mqtt.topicPrefix}/${deviceId}/command`
   const body = {
     executionId,
@@ -127,6 +204,13 @@ export async function publishActuatorCommand(deviceId, { executionId, command, t
       })
     })
     mqttMessagesCounter.inc({ direction: 'out', kind: 'command', status: 'ok' })
+    if (executionId) {
+      await prisma.actionExecution.update({
+        where: { id: executionId },
+        data: { approvalStatus: 'SENT', sentAt: new Date() },
+      }).catch(() => {})
+      scheduleAckVerification(deviceId, { executionId, command, ttlSeconds, io, attempt: _attempt, ackTimeoutMs, retryDelayMs, maxRetries })
+    }
     return { published: true, topic, payload: signedPayload }
   } catch (err) {
     mqttMessagesCounter.inc({ direction: 'out', kind: 'command', status: 'error' })
@@ -188,9 +272,11 @@ export async function startMqttAdapter(io, overrides = {}) {
   const topicFilter = `${topicPrefix}/+/telemetry`
   const ackTopicFilter = `${topicPrefix}/+/ack`
 
-  client.on('connect', () => {
+  client.on('connect', async () => {
     _lastError = null
     mqttConnectedGauge.set(1)
+    const wasReconnect = _reconnectCount > 0
+    if (client.options) client.options.reconnectPeriod = overrides.reconnectPeriod ?? config.mqtt.reconnectPeriod
     console.log(`[MQTT] Connected to ${brokerUrl} (v${overrides.protocolVersion ?? config.mqtt.protocolVersion}), subscribing to ${topicFilter} and ${ackTopicFilter}`)
     client.subscribe([topicFilter, ackTopicFilter], { qos: 1 }, (err) => {
       if (err) {
@@ -198,11 +284,21 @@ export async function startMqttAdapter(io, overrides = {}) {
         console.error('[MQTT] Subscribe error:', err.message)
       }
     })
+    if (wasReconnect) {
+      const activeDevices = await prisma.iotDevice.findMany({ where: { status: 'ACTIVE' }, select: { deviceId: true, farmId: true } }).catch(() => [])
+      for (const d of activeDevices) {
+        emitToFarm(io, d.farmId, 'device:status', { deviceId: d.deviceId, farmId: d.farmId, status: 'RECONNECTED' })
+      }
+    }
   })
 
   client.on('reconnect', () => {
     _reconnectCount++
     mqttReconnectsCounter.inc()
+    if (client.options) {
+      const base = overrides.reconnectPeriod ?? config.mqtt.reconnectPeriod
+      client.options.reconnectPeriod = Math.min(60_000, base * Math.pow(2, Math.min(_reconnectCount - 1, 4)))
+    }
   })
 
   client.on('close', () => {
@@ -210,6 +306,7 @@ export async function startMqttAdapter(io, overrides = {}) {
   })
 
   client.on('message', async (topic, messageBuf, packet) => {
+    _lastMessageAt = new Date().toISOString()
     if (packet?.retain) {
       mqttMessagesCounter.inc({ direction: 'in', kind: 'retained', status: 'ignored' })
       return // ignore stale retained telemetry
@@ -228,6 +325,7 @@ export async function startMqttAdapter(io, overrides = {}) {
         }
         const now = new Date()
         if (ack.executionId) {
+          clearPendingAckTimer(ack.executionId)
           const execution = await prisma.actionExecution.findUnique({ where: { id: ack.executionId } })
           if (!execution) {
             mqttMessagesCounter.inc({ direction: 'in', kind: 'ack', status: 'rejected' })
@@ -268,6 +366,7 @@ export async function startMqttAdapter(io, overrides = {}) {
       const res = await ingestDeviceTelemetry({
         deviceId: topicDeviceId,
         apiKey: payload.apiKey,
+        protocol: 'MQTT',
         payload: { ...payload, deviceId: topicDeviceId },
         io,
       })

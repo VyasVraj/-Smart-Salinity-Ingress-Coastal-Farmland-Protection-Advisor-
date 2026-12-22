@@ -97,11 +97,16 @@ export async function processReading(data, io, { requestId = null } = {}) {
     }
   }
 
+  const isCalibratedSensor = (data.source === 'SENSOR') && typeof farm.ecaToEceSlope === 'number' && typeof farm.ecaToEceIntercept === 'number' && qualityStatus !== 'INVALID'
+  const effectiveSoilEC = isCalibratedSensor
+    ? Math.max(0, Math.round((farm.ecaToEceSlope * data.soilEC + farm.ecaToEceIntercept) * 100) / 100)
+    : data.soilEC
+
   const reading = await prisma.salinityReading.create({
     data: {
       farmId: data.farmId,
       deviceId: data.deviceId || null,
-      soilEC: data.soilEC,
+      soilEC: effectiveSoilEC,
       groundwaterEC: data.groundwaterEC,
       tds: data.tds,
       soilPH: data.soilPH,
@@ -223,14 +228,29 @@ export async function processReading(data, io, { requestId = null } = {}) {
       const dev = await prisma.iotDevice.findUnique({ where: { deviceId: reading.deviceId } })
       const cal = await prisma.deviceCalibration.findFirst({ where: { deviceId: reading.deviceId }, orderBy: { calibratedAt: 'desc' } })
       const issues = evaluateSensorHealth(dev, { ...reading, batteryLevel: data.batteryLevel, signalRssi: data.signalRssi }, history, cal)
+      const activeIssueTypes = new Set(issues.map(i => i.issueType))
       for (const issue of issues) {
         const existing = await prisma.sensorMaintenanceAlert.findFirst({
           where: { farmId: farm.id, deviceId: issue.deviceId, issueType: issue.issueType, resolved: false },
         })
         if (!existing) {
-          await prisma.sensorMaintenanceAlert.create({
+          const createdAlert = await prisma.sensorMaintenanceAlert.create({
             data: { farmId: farm.id, ...issue },
           })
+          emitToFarm(io, farm.id, 'sensor_health:alert', { farmId: farm.id, alert: createdAlert })
+        }
+      }
+      // Auto-resolve cleared sensor health alerts once condition clears
+      const openAlerts = await prisma.sensorMaintenanceAlert.findMany({
+        where: { farmId: farm.id, deviceId: reading.deviceId, resolved: false },
+      })
+      for (const open of openAlerts) {
+        if (!activeIssueTypes.has(open.issueType)) {
+          const resolved = await prisma.sensorMaintenanceAlert.update({
+            where: { id: open.id },
+            data: { resolved: true, resolvedAt: new Date() },
+          })
+          emitToFarm(io, farm.id, 'sensor_health:resolved', { farmId: farm.id, alert: resolved })
         }
       }
     }).catch(() => {})

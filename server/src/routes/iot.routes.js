@@ -13,7 +13,7 @@ import {
   computeDeviceOnlineStatus,
 } from '../iot/iotService.js'
 import { SENSOR_REGISTRY, DEVICE_TYPES, SUPPORTED_PROTOCOLS, TELEMETRY_CONTRACT_VERSION } from '../iot/sensorRegistry.js'
-import { getMqttStatus } from '../iot/mqttAdapter.js'
+import { getMqttStatus, getMqttHealth, publishDeviceConfig } from '../iot/mqttAdapter.js'
 import { handleLorawanUplink } from '../iot/lorawanAdapter.js'
 import { authenticate, canAccessFarm, requireRole } from '../auth/authService.js'
 import { rateLimit } from '../security/rateLimiter.js'
@@ -27,6 +27,10 @@ export async function iotRoutes(fastify) {
     lorawanWebhookEndpoint: '/api/iot/lorawan/uplink',
     telemetryContractVersion: TELEMETRY_CONTRACT_VERSION,
   }))
+
+  fastify.get('/api/iot/mqtt-health', { preHandler: authenticate() }, async () => {
+    return getMqttHealth()
+  })
 
   fastify.get('/api/iot/sensor-registry', async () => ({
     telemetryContractVersion: TELEMETRY_CONTRACT_VERSION,
@@ -191,18 +195,70 @@ export async function iotRoutes(fastify) {
 
   fastify.put('/api/iot/devices/:deviceId/status', { preHandler: authenticate() }, async (req, reply) => {
     const status = req.body?.status
-    if (!['ACTIVE', 'DISABLED', 'OFFLINE', 'PENDING'].includes(status)) {
+    if (!['ACTIVE', 'DISABLED', 'OFFLINE', 'PENDING', 'PENDING_APPROVAL'].includes(status)) {
       return reply.code(400).send({ error: 'Invalid status' })
     }
     const existing = await prisma.iotDevice.findUnique({ where: { deviceId: req.params.deviceId }, include: { farm: true } })
     if (!existing) return reply.code(404).send({ error: 'Device not found' })
     if (!canAccessFarm(existing.farm, req.user)) return reply.code(403).send({ error: 'Forbidden' })
 
-    return prisma.iotDevice.update({
+    const updated = await prisma.iotDevice.update({
       where: { deviceId: req.params.deviceId },
       data: { status },
-      select: { id: true, deviceId: true, status: true },
+      select: { id: true, deviceId: true, status: true, apiKeyHash: true },
     })
+    let provisionedKey = null
+    if (status === 'ACTIVE' && !updated.apiKeyHash) {
+      const rot = await rotateDeviceKey(req.params.deviceId)
+      provisionedKey = rot.apiKey
+    }
+    return {
+      id: updated.id,
+      deviceId: updated.deviceId,
+      status: updated.status,
+      ...(provisionedKey ? { apiKey: provisionedKey } : {}),
+    }
+  })
+
+  fastify.get('/api/iot/devices/:deviceId/config', { preHandler: authenticate() }, async (req, reply) => {
+    const existing = await prisma.iotDevice.findUnique({ where: { deviceId: req.params.deviceId }, include: { farm: true } })
+    if (!existing) return reply.code(404).send({ error: 'Device not found' })
+    if (!canAccessFarm(existing.farm, req.user)) return reply.code(403).send({ error: 'Forbidden' })
+    return {
+      deviceId: existing.deviceId,
+      samplingIntervalSeconds: existing.samplingIntervalSeconds,
+      ecThresholdHigh: existing.ecThresholdHigh,
+      ecThresholdCritical: existing.ecThresholdCritical,
+      batteryLowThreshold: existing.batteryLowThreshold,
+      maxPumpOnSeconds: existing.maxPumpOnSeconds,
+    }
+  })
+
+  fastify.put('/api/iot/devices/:deviceId/config', { preHandler: [authenticate(), requireRole('ADMIN')] }, async (req, reply) => {
+    const existing = await prisma.iotDevice.findUnique({ where: { deviceId: req.params.deviceId } })
+    if (!existing) return reply.code(404).send({ error: 'Device not found' })
+    const b = req.body || {}
+    const nextConfig = {
+      ...(Number.isInteger(b.samplingIntervalSeconds) && b.samplingIntervalSeconds >= 5 ? { samplingIntervalSeconds: b.samplingIntervalSeconds } : {}),
+      ...(typeof b.ecThresholdHigh === 'number' && b.ecThresholdHigh > 0 ? { ecThresholdHigh: b.ecThresholdHigh } : {}),
+      ...(typeof b.ecThresholdCritical === 'number' && b.ecThresholdCritical > 0 ? { ecThresholdCritical: b.ecThresholdCritical } : {}),
+      ...(typeof b.batteryLowThreshold === 'number' && b.batteryLowThreshold >= 0 ? { batteryLowThreshold: b.batteryLowThreshold } : {}),
+      ...(Number.isInteger(b.maxPumpOnSeconds) && b.maxPumpOnSeconds > 0 && b.maxPumpOnSeconds <= 1800 ? { maxPumpOnSeconds: b.maxPumpOnSeconds } : {}),
+    }
+    const updated = await prisma.iotDevice.update({
+      where: { deviceId: req.params.deviceId },
+      data: nextConfig,
+      select: {
+        deviceId: true,
+        samplingIntervalSeconds: true,
+        ecThresholdHigh: true,
+        ecThresholdCritical: true,
+        batteryLowThreshold: true,
+        maxPumpOnSeconds: true,
+      },
+    })
+    const mqttPush = await publishDeviceConfig(req.params.deviceId, updated)
+    return { config: updated, mqttPush }
   })
 
   fastify.get('/api/iot/devices/:deviceId/calibrations', { preHandler: authenticate() }, async (req, reply) => {

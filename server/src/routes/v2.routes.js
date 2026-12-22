@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import prisma from '../db/client.js'
 import { authenticate, canAccessFarm, requireRole } from '../auth/authService.js'
+import { emitToFarm } from '../realtime/socketRooms.js'
 import { evaluateMeasurementMethodology } from '../engine/measurementMethodology.js'
 import { assessIrrigationWaterQuality } from '../engine/waterQualityEngine.js'
 import { interpolateRegionalSalinity } from '../engine/geospatialEngine.js'
@@ -260,10 +261,41 @@ export async function v2Routes(fastify) {
       await prisma.labSample.createMany({ data: acceptedRecords })
     }
 
+    let autoCalibration = null
+    if (acceptedRecords.some(r => r.method === 'LAB_EC_E')) {
+      const [allLab, sensorReadings] = await Promise.all([
+        prisma.labSample.findMany({ where: { farmId: farm.id, method: 'LAB_EC_E' }, orderBy: { sampledAt: 'asc' } }),
+        prisma.salinityReading.findMany({ where: { farmId: farm.id, source: 'SENSOR', qualityStatus: { not: 'INVALID' } }, orderBy: { timestamp: 'asc' } }),
+      ])
+      const cal = fitEcaToEceCalibration(allLab, sensorReadings, 24)
+      if (cal.ok) {
+        const updatedFarm = await prisma.farm.update({
+          where: { id: farm.id },
+          data: {
+            ecaToEceSlope: cal.slope,
+            ecaToEceIntercept: cal.intercept,
+            ecaToEceSamples: cal.pairsUsed,
+            ecaToEceR2: cal.r2,
+            ecaToEceCalibratedAt: new Date(),
+          },
+        })
+        autoCalibration = {
+          calibrated: true,
+          pairsUsed: cal.pairsUsed,
+          slope: cal.slope,
+          intercept: cal.intercept,
+          r2: cal.r2,
+          calibratedAt: updatedFarm.ecaToEceCalibratedAt,
+        }
+        emitToFarm(fastify.io, farm.id, 'farm:calibration_updated', { farmId: farm.id, ...autoCalibration })
+      }
+    }
+
     return {
       accepted: acceptedRecords.length,
       rejected: errors.length,
       errors,
+      autoCalibration,
     }
   })
 
@@ -298,7 +330,7 @@ export async function v2Routes(fastify) {
       },
     })
 
-    return {
+    const calPayload = {
       farmId: updated.id,
       pairsUsed: cal.pairsUsed,
       slope: cal.slope,
@@ -308,6 +340,8 @@ export async function v2Routes(fastify) {
       calibratedAt: updated.ecaToEceCalibratedAt,
       windowHours,
     }
+    emitToFarm(fastify.io, farm.id, 'farm:calibration_updated', calPayload)
+    return calPayload
   })
 }
 
