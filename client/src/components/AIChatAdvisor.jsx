@@ -124,6 +124,8 @@ export function AIChatAdvisor({ farmId, farmName, externalQuestion, language: co
         role: 'assistant',
         content: data.answer,
         isDemo: data.isDemo,
+        isFallback: data.isFallback,
+        fallbackReason: data.fallbackReason || null,
         sources: Array.isArray(data.sources) ? data.sources : [],
       }])
     },
@@ -144,7 +146,7 @@ export function AIChatAdvisor({ farmId, farmName, externalQuestion, language: co
 
   const send = (text) => {
     const q = (text || input).trim()
-    if (!q || !farmId) return
+    if (!q || !farmId || mutation.isPending) return
     setClearError(null)
     abortControllerRef.current?.abort()
     const controller = new AbortController()
@@ -335,8 +337,10 @@ export function AIChatAdvisor({ farmId, farmName, externalQuestion, language: co
                   <Volume2 size={12} /> Listen
                 </button>
               )}
-              {msg.isDemo && (
-                <span style={{ fontSize: '0.75rem', color: 'var(--risk-medium)', opacity: 0.7, paddingLeft: 4 }}>⚠ Fallback mode — verify local AI provider (Ollama)</span>
+              {(msg.isFallback || msg.isDemo) && (
+                <span style={{ fontSize: '0.75rem', color: 'var(--risk-medium)', opacity: 0.7, paddingLeft: 4 }}>
+                  ⚠ Fallback mode — verified deterministic farm guidance{msg.fallbackReason ? ` (${msg.fallbackReason})` : ''}
+                </span>
               )}
             </div>
           </div>

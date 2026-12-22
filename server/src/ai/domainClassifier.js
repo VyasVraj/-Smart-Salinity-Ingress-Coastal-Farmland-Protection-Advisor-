@@ -68,8 +68,8 @@ const FARM_KEYWORDS = [
 // Recognized suggested-question phrases (including "What should I do first?")
 const SUGGESTED_FARM_PHRASES = [
   /what\s+should\s+i\s+do\s+first/i,
-  /मुझे\s+सबसे\s+पहले\s+क्या\s+करना\s+चाहिए/u,
-  /મારે\s+સૌથી\s+પહેલાં\s+શું\s+કરવું\s+જોઈએ/u,
+  /(पहले|सबसे\s+पहले).*(क्या\s+करना\s+चाहिए)/u,
+  /(પહેલા|પ્રથમ|સૌથી\s+પહેલાં).*(શું\s+કરવું\s+જોઈએ|પગલું)/u,
 ]
 
 // Vague/ambiguous patterns when no specific farm entity/metric is mentioned

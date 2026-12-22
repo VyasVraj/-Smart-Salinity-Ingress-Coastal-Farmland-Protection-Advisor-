@@ -6,6 +6,7 @@ import prisma from '../db/client.js'
 import { chatSchema } from '../validation/schemas.js'
 import { runChatAdvisor } from '../ai/agents/chatAdvisor.js'
 import { classifyQuestion, getDomainResponseMessage } from '../ai/domainClassifier.js'
+import { detectTextLanguage, isDegenerateText } from '../ai/chatIntentAndValidator.js'
 import { computeForecast } from '../engine/forecastEngine.js'
 import { authenticate, canAccessFarm } from '../auth/authService.js'
 import { rateLimit } from '../security/rateLimiter.js'
@@ -98,7 +99,7 @@ export async function chatRoutes(fastify) {
       prisma.riskAssessment.findFirst({ where: { farmId }, orderBy: { createdAt: 'desc' } }),
       prisma.advisory.findMany({ where: { farmId }, orderBy: { createdAt: 'desc' }, take: 5 }),
       prisma.chatMessage.findMany({
-        where: { farmId, userId },
+        where: { farmId, userId, language },
         orderBy: { createdAt: 'desc' },
         take: 10,
       }),
@@ -118,7 +119,16 @@ export async function chatRoutes(fastify) {
       }
     }
 
-    const history = priorMessages.reverse().map(m => ({ role: m.role, content: m.content }))
+    const history = priorMessages
+      .reverse()
+      .filter(m => {
+        if (m.language && m.language !== language) return false
+        const detected = detectTextLanguage(m.content)
+        if (detected !== 'unknown' && detected !== language) return false
+        if (m.role === 'assistant' && isDegenerateText(m.content, language)) return false
+        return true
+      })
+      .map(m => ({ role: m.role, content: m.content, language: m.language }))
     const startedAt = Date.now()
     const key = convKey(farmId, userId)
 
@@ -185,6 +195,9 @@ export async function chatRoutes(fastify) {
       answer: result.answer,
       isDemo: result.isDemo,
       isFallback: result.isFallback || false,
+      fallbackReason: result.fallbackReason || null,
+      language,
+      intent: result.intent || null,
       provider: result.provider,
       model: result.model,
       classification: result.classification,

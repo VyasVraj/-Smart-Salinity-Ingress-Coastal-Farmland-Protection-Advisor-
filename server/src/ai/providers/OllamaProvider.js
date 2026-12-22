@@ -116,49 +116,57 @@ export class OllamaProvider extends AIProvider {
 
   async generateText(prompt, options = {}) {
     const start = Date.now()
+    const modelToUse = options.model || this.model
     try {
       const data = await this._fetchWithRetry('/api/generate', {
-        model: this.model,
+        model: modelToUse,
         prompt,
         stream: false,
         options: {
-          temperature: options.temperature ?? 0.4,
+          temperature: options.temperature ?? 0.35,
+          top_p: options.top_p ?? 0.9,
+          repeat_penalty: options.repeat_penalty ?? 1.2,
+          repeat_last_n: options.repeat_last_n ?? 128,
           num_predict: options.max_new_tokens ?? 600,
         },
       }, options.timeoutMs)
 
       const text = (data.response || '').trim()
       if (!text) {
-        return { success: false, text: '', provider: 'ollama', model: this.model, latencyMs: Date.now() - start, error: 'Empty response from Ollama', errorType: 'EMPTY' }
+        return { success: false, text: '', provider: 'ollama', model: modelToUse, latencyMs: Date.now() - start, error: 'Empty response from Ollama', errorType: 'EMPTY' }
       }
-      return { success: true, text, provider: 'ollama', model: this.model, latencyMs: Date.now() - start }
+      return { success: true, text, provider: 'ollama', model: modelToUse, latencyMs: Date.now() - start }
     } catch (err) {
-      const classified = classifyOllamaError(err, this.baseUrl, this.model, options.timeoutMs || this.timeoutMs)
-      return { success: false, text: '', provider: 'ollama', model: this.model, latencyMs: Date.now() - start, error: classified.message, errorType: classified.type }
+      const classified = classifyOllamaError(err, this.baseUrl, modelToUse, options.timeoutMs || this.timeoutMs)
+      return { success: false, text: '', provider: 'ollama', model: modelToUse, latencyMs: Date.now() - start, error: classified.message, errorType: classified.type }
     }
   }
 
   async generateChat(messages, options = {}) {
     const start = Date.now()
+    const modelToUse = options.model || this.model
     try {
       const data = await this._fetchWithRetry('/api/chat', {
-        model: this.model,
+        model: modelToUse,
         messages,
         stream: false,
         options: {
-          temperature: options.temperature ?? 0.5,
+          temperature: options.temperature ?? 0.35,
+          top_p: options.top_p ?? 0.9,
+          repeat_penalty: options.repeat_penalty ?? 1.2,
+          repeat_last_n: options.repeat_last_n ?? 128,
           num_predict: options.max_new_tokens ?? 600,
         },
       }, options.timeoutMs)
 
       const text = (data.message?.content || '').trim()
       if (!text) {
-        return { success: false, text: '', provider: 'ollama', model: this.model, latencyMs: Date.now() - start, error: 'Empty chat response from Ollama', errorType: 'EMPTY' }
+        return { success: false, text: '', provider: 'ollama', model: modelToUse, latencyMs: Date.now() - start, done: data.done ?? true, doneReason: data.done_reason || null, error: 'Empty chat response from Ollama', errorType: 'EMPTY' }
       }
-      return { success: true, text, provider: 'ollama', model: this.model, latencyMs: Date.now() - start }
+      return { success: true, text, provider: 'ollama', model: modelToUse, latencyMs: Date.now() - start, done: data.done ?? true, doneReason: data.done_reason || null }
     } catch (err) {
-      const classified = classifyOllamaError(err, this.baseUrl, this.model, options.timeoutMs || this.timeoutMs)
-      return { success: false, text: '', provider: 'ollama', model: this.model, latencyMs: Date.now() - start, error: classified.message, errorType: classified.type }
+      const classified = classifyOllamaError(err, this.baseUrl, modelToUse, options.timeoutMs || this.timeoutMs)
+      return { success: false, text: '', provider: 'ollama', model: modelToUse, latencyMs: Date.now() - start, error: classified.message, errorType: classified.type }
     }
   }
 

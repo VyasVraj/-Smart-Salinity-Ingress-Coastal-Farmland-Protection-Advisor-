@@ -3,6 +3,8 @@ import prisma from '../db/client.js'
 import { authenticate, canAccessFarm } from '../auth/authService.js'
 import { publishActuatorCommand } from '../iot/mqttAdapter.js'
 import { calculateRisk, FAO_CROP_SALT_TOLERANCE } from '../engine/riskEngine.js'
+import { explainRisk } from '../engine/riskExplainer.js'
+import { computeForecast } from '../engine/forecastEngine.js'
 import { ALLOWED_COMMANDS } from '../engine/actionPolicyEngine.js'
 import { calculateEconomicImpact } from '../engine/economicsEngine.js'
 import { matchGovernmentSchemes } from '../engine/schemeMatcherEngine.js'
@@ -336,14 +338,48 @@ export async function automationRoutes(fastify) {
     if (!farm) return reply.code(404).send({ error: 'Farm not found' })
     if (!canAccessFarm(farm, req.user)) return reply.code(403).send({ error: 'Forbidden' })
 
-    const [{ readings, riskResult }, riskAssessments, executions, drainageLogs] = await Promise.all([
+    const [
+      { readings, riskResult },
+      riskAssessments,
+      executions,
+      drainageLogs,
+      alerts,
+      activeAlertCount,
+      advisories,
+      fieldZones,
+      actuators,
+      iotDevices,
+      maintenanceAlerts,
+      plumeAlerts,
+      shcScans,
+      fieldTrialsCount,
+    ] = await Promise.all([
       loadFarmRiskContext(farm),
       prisma.riskAssessment.findMany({ where: { farmId: farm.id }, orderBy: { createdAt: 'desc' }, take: 10 }),
       prisma.actionExecution.findMany({ where: { farmId: farm.id }, orderBy: { createdAt: 'desc' }, take: 30 }),
       prisma.drainageSaltLog.findMany({ where: { farmId: farm.id }, orderBy: { recordedAt: 'desc' }, take: 30 }),
+      prisma.alert.findMany({ where: { farmId: farm.id }, orderBy: { createdAt: 'desc' }, take: 10 }),
+      prisma.alert.count({ where: { farmId: farm.id, status: 'ACTIVE' } }),
+      prisma.advisory.findMany({ where: { farmId: farm.id }, orderBy: { createdAt: 'desc' }, take: 3 }),
+      prisma.fieldZone.findMany({ where: { farmId: farm.id }, orderBy: { createdAt: 'asc' } }),
+      prisma.actuator.findMany({ where: { farmId: farm.id }, orderBy: { name: 'asc' } }),
+      prisma.iotDevice.findMany({
+        where: { farmId: farm.id },
+        include: { calibrations: { orderBy: { calibratedAt: 'desc' }, take: 1 } },
+      }),
+      prisma.sensorMaintenanceAlert.findMany({ where: { farmId: farm.id, resolved: false }, orderBy: { createdAt: 'desc' }, take: 10 }),
+      prisma.regionalPlumeAlert.findMany({ where: { targetFarmId: farm.id }, orderBy: { createdAt: 'desc' }, take: 10 }),
+      prisma.soilHealthCardScan.findMany({ where: { farmId: farm.id }, orderBy: { createdAt: 'desc' }, take: 5 }),
+      prisma.fieldTrial.count({ where: { farmId: farm.id } }),
     ])
 
+    const latestReading = readings[0] || null
+    const historyOldestFirst = [...readings].reverse().slice(0, -1)
+    const riskExplanation = latestReading && riskResult ? explainRisk(latestReading, historyOldestFirst, riskResult) : null
+    const forecast = computeForecast([...readings].reverse())
     const economics = calculateEconomicImpact({ farm, riskResult, actionsExecuted: executions })
+    const schemes = matchGovernmentSchemes({ farm, riskResult: riskResult || {} })
+
     const { buffer, sha256Digest } = await generateAuditPdf({
       farm,
       readings,
@@ -351,6 +387,20 @@ export async function automationRoutes(fastify) {
       executions,
       drainageLogs,
       economics,
+      riskResult,
+      riskExplanation,
+      forecast,
+      schemes,
+      alerts,
+      alertCounts: { active: activeAlertCount },
+      advisories,
+      fieldZones,
+      actuators,
+      iotDevices,
+      maintenanceAlerts,
+      plumeAlerts,
+      shcScans,
+      fieldTrialsCount,
     })
 
     if (isLegacy) {
@@ -359,9 +409,11 @@ export async function automationRoutes(fastify) {
         .header('Link', `</api/farms/${farm.id}/evidence-report.pdf>; rel="successor-version"`)
     }
 
+    const safeName = String(farm.farmName || farm.id).replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || farm.id
+    const dateStamp = new Date().toISOString().slice(0, 10)
     reply
       .header('Content-Type', 'application/pdf')
-      .header('Content-Disposition', `attachment; filename="salinity-evidence-${farm.id}.pdf"`)
+      .header('Content-Disposition', `attachment; filename="Salinity_Evidence_${safeName}_${dateStamp}.pdf"`)
       .header('X-Audit-SHA256', sha256Digest)
       .send(buffer)
   }

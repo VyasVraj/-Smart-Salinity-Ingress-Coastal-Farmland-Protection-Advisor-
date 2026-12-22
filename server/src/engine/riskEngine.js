@@ -178,10 +178,12 @@ function buildReasoning(riskScore, riskLevel, trend, reading) {
     parts.push(`Soil EC (${reading.soilEC} dS/m) is above safe levels.`)
   }
 
-  if (reading.groundwaterEC > THRESHOLDS.groundwaterEC.HIGH) {
-    parts.push(`Groundwater EC (${reading.groundwaterEC} dS/m) indicates severe salinity ingress.`)
-  } else if (reading.groundwaterEC > THRESHOLDS.groundwaterEC.MEDIUM) {
-    parts.push(`Groundwater EC (${reading.groundwaterEC} dS/m) shows moderate contamination.`)
+  if (reading.groundwaterEC >= 4.0 || reading.groundwaterEC > THRESHOLDS.groundwaterEC.HIGH) {
+    parts.push(`Groundwater EC (${reading.groundwaterEC} dS/m) indicates severe salinity ingress (BIS C4_VERY_HIGH).`)
+  } else if (reading.groundwaterEC > 2.25) {
+    parts.push(`Groundwater EC (${reading.groundwaterEC} dS/m) indicates very high salinity hazard (BIS C4_VERY_HIGH).`)
+  } else if (reading.groundwaterEC > 0.75) {
+    parts.push(`Groundwater EC (${reading.groundwaterEC} dS/m) shows high salinity hazard (BIS C3_HIGH).`)
   }
 
   if (reading.tds > THRESHOLDS.tds.HIGH) {

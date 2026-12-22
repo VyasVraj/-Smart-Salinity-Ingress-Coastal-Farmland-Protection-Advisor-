@@ -218,6 +218,8 @@ export async function generateChatAI(systemOrMessages, userMessage, options = {}
     text: res.text || '',
     isDemo: meta.provider === 'mock',
     isFallback: !res.success,
+    done: res.done ?? true,
+    doneReason: res.doneReason || null,
     error: res.error || null,
     errorType: res.errorType || null,
     latencyMs: res.latencyMs || 0,
