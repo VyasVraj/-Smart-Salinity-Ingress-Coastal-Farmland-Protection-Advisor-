@@ -1,0 +1,26 @@
+=== WORKTREE CLASSIFICATION (2026-12-22) ===
+HEAD: 43e812b (main)
+Env check: git ls-files .env -> EMPTY; server/.env and client/.env ignored via .gitignore:2:.env
+
+(i) Intended source changes (9 files):
+  M client/src/App.jsx                        (notifications modal portal fix + dark form controls + i18n)
+  M client/src/components/AIChatAdvisor.jsx   (wired to useT unified language bus)
+  M client/src/hooks/useT.js                  (unified language change event bus)
+  M client/src/i18n/en.json                   (63-key EN parity)
+  M client/src/i18n/gu.json                   (63-key GU parity)
+  M client/src/i18n/hi.json                   (63-key HI parity)
+  M client/src/pages/AIAdvisoryPage.jsx       (wired to useT)
+  M client/src/pages/Dashboard.jsx            (const { t, lang } = useT(), localized AI INSIGHT)
+  M server/src/ai/insightService.js           (localized RISK_LABELS & QUALITY_LABELS)
+  M server/src/services/auditReportService.js (Salinity Evidence Report header comment)
+
+(ii) Intended docs & doc tooling (2 files):
+  M docs/DOC_CLEANUP_REPORT.md
+  M scripts/check-doc-counts.mjs
+
+(iii) Generated output (pending commit):
+  docs/results/hygiene-baseline-2026-12-22.txt
+  docs/results/worktree-classification-2026-12-22.txt
+
+(iv) Must-not-commit:
+  NONE in git status --short. No secrets or .env files staged or tracked.
