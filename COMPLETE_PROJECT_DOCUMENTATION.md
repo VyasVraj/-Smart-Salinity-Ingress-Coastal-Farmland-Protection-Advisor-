@@ -1009,7 +1009,7 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 | **Sentinel-2 WMS** | `LeafletRiskMap.jsx`, `HeatmapPage.jsx`, `client/.env.example` | Added real `L.tileLayer.wms(wmsUrl, { layers: wmsLayer })` when `VITE_SENTINEL_WMS_URL` is set, with graceful fallback to offline simulated NDSI/NDVI overlay |
 | **Vite 6 Upgrade** | `client/package.json` | Upgraded `vite@^6.4.6`; `npm run build` passes (`3.36s`, `2319` modules, `45` precache entries, `0` prod audit vulnerabilities) |
 | **Redis & `requestId`** | `rateLimiter.js`, `scripts/preflight.mjs`, `server.js`, `reading.routes.js`, `readingPipeline.js` | Enforced `REDIS_URL` in production preflight; added `requestId` to Fastify error responses and `reading:received` / `risk:assessed` Socket.IO payloads |
-| **External Prep Docs** | `docs/MODEL_LICENSES.md`, `docs/NOTIFICATIONS.md`, `docs/AGRONOMIST_REVIEW_PACKET.md` | Documented `CANDIDATE_NOT_DEPLOYED` ML provenance policy, TRAI DLT steps, and `7` `PENDING` `StandardsValidation` export/RBAC flow |
+| **External Prep Docs** | `docs/MODEL_LICENSES.md`, `docs/NOTIFICATIONS.md`, `docs/AGRONOMIST_REVIEW_PACKET.md`, `docs/templates/outreach_email_agronomist.md`, `server/scripts/apply-agronomist-reviews.mjs` | Documented `CANDIDATE_NOT_DEPLOYED` ML provenance policy, TRAI DLT steps, full 7-threshold agronomist review packet + ICAR-CSSRI Bharuch email, and `apply-agronomist-reviews.mjs` (`PUT /api/validation/:id`) |
 
 ## 7. Hardware Connection Readiness Record (`2026-12-22`)
 
