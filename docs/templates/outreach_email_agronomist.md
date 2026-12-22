@@ -1,23 +1,30 @@
-# Template: Agronomist Review Outreach Email
+# Outreach Email Template — ICAR-CSSRI Regional Research Station, Bharuch (Gujarat)
 
-**Subject:** Request for Technical Review — Salinity Thresholds in Coastal Gujarat Decision-Support Prototype (Salinity Shield AI)
+**To:** Head / Senior Soil Scientist & Agronomist, ICAR-CSSRI Regional Research Station, Bharuch, Gujarat  
+**Subject:** Request for 30–60 Min Expert Review — Coastal Salinity Thresholds in Open-Source Farmer Advisory Prototype (Salinity Shield AI)
 
 Dear Dr. [Name],
 
-I am developing **Salinity Shield AI**, an open-source coastal farmland decision-support prototype targeting soil and groundwater salinity monitoring in Bhavnagar, Jamnagar, and Kutch.
+I am reaching out to request **30–60 minutes** of your expertise to review **7 agronomic threshold groups** used in **Salinity Shield AI**, a non-commercial, open-source software prototype built to help coastal Gujarat farmers (Bhavnagar, Jamnagar, and Kutch) monitor soil and borewell salinity.
 
-Unlike generic AI chatbots, our system separates **deterministic agronomic calculations** (aligned with BIS IS 11624:2019, ICAR-CSSRI, and FAO-29 guidance) from local language explanations (English, Hindi, and Gujarati). Before running any field pilot, I would greatly value your expert review of the exact threshold constants and classification rules we currently use.
+### Why Your Expertise Matters
+Coastal Gujarat aquifers and Vertisols/Inceptisols present specific challenges — such as distinguishing pure saline soils from sodic soils before recommending gypsum, accounting for shallow coastal water tables, and applying `BIS IS 11624:2019` and `FAO-29` crop tolerance constants to local cultivars. To prevent AI hallucinations, our software keeps **all agronomic math 100% deterministic** and restricts AI models solely to multilingual explanation (English, Hindi, and Gujarati). However, before we run any 14-day field pilot, every threshold in our database is deliberately marked `PENDING` until reviewed by an ICAR-CSSRI / Gujarat agricultural scientist.
 
-I have attached a concise review packet (`docs/AGRONOMIST_REVIEW_PACKET.md`) and lab-sampling template (`docs/templates/lab_samples_template.csv`). Specifically, we are seeking feedback on:
-1. BIS IS 11624:2019 C1–C4 cutoffs, seasonal caps, shallow-water-table (`<= 1.5 m`), and fine-texture penalties.
-2. ICAR-CSSRI saline vs. sodic classification (`pH >= 8.5` / `ESP >= 15`) and gypsum precautions.
-3. FAO-29 Maas-Hoffman crop constants for coastal Gujarat cultivars.
+### What the Review Entails (~1 Hour)
+We have prepared a concise, single-page **Agronomist Review Packet** (`docs/AGRONOMIST_REVIEW_PACKET.md`) containing **7 rows** covering:
+1. `BIS IS 11624:2019` (`C1–C4` irrigation water cutoffs, summer/kharif escalation, shallow water-table & fine-texture modifiers)
+2. `ICAR-CSSRI` saline vs. sodic / saline-sodic pH (`8.5`), `ESP` (`15`), and `RSC` (`2.5`) cutoffs & no-gypsum safeguard
+3. `FAO-29` Maas-Hoffman crop constants (`EC_t`, slope) for Gujarat crops + `2026–27` GoI MSP reference rates
+4. `ECa → ECe` paired lab calibration rules (`n >= 10` pairs within `±24h`) and composite `0–100` risk weights (`45/35/20`)
 
-We explicitly label all thresholds as `PENDING` expert validation until reviewed. Would you have 20–30 minutes in the coming week for a brief walkthrough, or prefer to send written comments on the packet?
+For each row, you only need to mark **APPROVED**, **REJECTED**, or **MODIFIED** (with your recommended value) and add a brief note. This is strictly a **non-commercial research and farmer-advisory prototype** with no commercial licensing or farmer data monetization.
 
-Thank you for your time and guidance.
+Would you be available for a brief 30–60 minute online or in-person walkthrough this week, or would you prefer to review the attached packet asynchronously by email?
+
+Thank you very much for your time and service to coastal Gujarat agriculture.
 
 Warm regards,  
 [Your Name]  
-[Institution / Contact]  
-[Repository URL]
+[Institution / Department]  
+[Phone / Email]  
+[GitHub Repository URL]
