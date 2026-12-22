@@ -1,0 +1,15 @@
+CLONE_SOURCE_HEAD: ede76ef
+CLONE_EXIT: 0
+INSTALL_root_EXIT: 0
+INSTALL_server_EXIT: 0
+INSTALL_client_EXIT: 0
+DOC_CHECK_EXIT: 0 OK: All 161 doc-count checks match scripts/count-stats.mjs.
+CLIENT_BUILD_EXIT: 0 [32m✓ built in 5.62s[39m
+PRISMA_GEN_EXIT: 0
+PRISMA_MIGRATE_DEPLOY_EXIT: 1 (expected 1 due to MIG-A01: missing initial migration)
+PRISMA_DB_PUSH_EXIT: 0
+PRISMA_SEED_EXIT: 0
+CLONE_TEST_ALL_EXIT: 0
+  FINAL TEST SUMMARY (19 suites run)
+  TOTAL                                PASS     154     0     1
+CLONE_CLEANUP: temp clone and temp DB removed

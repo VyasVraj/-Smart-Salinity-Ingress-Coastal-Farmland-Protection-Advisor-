@@ -86,7 +86,12 @@ void setup() {
   digitalWrite(PUMP_RELAY_PIN, HIGH);
   digitalWrite(INTAKE_VALVE_PIN, HIGH);
   digitalWrite(SSD_SUMP_RELAY_PIN, LOW);
+#if defined(ESP_IDF_VERSION) && ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
+  esp_task_wdt_config_t wdt_config = { .timeout_ms = 30000, .idle_core_mask = 0, .trigger_panic = true };
+  esp_task_wdt_reconfigure(&wdt_config);
+#else
   esp_task_wdt_init(30, true);
+#endif
   esp_task_wdt_add(NULL);
 
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);

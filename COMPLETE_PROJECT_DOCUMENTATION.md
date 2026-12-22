@@ -800,7 +800,7 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 - `k6 v2.4.0` (`perf/k6-readings.js`, 5 VUs / 15s, single local machine): **`PASS` (`150/150` checks `100%`, `9.86 req/s`, `p95=16.79ms`, `0.00%` error rate; `docs/results/k6-2026-12-22.txt`)**.
 - `mqttIntegration.test.mjs`: `SKIPPED` (MQTT broker unreachable at `mqtt://localhost:1883`; `mosquitto`/`docker` not installed locally).
 - `docker compose config`: `NOT RUN` (`docker` not installed locally).
-- `arduino-cli` (`v1.6.1`): see `docs/HYGIENE_PASS_REPORT.md` for live compile outcome.
+- `arduino-cli` (`v1.6.1`, `esp32:esp32@4.0.0`): **`PASS` (`COMPILE_EXIT=0` after `FW-A01` fix — flash `1095289 B` `83%`, RAM `52160 B` `15%`; `docs/results/firmware-compile-2026-12-22.txt`)**. *Label stays `TEMPLATE — NOT HIL TESTED`.*
 
 ## 6. Bug & Issue Register (Current Status)
 
@@ -814,6 +814,8 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 | **EVAL-A01** | `langEval.mjs` passed `risk` instead of `riskResult` to `runFarmerAlertAgent` | `RESOLVED` | `server/src/tests/langEval.mjs:93` | Fixed & verified (`docs/results/langEval-qwen2.5-3b-2026-12-22.json`) |
 | **E2E-A01/A02** | Playwright Test 1 missed consent checkbox; Test 4 ambiguous `EN` locator | `RESOLVED` | `client/e2e/smoke.spec.mjs:11,41` | Fixed & verified (`4/4` pass in `5.8s`; `docs/results/playwright-2026-12-22.txt`) |
 | **PW-A01** | Playwright dependency declared in `client/package.json` but not installed locally | `RESOLVED` | `client/node_modules/@playwright/test` | Installed `1.66.1` + Chromium; `4/4` smoke flows passing |
+| **FW-A01** | ESP32 sketch failed to compile on ESP-IDF 5.x (`esp_task_wdt_init`) | `RESOLVED` | `firmware/esp32_salinity_node/esp32_salinity_node.ino:89` | Fixed with `ESP_IDF_VERSION` guard; `COMPILE_EXIT=0` (`83%` flash, `15%` RAM); `TEMPLATE — NOT HIL TESTED` |
+| **MIG-A01** | Empty fresh DB `prisma migrate deploy` fails (`42P01: "SalinityReading" does not exist`) | `OPEN (HIGH — CI blocker)` | `server/prisma/migrations/20261128000001_open_source_ai_auth_iot/` | Caught by clean-clone proof (`docs/results/clean-clone-proof-2026-12-22.txt`); `prisma db push` + `seed` works (`19/19` suites pass) |
 | **DOC-A01** | `docs/openapi.json` snapshot out of sync with Fastify routes | `RESOLVED` | `docs/openapi.json`, `scripts/check-doc-counts.mjs` | Regenerated (`74` paths, `83` operations; `/audit-report.pdf` `deprecated: true`) |
 | **CFG-A01** | Weak/placeholder `JWT_SECRET` hygiene | `HARDENED` | `server/.env.example`, `scripts/gen-secrets.mjs`, `scripts/preflight.mjs` | `.env` gitignored; `preflight.mjs` exits `1` in `NODE_ENV=production` on weak/placeholder `JWT_SECRET` without printing value |
 | **DEP-A01** | `npm audit --omit=dev` advisories requiring major upgrades | `OPEN (HIGH)` | `server/package.json`, `client/package.json` | `docs/results/npm-audit-hygiene-2026-12-22/` (root `0`, server `7`: 3 moderate, 4 high; client `2`: 1 moderate, 1 high) |
