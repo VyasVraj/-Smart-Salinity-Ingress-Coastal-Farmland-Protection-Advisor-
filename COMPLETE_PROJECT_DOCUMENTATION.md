@@ -1,6 +1,6 @@
 # SALINITY SHIELD AI — COMPLETE PROJECT DOCUMENTATION
 
-> **Single Canonical Master Project Encyclopedia** — Updated `2026-12-21 18:39:10 +05:30` (`main` branch, commit `c8f5599`).  
+> **Single Canonical Master Project Encyclopedia** — Updated `2026-12-22` (`main` branch).  
 > **Project:** Salinity Shield AI — Smart Salinity Ingress & Coastal Farmland Protection Advisor  
 > **Target Classification:** **FUNDING / SHOWCASE-READY SOFTWARE PROTOTYPE WITH HARDWARE-READY ARCHITECTURE**  
 > **Verification Principle:** Counts, routes, models, and event inventories are generated from the repository by `scripts/count-stats.mjs` plus manual review; see [AUDIT_FINDINGS.md](./docs/AUDIT_FINDINGS.md). Historical snapshots are explicitly archived under `docs/archive/`.
@@ -718,7 +718,7 @@ flowchart LR
 | Agronomist sign-off of `StandardsValidation` (`icar_sodic_ph_cutoff`, `bis_c1_c4_wording`, etc.) | TBD | `PENDING` |
 | Paired lab-sample collection (`docs/templates/lab_samples_template.csv`) | TBD | `PENDING` |
 | SHC OCR evaluation on real Gujarat Soil Health Card images (`eval-shc-ocr.mjs`) | TBD | `PENDING` |
-| Live Ollama `qwen2.5:7b` generation-quality evaluation (`langEval.mjs`) | TBD | `PENDING` |
+| Live Ollama `qwen2.5:3b` & `qwen2.5:7b` generation-quality evaluation (`langEval.mjs`) | `2026-12-22` | **`DONE` (`3b`: `30/30` script, `gu` struct fallback; `7b`: `30/30` script, `0` struct fallback)** |
 | Live Twilio credentials & India TRAI DLT sender/template approval (`docs/NOTIFICATIONS.md`) | TBD | `PENDING` |
 | Live VPS deployment (`docker-compose.prod.yml` + `Caddyfile` + `docs/DEPLOY_VPS.md`) | TBD | `PENDING` |
 | Hardware-in-the-loop (HIL) ESP32 + relay interlock test (`firmware/HARDWARE_SAFETY.md`) | TBD | `PENDING` |
@@ -737,14 +737,14 @@ flowchart LR
 # CURRENT PROJECT STATUS AUDIT
 
 ## 1. Audit Header
-- **Audit Date / Time:** `2026-12-21 18:39:10 +05:30`
-- **Branch / HEAD:** `main` @ `c8f5599`
-- **Mode:** Documentation reconciliation (`documentation-only`; no application source code, database schema, dependencies, or tests modified).
+- **Audit Date / Time:** `2026-12-22`
+- **Branch / HEAD:** `main` (see `git rev-parse --short HEAD`; full VPS report in [VPS_DEPLOYMENT_AND_SMOKE_TEST_REPORT.md](./docs/VPS_DEPLOYMENT_AND_SMOKE_TEST_REPORT.md))
+- **Mode:** Complete live source + evidence reconciliation (no application source code modified in this documentation update).
 - **Superseded History:** Older audit snapshots (`f4944ff` and `ab818cf`) are preserved verbatim in [AUDIT_SNAPSHOTS_2026-12-21.md](./docs/archive/AUDIT_SNAPSHOTS_2026-12-21.md).
 
 ## 2. Executive Summary & Metrics (`scripts/count-stats.mjs`)
 
-Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype with hardware-ready architecture**. All `19` backend suites in `npm run test:all` pass (`154` passed, `0` failed, `1` skipped live-Ollama check; `3/3` consecutive runs with `0` FK errors), `docs/openapi.json` is synced (`74` paths, `83` operations, `/api/farms/{id}/audit-report.pdf` marked `deprecated: true`), encrypted backup/restore verified (`26/26` tables exact match), and the client Vite PWA production build passes (`2.95s`, Run 2 of 2). It is **not** physically hardware-tested, HIL-tested, field-validated, scientifically signed off, load-tested with `k6`, or production-deployed.
+Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype with hardware-ready architecture**. All `19` backend suites in `npm run test:all` pass (`154` passed, `0` failed, `1` skipped when Ollama offline; `3/3` consecutive runs with `0` FK errors), Playwright E2E passes **`4/4` (`5.8s`)**, real Eclipse Mosquitto `2.1.4` passes **`22/22`**, live Ollama `qwen2.5:3b` & `qwen2.5:7b` pass **`30/30` chat script checks** (`7b` eliminates Gujarati structured-JSON fallback), `k6 v2.4.0` passes **`150/150` (`p95=16.79ms`, local single machine)**, `arduino-cli v1.6.1` compiles `esp32_salinity_node.ino` (`83%` flash / `15%` RAM), local prod-mode `smoke-test.mjs` passes **`6/6`**, `docs/openapi.json` is synced (`74` paths, `83` operations), encrypted backup/restore verified (`26/26` tables exact match), and the client Vite PWA production build passes (`3.29s`). It is **not** physically hardware-tested, HIL-tested, field-validated, scientifically signed off, or remotely VPS-deployed.
 
 | Repository Metric (`node scripts/count-stats.mjs`) | Verified Value (`c8f5599`) |
 |---|---:|
@@ -844,10 +844,12 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 | **CFG-A01** | Weak/placeholder `JWT_SECRET` hygiene | `HARDENED` | `server/.env.example`, `scripts/gen-secrets.mjs`, `scripts/preflight.mjs` | `.env` gitignored; `preflight.mjs` exits `1` in `NODE_ENV=production` on weak/placeholder `JWT_SECRET` without printing value |
 | **DEP-A01** | `npm audit --omit=dev` advisories requiring major upgrades | `OPEN (HIGH)` | `server/package.json`, `client/package.json` | `docs/results/npm-audit-hygiene-2026-12-22/` (root `0`, server `7`: 3 moderate, 4 high; client `2`: 1 moderate, 1 high) |
 | **DEP-A02** | `prom-client` deprecated | `OPEN (LOW)` | `server/package.json` | Confirmed via `npm view prom-client deprecated`: `prom-client has been replaced by @prometheus-io/client` |
+| **DEPLOY-A01/A02** | `docker-compose.prod.yml` missed Mosquitto ACL/password/data mounts & `server` MQTT env vars | `RESOLVED` | `docker-compose.prod.yml` | Fixed in commit `49d4eff` |
+| **DEPLOY-A03** | `server/Dockerfile:14` runs `migrate deploy` on startup (hits `MIG-A01` on empty DB) | `OPEN (HIGH — VPS blocker)` | `server/Dockerfile:14` | See `docs/VPS_DEPLOYMENT_AND_SMOKE_TEST_REPORT.md` |
 | **SCI-A01** | `7` `StandardsValidation` rows remain `PENDING` expert sign-off | `OPEN (HIGH scientific)` | `StandardsValidation` table | `docs/AGRONOMIST_REVIEW_PACKET.md` (`source=POSTGRESQL_LIVE`, `7` rows) |
 
 ## 7. Prioritized Roadmap (Remaining Work Only)
-- **Phase A (Owner Actions):** Push to GitHub and inspect first CI run; test Ollama `qwen2.5:7b` on a machine with ≥10 GB free RAM/VRAM; validate `docker compose config`, deploy VPS, and run `smoke-test.mjs`; run live Mosquitto `mqttIntegration.test.mjs`; schedule recurring backups + off-site copy hook.
+- **Phase A (Owner Actions):** Push latest commits to GitHub and inspect CI; resolve `MIG-A01` / `DEPLOY-A03`; provision VPS, run `docker compose config`, deploy stack, verify HTTPS & remote `smoke-test.mjs`; schedule recurring backups + off-site copy hook.
 - **Phase B (Scientific Validation):** Obtain Gujarat agronomist sign-off on `docs/AGRONOMIST_REVIEW_PACKET.md` (`7` `StandardsValidation` rows); collect `10+` paired lab `ECe` samples; run `eval-shc-ocr.mjs` on real Soil Health Cards.
 - **Phase C (Hardware Pilot):** Order one ESP32 + EC/TDS probe and execute the 14-day pilot (`docs/PILOT_RUNBOOK.md`) plus physical relay HIL tests (`firmware/HARDWARE_SAFETY.md`).
 - **Phase D (Compliance & Messaging):** Obtain legal review of `/privacy`; configure live Twilio SMS/WhatsApp + India TRAI DLT approval.
@@ -858,36 +860,36 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 
 | # | Dimension | Score | Reason, Evidence & Main Weakness |
 |---:|---|---:|---|
-| 1 | Frontend functionality | `7.5/10` | `16` lazy pages build cleanly (`3.18s`, `45` precache entries); Playwright `NOT RUN`. |
-| 2 | Backend functionality | `9.0/10` | `83` routes, Zod, lazy OpenAPI, fail-safe Phase 0 failure handling (`phase0Failure.test.mjs`), strict LoRaWAN webhook. |
-| 3 | Database reliability | `8.5/10` | `25` models, `13` additive migrations, persistent LoRaWAN `fCnt` + `MlModelArtifact`. |
+| 1 | Frontend functionality | `8.5/10` | `16` lazy pages build cleanly (`3.29s`, `45` precache entries); Playwright `4/4` (`5.8s`) PASS. |
+| 2 | Backend functionality | `9.0/10` | `83` routes, Zod, lazy OpenAPI, fail-safe Phase 0 failure handling (`phase0Failure.test.mjs`), strict LoRaWAN webhook, local prod smoke-test `6/6`. |
+| 3 | Database reliability | `8.0/10` | `25` models, `13` migrations, encrypted backup/restore `26/26` exact match; fresh-DB `MIG-A01` blocker open. |
 | 4 | API integration | `8.5/10` | Consistent RBAC + synced `docs/openapi.json` (`74` paths, `83` operations). |
-| 5 | AI implementation | `6.5/10` | Clean abstraction, RAG, `30/30` classifier; Ollama offline during audit (`langEval.mjs` skipped). |
+| 5 | AI implementation | `8.0/10` | Live Ollama `qwen2.5:3b` (`30/30` script, `gu` struct fallback) & `qwen2.5:7b` (`30/30` script, `0` struct fallback, `687ms`); `chatAdvisorDomain` `33/33`. |
 | 6 | ML implementation | `5.5/10` | Non-circular default + DB artifact persistence; synthetic-data-only / `CANDIDATE_NOT_DEPLOYED`. |
 | 7 | Algorithm correctness | `7.5/10` | Unit-tested deterministic formulas & BIS reconciliation; uncalibrated against lab data. |
 | 8 | Agricultural scientific reliability | `5.0/10` | Transparent citations & governance; `7` `StandardsValidation` rows await agronomist sign-off. |
 | 9 | Regional intelligence | `7.0/10` | Proximity wording fixed & hydraulic disclaimer explicit; not a groundwater flow model. |
 | 10 | Satellite & weather integration | `5.0/10` | Open-Meteo w/ fallback + `NullTideProvider`; satellite overlay `SIMULATED`, no tide API. |
 | 11 | Digital Twin | `6.0/10` | Rule-based simulation UI & 4-flow demo path; not physically calibrated. |
-| 12 | IoT readiness | `6.5/10` | DB-backed replay protection & webhook policy tested; MQTT `SKIPPED`, `.ino` template only. |
+| 12 | IoT readiness | `8.0/10` | Live Mosquitto `2.1.4` **`22/22` PASS** (ACL, MQTT v5, HMAC/TTL, reconnect), ESP32 `.ino` compiles (`83%` flash); no physical hardware/TLS. |
 | 13 | Automation safety | `8.0/10` | Opt-in `FULL_AUTO`, interlocks, tidal `PREEMPT` guard, Phase 0 fail-safe downgrade; no physical relay test. |
 | 14 | Security | `8.0/10` | `jose`, refresh reuse, `scrypt` `131072`, CSRF, lazy Swagger, hardened prod `JWT_SECRET` preflight; `7` server + `2` client audit items. |
-| 15 | Performance | `6.0/10` | Code splitting (`305.31 kB` entry JS); `k6` load test `NOT RUN`; single-process weather cache. |
-| 16 | Testing quality | `8.5/10` | `19/19` suites (`154 pass, 0 fail, 1 skip`), HTTP privacy + PDF deprecation covered, `0` FK errors; Playwright/MQTT/live-LLM unrun. |
-| 17 | Documentation accuracy | `9.0/10` | Single current audit, old snapshots archived, automated `check-doc-counts.mjs` enforcing counts, OpenAPI sync, headings & build time. |
-| 18 | **Overall software prototype maturity** | **`7.6/10`** | *(self-assessment, not computed by formula)* Strong showcase-ready prototype; needs real data, expert sign-off, major upgrades & HIL. |
+| 15 | Performance | `7.0/10` | Code splitting; `k6 v2.4.0` local 5-VU baseline **`p95=16.79ms`, `0.00%` error** (*not production sizing*). |
+| 16 | Testing quality | `9.0/10` | `19/19` suites (`154/0/1`), Playwright `4/4`, Mosquitto `22/22`, `k6` `150/150`, live Ollama `3b`/`7b`, local smoke `6/6`. |
+| 17 | Documentation accuracy | `9.5/10` | Single current master doc + `VPS_DEPLOYMENT_AND_SMOKE_TEST_REPORT.md`, automated `check-doc-counts.mjs` (`164/164 OK`). |
+| 18 | **Overall software prototype maturity** | **`8.0/10`** | *(self-assessment, not computed by formula)* Strongly verified showcase-ready prototype; needs `MIG-A01`, VPS deploy, expert sign-off & HIL. |
 
 *Note: Scores above are an engineering self-assessment, not computed by formula and not an independent certification.*
 
 ### Final Readiness Assessment
-- **Academic project readiness:** **READY** — well-architected, honest, `18/18` suites passing, automated doc checks.
-- **Hackathon / showcase readiness:** **READY** — polished UI, 4-flow demo script, pitch summary, judges FAQ, offline-resilient AI fallback.
+- **Academic project readiness:** **READY** — well-architected, honest, `19/19` suites + Playwright `4/4` + Mosquitto `22/22` passing, automated doc checks (`164/164`).
+- **Hackathon / showcase readiness:** **READY** — polished UI, 4-flow demo script, pitch summary, judges FAQ, verified live Ollama `3b`/`7b` & offline fallback.
 - **Demonstration readiness:** **READY** — seeded 4-farm Gujarat demo with proximity alert and multilingual EN/HI/GU chat.
-- **Software prototype readiness:** **READY** — auth, RBAC, Socket.IO isolation, privacy, metrics auth, backups, persistent LoRaWAN/ML storage, fail-safe Phase 0 verified in software.
+- **Software prototype readiness:** **READY** — auth, RBAC, Socket.IO isolation, privacy HTTP, metrics auth, encrypted backups, persistent LoRaWAN/ML storage, fail-safe Phase 0, and real Mosquitto `2.1.4` verified.
 - **Scientific validation readiness:** **PENDING** — `7` `StandardsValidation` rows await agronomist sign-off (`docs/AGRONOMIST_REVIEW_PACKET.md`).
-- **Hardware integration readiness:** **ARCHITECTURE READY / NOT TESTED** — ESP32 `.ino` template pending procurement, `arduino-cli` compile & HIL testing.
-- **Real farm pilot readiness:** **NOT READY** — needs live calibrated sensors, live Ollama/Twilio, legal privacy review, and VPS deployment.
-- **Production deployment readiness:** **NOT READY** — needs `npm audit` major upgrades, live VPS/HTTPS deploy, `smoke-test.mjs`, and `k6` load test.
+- **Hardware integration readiness:** **ARCHITECTURE & COMPILE VERIFIED / NOT HIL TESTED** — ESP32 `.ino` compiles cleanly (`83%` flash, `15%` RAM); pending physical procurement & HIL testing.
+- **Real farm pilot readiness:** **NOT READY** — needs live calibrated sensors, Twilio/DLT, legal privacy review, `MIG-A01`, and VPS deployment.
+- **Production deployment readiness:** **NOT READY** — needs `MIG-A01` / `DEPLOY-A03`, `npm audit` major upgrades, remote VPS/HTTPS deploy, and MQTT TLS.
 
 ---
 
