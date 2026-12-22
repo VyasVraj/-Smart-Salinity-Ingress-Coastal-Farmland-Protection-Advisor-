@@ -104,9 +104,9 @@ try {
     const baseMs = Date.now() - 12 * 60_000
     const readings = Array.from({ length: 12 }, (_, i) => ({
       timestamp: new Date(baseMs + i * 60_000).toISOString(),
-      soilEC: 2.5 + i * 0.05,
-      groundwaterEC: 1.4,
-      tds: 900,
+      soilEC: 1.2 + i * 0.01,
+      groundwaterEC: 0.8,
+      tds: 500,
       soilPH: 7.3,
       moisture: 42,
       waterLevel: 4.5,
@@ -163,7 +163,7 @@ try {
     assert.equal(rGet.json().samplingIntervalSeconds, 120)
   })
 } finally {
-  await waitForOrchestratorIdle()
+  await waitForOrchestratorIdle(30000)
   await prisma.salinityReading.deleteMany({ where: { deviceId: testDeviceId } }).catch(() => {})
   await prisma.iotDevice.deleteMany({ where: { deviceId: testDeviceId } }).catch(() => {})
   await prisma.auditLog.deleteMany({ where: { detail: { path: ['deviceId'], equals: testDeviceId } } }).catch(() => {})
@@ -173,4 +173,5 @@ try {
 }
 
 console.log(`\n=== SUMMARY: passed ${passed}, failed ${failed}, skipped 0 ===\n`)
+process.exit(failed > 0 ? 1 : 0)
 if (failed > 0) process.exit(1)

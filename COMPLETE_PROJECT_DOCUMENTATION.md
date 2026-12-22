@@ -15,7 +15,7 @@
 - [Part 7 — Complete Algorithms & Mathematical Formulas](#part-7--complete-algorithms-and-mathematical-formulas)
 - [Part 8 — Agricultural Science & Domain Knowledge](#part-8--agricultural-science-and-domain-knowledge)
 - [Part 9 — Database & Data Model Documentation (`25` Models, `16` Migrations)](#part-9--database-and-data-model-documentation)
-- [Part 10 — Complete Backend API (`83` Endpoints) & Real-Time Specification](#part-10--complete-backend-api--real-time-specification)
+- [Part 10 — Complete Backend API (`87` Routes, `77` OpenAPI Paths, `87` Operations) & Real-Time Specification](#part-10--complete-backend-api--real-time-specification)
 - [Part 11 — Frontend Pages & User Workflows (`16` Pages, `18` Routes)](#part-11--frontend-pages-and-user-workflows)
 - [Part 12 — IoT, Hardware, Automation & External Integrations](#part-12--iot-hardware-and-automation)
 - [Part 13 — Security & Reliability](#part-13--security-and-reliability)
@@ -145,7 +145,7 @@ flowchart TB
   end
 
   subgraph Frontend["React 18 + Vite PWA"]
-    DB -->|"83 REST Endpoints + 19 Socket.IO Events"| UI["16 Lazy-Loaded Pages + Leaflet + Recharts + EN/HI/GU"]
+    DB -->|"87 REST Routes (77 Paths) + 23 Socket.IO Events"| UI["16 Lazy-Loaded Pages + Leaflet + Recharts + EN/HI/GU"]
   end
 ```
 
@@ -622,7 +622,7 @@ flowchart LR
 - **Remaining `4` Standalone Server Test Files (`26` total in `server/src/tests/` vs `22` in `npm run test:all`):**
   - `node server/src/tests/aiProviderTest.mjs`: `PASS` with live Ollama `qwen2.5:3b` (`437 ms` response, `49 ms` health latency; `docs/results/ollama-d2-2026-12-22.txt`).
   - `node server/src/tests/domainClassifier.eval.mjs`: `30/30` domain classification passed (**classifier accuracy only, NOT language generation quality**).
-  - `node server/src/tests/langEval.mjs`: `PASS` with live Ollama `qwen2.5:3b` (`30/30` chat script checks EN/HI/GU, `fallbackRate: 0`; structured `FarmerAlertAgent` JSON check: `gu` fell back, `validFields: false` on EN/HI/GU; `docs/results/langEval-qwen2.5-3b-2026-12-22.json`). `qwen2.5:7b` skipped (`4.7 GB` free RAM < `10 GB`).
+  - `node server/src/tests/langEval.mjs`: `PASS` with live Ollama `qwen2.5:3b` (`30/30` chat script checks EN/HI/GU, `fallbackRate: 0`; structured `FarmerAlertAgent` JSON check: `gu` fell back, `validFields: false` on EN/HI/GU; `docs/results/langEval-qwen2.5-3b-2026-12-22.json`) and with live Ollama `qwen2.5:7b` on `2026-12-22T08:39:41.999Z` (`30/30` chat script checks EN/HI/GU, `fallbackRate: 0`; structured `FarmerAlertAgent` JSON check: `en`/`hi`/`gu` all `isFallback: false`, `validFields: true`; `docs/results/langEval-qwen2.5-7b-2026-12-22.json`).
   - `server/src/tests/mqttIntegration.test.mjs`: **`PASS` (`22/22` live against Eclipse Mosquitto `2.1.4`, `docs/results/mqtt-integration-2026-12-22.txt`)**; skips gracefully if Mosquitto binary is unavailable.
   - `client/e2e/smoke.spec.mjs`: **`PASS` (`4/4` in `5.8s`)** via Playwright `1.66.1` Chromium (`docs/results/playwright-2026-12-22.txt`; fixed `E2E-A01` consent checkbox & `E2E-A02` `exact: true` locator).
 - **Load Test (`k6 v2.4.0` — `perf/k6-readings.js`, single local machine):** **`PASS` (`150/150` checks `100%`, `9.86 req/s`, `avg=6.63ms`, `p95=16.79ms`, `0.00%` error rate; `5` VUs, `15s`)** — *not production sizing* (`docs/PERFORMANCE.md`, `docs/results/k6-2026-12-22.txt`).
@@ -710,7 +710,7 @@ flowchart LR
 | **Real-time Isolation** | `IMPLEMENTED AND TESTED` | Room-scoped `emitToFarm(io, farmId, ...)` (`farm:<id>` + `staff`), auto-join rooms on connect, `plume:warning` scoped to source & target farms, verified by `socketIsolation.e2e.mjs`. |
 | **Privacy & Consent** | `IMPLEMENTED AND TESTED (HTTP + Retention)` | `privacyRetention.test.mjs` (`2/2`) covers retention cleanup; `privacyHttp.test.mjs` (`8/8`) covers HTTP register `consent=true` (400/201), `GET /api/auth/me/export`, `DELETE /api/auth/me` (confirm/anonymize/cascade/token revoke); `/privacy` pending legal review. |
 | **Observability & OpenAPI** | `METRICS + LOCAL k6 TESTED` | `@fastify/swagger` + `/api/docs` lazy-loaded behind `ENABLE_API_DOCS`; `docs/openapi.json` (`74` paths, `83` operations); metrics auth tested (`metricsAuth.test.mjs`); `k6 v2.4.0` local 5-VU baseline (`150/150` `100%`, `p95=16.79ms`, `0.00%` err — *not prod sizing*). |
-| **Deployment** | `PREPARED / DOCKER & VPS BLOCKED` | `docker-compose.prod.yml`, `Caddyfile`, `docs/DEPLOY_VPS.md`, `docs/VPS_DEPLOYMENT_AND_SMOKE_TEST_REPORT.md` (`NOT DEPLOYED`, `docker` absent locally); `scripts/smoke-test.mjs` expanded (`21/21` local prod-mode PASS); `.github/workflows/ci.yml` (`first GitHub run pending`). |
+| **Deployment** | `PREPARED / DOCKER & VPS BLOCKED` | `docker-compose.prod.yml`, `Caddyfile`, `docs/DEPLOY_VPS.md`, `docs/VPS_DEPLOYMENT_AND_SMOKE_TEST_REPORT.md` (`NOT DEPLOYED`, `docker` absent locally); `scripts/smoke-test.mjs` expanded (`21/21` local prod-mode PASS); `.github/workflows/ci.yml` (Run `51139388864` on `5aa5069`: `doc-counts`/`client`/`npm-audit`/`firmware` PASS, `server` `test:all` & `client-e2e` FAIL, `integration` skipped; remote job logs require auth/user paste). |
 | **AI Language Quality** | `PARTIALLY VERIFIED` | `domainClassifier.eval.mjs` (`30/30` intent only); `qwen2.5:3b` (`30/30` chat, `en`/`hi` JSON valid, `gu` fell back); `qwen2.5:7b` (`30/30` chat, `en`/`hi`/`gu` all `isFallback=false validFields=true`). |
 | **ML Validity** | `EXPERIMENTAL` | `FUTURE_OUTCOME` non-circular default (`buildFutureRiskLabels`), circular `RISK_ENGINE` blocked by default (`evaluationValid: false`), `CANDIDATE_NOT_DEPLOYED`. |
 | **Scientific Validation** | `IMPLEMENTED / PENDING` | `POST /api/farms/:id/eca-calibration` (min 10 pairs), forecast 30d/90d horizon gating + 95% PI (`seasonalityModeled: false`), reference citations + `StandardsValidation` (`PENDING` expert sign-off), Salinity Evidence Report PDF. |
@@ -791,7 +791,7 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 | 13 | IoT, MQTT, LoRaWAN & ESP32 Firmware | Yes | Yes (SW) | Yes (SW) | Yes (SW) | Simulated | No | Real Mosquitto `2.1.4` **`22/22` PASS** (ACL, MQTT v5, HMAC/TTL, reconnect), LoRaWAN `fCnt`, ESP32 compiles (`83%` flash); no physical hardware/TLS |
 | 14 | Soil Health Card OCR (`tesseract.js`) | Yes | Yes | Partial | No real card | None | No | Editable review UI present; `eval-shc-ocr.mjs` `NOT RUN` (no real card images) |
 | 15 | Notifications (`Mock` / `Twilio`) | Yes | Yes | Mock only | Mock only | Mock | No | `MockNotificationProvider` tested (`notifications.test.mjs`); live Twilio & India TRAI DLT pending |
-| 16 | CI, Preflight & Deployment Assets | Yes | Config | Static only | Local | N/A | No | `.github/workflows/ci.yml` defined (first GitHub run pending); `docker-compose.prod.yml` `NOT DEPLOYED` |
+| 16 | CI, Preflight & Deployment Assets | Yes | Config | Static only | Local | N/A | No | `.github/workflows/ci.yml` Run `51139388864` (`5aa5069`): `doc-counts`/`client`/`npm-audit`/`firmware` PASS, `server`/`client-e2e` FAIL (remote logs require auth/user paste); `docker-compose.prod.yml` `NOT DEPLOYED` |
 
 ## 5. Verification Results Table (`22` Suites in `npm run test:all`)
 
@@ -827,7 +827,7 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 - `client` `npm run build` (final canonical run, `2026-12-22`): `PASS` — `2319 modules transformed`, built in `3.23s`, entry JS `331.79 kB` (`104.44 kB` gzip), PWA precache `46` entries (`1225.74 KiB`). *Build time and test durations vary by machine and load.*
 - `eval-shc-ocr.mjs` (synthetic 5-card PNG run, `2026-12-22`): `EXECUTED` without crashing (`docs/results/shc-ocr-2026-12-22.json`, `0/5` on pixelated synthetic templates; real Gujarat SHC photos still required for field accuracy validation).
 - `domainClassifier.eval.mjs`: `PASS` (`30/30` classifier accuracy only, not generation quality; `docs/results/local-checks-2026-12-21.txt`).
-- `langEval.mjs` (`qwen2.5:3b` live): `PASS` (`30/30` chat script checks EN/HI/GU, `fallbackRate: 0`; structured JSON `gu` fell back; `docs/results/langEval-qwen2.5-3b-2026-12-22.json`). `qwen2.5:7b` skipped (`4.7 GB` free RAM < `10 GB`).
+- `langEval.mjs` (`qwen2.5:3b` & `qwen2.5:7b` live on `2026-12-22`): `PASS` — `qwen2.5:3b` (`30/30` chat script checks EN/HI/GU, `fallbackRate: 0`; structured JSON `gu` fell back; `docs/results/langEval-qwen2.5-3b-2026-12-22.json`) and `qwen2.5:7b` (`2026-12-22T08:39:41.999Z`: `30/30` chat script checks EN/HI/GU, `fallbackRate: 0`; structured JSON `en`/`hi`/`gu` all `isFallback: false`, `validFields: true`; `docs/results/langEval-qwen2.5-7b-2026-12-22.json`).
 - `chatAdvisorDomain.test.mjs` (live Ollama `qwen2.5:3b`): **`PASS` (`33/33, 0 skipped`; `docs/results/ollama-d2-2026-12-22.txt`)**.
 - `aiProviderTest.mjs` (live Ollama `qwen2.5:3b`): **`PASS` (`437 ms` response, `49 ms` health latency)**.
 - Playwright (`client/e2e/smoke.spec.mjs`, Chromium `1.66.1`): **`PASS` (`4/4` in `5.8s`; `docs/results/playwright-2026-12-22.txt`)**.
@@ -883,11 +883,11 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 | 11 | Digital Twin | `6.0/10` | Rule-based simulation UI & 4-flow demo path; not physically calibrated. |
 | 12 | IoT readiness | `8.0/10` | Live Mosquitto `2.1.4` **`22/22` PASS** (ACL, MQTT v5, HMAC/TTL, reconnect), ESP32 `.ino` compiles (`83%` flash); no physical hardware/TLS. |
 | 13 | Automation safety | `8.0/10` | Opt-in `FULL_AUTO`, interlocks, tidal `PREEMPT` guard, Phase 0 fail-safe downgrade; no physical relay test. |
-| 14 | Security | `8.0/10` | `jose`, refresh reuse, `scrypt` `131072`, CSRF, lazy Swagger, hardened prod `JWT_SECRET` preflight; `7` server + `2` client audit items. |
+| 14 | Security | `8.0/10` | `jose`, refresh reuse, `scrypt` `131072`, CSRF, lazy Swagger, hardened prod `JWT_SECRET` preflight; `npm audit --omit=dev: 0 vulnerabilities` (root, `server`, `client`). |
 | 15 | Performance | `7.0/10` | Code splitting; `k6 v2.4.0` local 5-VU baseline **`p95=16.79ms`, `0.00%` error** (*not production sizing*). |
 | 16 | Testing quality | `9.0/10` | `22/22` suites (`186/0/2`), Playwright `4/4`, Mosquitto `22/22`, `k6` `150/150`, live Ollama `3b`/`7b`, local smoke `6/6`. |
-| 17 | Documentation accuracy | `9.5/10` | Single current master doc + `VPS_DEPLOYMENT_AND_SMOKE_TEST_REPORT.md`, automated `check-doc-counts.mjs` (`168/168 OK`). |
-| 18 | **Overall software prototype maturity** | **`8.0/10`** | *(self-assessment, not computed by formula)* Strongly verified showcase-ready prototype; needs `MIG-A01`, VPS deploy, expert sign-off & HIL. |
+| 17 | Documentation accuracy | `9.5/10` | Single current master doc + `VPS_DEPLOYMENT_AND_SMOKE_TEST_REPORT.md`, automated `check-doc-counts.mjs` (`169/169 OK`). |
+| 18 | **Overall software prototype maturity** | **`8.0/10`** | *(self-assessment, not computed by formula)* Strongly verified showcase-ready prototype; `MIG-A01` resolved (`16/16` migrations verified on fresh empty DB); needs remote CI green, VPS deploy, expert sign-off & HIL. |
 
 *Note: Scores above are an engineering self-assessment, not computed by formula and not an independent certification.*
 
@@ -896,14 +896,14 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 - **Pending External Sign-Off / Hardware / Infra:** Gujarat agronomist review of `7` `PENDING` `StandardsValidation` rows (`AGRONOMIST_REVIEW_PACKET.md`), 14-day physical ESP32 + EC/TDS pilot (`HARDWARE_PROCUREMENT_PROPOSAL.md`), real consented Gujarat SHC photos for `eval-shc-ocr.mjs`, live Twilio/DLT credentials, and remote VPS + Docker + TLS deployment.
 
 ### Final Readiness Assessment
-- **Academic project readiness:** **READY** — well-architected, honest, `22/22` suites + Playwright `4/4` + Mosquitto `22/22` passing, automated doc checks (`168/168`).
+- **Academic project readiness:** **READY** — well-architected, honest, `22/22` suites + Playwright `4/4` + Mosquitto `22/22` passing, automated doc checks (`169/169`).
 - **Hackathon / showcase readiness:** **READY** — polished UI, 4-flow demo script, pitch summary, judges FAQ, verified live Ollama `3b`/`7b` & offline fallback.
 - **Demonstration readiness:** **READY** — seeded 4-farm Gujarat demo with proximity alert and multilingual EN/HI/GU chat.
 - **Software prototype readiness:** **READY** — auth, RBAC, Socket.IO isolation, privacy HTTP, metrics auth, encrypted backups, persistent LoRaWAN/ML storage, fail-safe Phase 0, and real Mosquitto `2.1.4` verified.
 - **Scientific validation readiness:** **PENDING** — `7` `StandardsValidation` rows await agronomist sign-off (`docs/AGRONOMIST_REVIEW_PACKET.md`).
 - **Hardware integration readiness:** **ARCHITECTURE & COMPILE VERIFIED / NOT HIL TESTED** — ESP32 `.ino` compiles cleanly (`83%` flash, `15%` RAM); pending physical procurement & HIL testing.
-- **Real farm pilot readiness:** **NOT READY** — needs live calibrated sensors, Twilio/DLT, legal privacy review, `MIG-A01`, and VPS deployment.
-- **Production deployment readiness:** **NOT READY** — needs `MIG-A01` / `DEPLOY-A03`, `npm audit` major upgrades, remote VPS/HTTPS deploy, and MQTT TLS.
+- **Real farm pilot readiness:** **NOT READY** — needs live calibrated sensors, Twilio/DLT, legal privacy review, and VPS deployment.
+- **Production deployment readiness:** **NOT READY** — needs remote CI green, remote VPS/HTTPS deploy (`DEPLOY-A03`), and MQTT TLS.
 
 ---
 
@@ -966,7 +966,7 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 
 | ID | Problem | Fix Implemented | Test Executed | Result | Evidence |
 |---|---|---|---|---|---|
-| **MIG-A01** | Missing baseline migration | Added `20261127000000_init_base_schema` (7 base tables); `migrate resolve --applied` on existing DB | Fresh empty DB `migrate deploy` + `seed` + `migrate diff`; existing DB `migrate status` | **`14/14` PASS, `0` drift** | `server/prisma/migrations/20261127000000_init_base_schema/` |
+| **MIG-A01** | Missing baseline migration | Added `20261127000000_init_base_schema` (7 base tables); `migrate resolve --applied` on existing DB | Fresh empty DB `migrate deploy` + `seed` + `migrate diff`; existing DB `migrate status` | **`14/14` PASS, `0` drift** *(Historical, 2026-12-22 earlier pass)*; **Current: `16/16` PASS** on fresh empty test DB | `server/prisma/migrations/20261127000000_init_base_schema/` |
 | **AI-EVAL-01** | Qwen 7B contradiction, `validFields: false`, AI score | Fixed `topActions` → `topThreeActions` in `langEval.mjs:95`; verified `3b` & `7b`; separated chat vs JSON; score `7.0/10` | `langEval.mjs` (`qwen2.5:3b` & `qwen2.5:7b`) | **`3b`: `30/30` chat (`gu` JSON fallback); `7b`: `30/30` chat & `3/3` JSON valid (`0` fallback)** | `docs/results/langEval-qwen2.5-3b-2026-12-22.json`, `docs/results/langEval-qwen2.5-7b-2026-12-22.json` |
 | **SMOKE-A01** | Incomplete 6-check smoke test | Expanded `scripts/smoke-test.mjs` (`SMOKE_FULL=true`: auth, farm, reading, risk, forecast, AI, Socket.IO, cleanup) | `SMOKE_FULL=true node scripts/smoke-test.mjs http://127.0.0.1:5001` | **`21/21` PASS** | `docs/results/smoke-test-full-2026-12-22.txt` |
 | **DOCKER-A01** | Docker never executed | Fixed `docker-compose.prod.yml` (`DEPLOY-A01`/`A02`); `docker` absent locally | `Get-Command docker` | **BLOCKED (`docker` not installed)** | Local workstation tool check |

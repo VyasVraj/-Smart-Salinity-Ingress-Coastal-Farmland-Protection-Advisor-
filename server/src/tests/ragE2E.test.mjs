@@ -14,6 +14,9 @@ import prisma from '../db/client.js'
 import { chatRoutes } from '../routes/chat.routes.js'
 import { signToken } from '../auth/authService.js'
 import { checkDeterministicTruthViolation, validateChatResponse } from '../ai/chatIntentAndValidator.js'
+import { aiConfig } from '../ai/providers/aiConfig.js'
+import { OllamaProvider } from '../ai/providers/OllamaProvider.js'
+import { setAIProviderForTest } from '../ai/providers/providerFactory.js'
 
 let passed = 0
 let failed = 0
@@ -97,6 +100,11 @@ if (!dbReady) {
     ['gu', 'મારી જમીનમાં ક્ષારનું પ્રમાણ કેવી રીતે ઘટાડું અને કયો પાક યોગ્ય છે?'],
   ]
 
+  // Force OllamaProvider so globalThis.fetch mocks are exercised even when CI sets AI_PROVIDER=mock
+  const origProvider = aiConfig.provider
+  aiConfig.provider = 'ollama'
+  setAIProviderForTest(new OllamaProvider(aiConfig))
+
   // 1. Offline Ollama -> verifies top-3 sources[] + isFallback=true + no forbidden patterns
   const origFetch = globalThis.fetch
   globalThis.fetch = async (url, init) => {
@@ -157,6 +165,8 @@ if (!dbReady) {
     })
   } finally {
     globalThis.fetch = origFetch
+    aiConfig.provider = origProvider
+    setAIProviderForTest(null)
     await prisma.chatMessage.deleteMany({
       where: { farmId: sampleFarm.id, createdAt: { gte: new Date(Date.now() - 30_000) } },
     }).catch(() => {})
