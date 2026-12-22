@@ -3,7 +3,30 @@
 > **Single Canonical Master Project Encyclopedia** — Updated `2026-12-21 18:39:10 +05:30` (`main` branch, commit `c8f5599`).  
 > **Project:** Salinity Shield AI — Smart Salinity Ingress & Coastal Farmland Protection Advisor  
 > **Target Classification:** **FUNDING / SHOWCASE-READY SOFTWARE PROTOTYPE WITH HARDWARE-READY ARCHITECTURE**  
-> **Verification Principle:** Counts, routes, models, and event inventories are generated from the repository by `scripts/count-stats.mjs` plus manual review; see [AUDIT_FINDINGS.md](./docs/AUDIT_FINDINGS.md). Historical `2026-11-28` (`migration/open-source-ai-iot`) and earlier snapshots are explicitly marked as superseded where applicable.
+> **Verification Principle:** Counts, routes, models, and event inventories are generated from the repository by `scripts/count-stats.mjs` plus manual review; see [AUDIT_FINDINGS.md](./docs/AUDIT_FINDINGS.md). Historical snapshots are explicitly archived under `docs/archive/`.
+
+## Table of Contents
+- [Part 1 — Project Introduction & Overview](#part-1--project-introduction-and-overview)
+- [Part 2 — Problem Statement, Objectives & Solution](#part-2--problem-statement-objectives-and-solution)
+- [Part 3 — Complete Technology Stack](#part-3--complete-technology-stack)
+- [Part 4 — Complete Project Architecture & Mermaid Diagrams](#part-4--complete-project-architecture)
+- [Part 5 — Complete Feature-by-Feature Documentation](#part-5--complete-feature-by-feature-documentation)
+- [Part 6 — Complete AI & Machine Learning Explanation](#part-6--complete-ai-and-machine-learning-explanation)
+- [Part 7 — Complete Algorithms & Mathematical Formulas](#part-7--complete-algorithms-and-mathematical-formulas)
+- [Part 8 — Agricultural Science & Domain Knowledge](#part-8--agricultural-science-and-domain-knowledge)
+- [Part 9 — Database & Data Model Documentation (`25` Models, `13` Migrations)](#part-9--database-and-data-model-documentation)
+- [Part 10 — Complete Backend API (`83` Endpoints) & Real-Time Specification](#part-10--complete-backend-api--real-time-specification)
+- [Part 11 — Frontend Pages & User Workflows (`16` Pages, `18` Routes)](#part-11--frontend-pages-and-user-workflows)
+- [Part 12 — IoT, Hardware, Automation & External Integrations](#part-12--iot-hardware-and-automation)
+- [Part 13 — Security & Reliability](#part-13--security-and-reliability)
+- [Part 14 — Testing & Performance (`19` Suites)](#part-14--testing-and-performance)
+- [Part 15 — Complete Project Directory Explanation](#part-15--complete-project-directory-explanation)
+- [Part 16 — Dependencies & Libraries](#part-16--dependencies-and-libraries)
+- [Part 17 — How the Complete Project Works](#part-17--how-the-complete-project-works)
+- [Part 18 — What This Project Actually Achieves](#part-18--what-this-project-actually-achieves)
+- [Part 19 — Limitations & Future Scope](#part-19--limitations-and-future-scope)
+- [Part 20 — Final Project Status & Technology Summary](#part-20--final-project-status-and-technology-summary)
+- [Current Project Status Audit](#current-project-status-audit)
 
 ---
 
@@ -33,13 +56,13 @@
 - **Vision:** Protect coastal farmlands from silent salinity ingress through transparent, farmer-friendly, science-grounded intelligence.
 - **Mission:** Deliver early salinity detection, explainable risk scoring, crop/irrigation/reclamation guidance in English, Hindi, and Gujarati, and safe hardware-ready automation.
 - **Main Objectives:** Deterministic salinity risk scoring; multi-agent specialist advisory; localized EN/HI/GU farmer chatbot; real-time HTTP/MQTT/LoRaWAN telemetry pipeline; closed-loop pump/valve policy engine with human-in-the-loop safety.
-- **Secondary Objectives:** Offline-first PWA synchronization, Soil Health Card OCR digitization, PMFBY audit PDF export, 5 km neighboring-farm plume warning, and experimental ML forecasting.
+- **Secondary Objectives:** Offline-first PWA synchronization, Soil Health Card OCR digitization, Salinity Evidence Report PDF export, 5 km neighboring-farm plume warning, and experimental ML forecasting.
 - **Target Users & Beneficiaries:** Coastal farmers (`FARMER`), agricultural extension officers/agronomists (`AGRONOMIST`), and system administrators (`ADMIN`).
 - **Expected Real-World Impact:** *Note:* Crop-yield recovery, groundwater restoration, and farm-level INR savings are currently **model-estimated** (`economicsEngine.js` using 2026–27 GoI MSP rates and FAO Maas-Hoffman curves), **not field-measured**.
 
 ## 1.4 Explanations in Simple Language
 - **One-Line Description:** Salinity Shield AI monitors coastal soil and groundwater salinity, calculates deterministic agronomic risk, and delivers multilingual AI farming advice and safe irrigation control.
-- **100-Word Description:** Salinity Shield AI is a smart coastal farmland protection platform built for Gujarat farmers. It ingests soil EC, groundwater EC, TDS, pH, moisture, and water-table readings from IoT sensors, virtual simulators, or manual entries. A deterministic agronomic engine calculates salinity risk and crop yield impact without AI hallucination, while eight AI modules generate localized advisories and voice-enabled chat in English, Hindi, and Gujarati. The system also provides 5 km neighbor saline-plume warnings, Soil Health Card OCR, PMFBY audit PDFs, and a safety-interlocked closed-loop actuator controller ready for future field hardware.
+- **100-Word Description:** Salinity Shield AI is a smart coastal farmland protection platform built for Gujarat farmers. It ingests soil EC, groundwater EC, TDS, pH, moisture, and water-table readings from IoT sensors, virtual simulators, or manual entries. A deterministic agronomic engine calculates salinity risk and crop yield impact without AI hallucination, while eight AI modules generate localized advisories and voice-enabled chat in English, Hindi, and Gujarati. The system also provides 5 km neighbor saline-plume warnings, Soil Health Card OCR, Salinity Evidence Report PDFs, and a safety-interlocked closed-loop actuator controller ready for future field hardware.
 - **Non-Technical Explanation (for Farmers):** Think of Salinity Shield AI as a 24/7 digital crop doctor for coastal farms. It watches the salt level in your soil and borewell water, warns you in English, Hindi, or Gujarati before salt damages your harvest, tells you whether to mix canal water or pause borewell pumping, and lets you approve pump/valve actions from your phone.
 - **Technical Explanation (for Developers):** Full-stack event-driven platform (`React 18` + `Vite` + `Tailwind` + `TanStack Query` + `Leaflet` + `Recharts` + `Socket.IO` client; `Node.js 24` + `Fastify 4` + `Prisma 5` + `PostgreSQL 16` + `Zod 3` backend) separating deterministic agronomic engines (`server/src/engine/`) from local LLM inference (`OllamaProvider`) and an experimental ML pipeline (`server/src/ml/mlPipeline.js`).
 
@@ -86,11 +109,11 @@
 | **Validation** | Zod `^3.23.8` | Request & AI output validation | `server/src/validation/schemas.js`, `server/src/ai/aiService.js` | `VERIFIED (Test Passed)` |
 | **Database & ORM** | PostgreSQL 16, Prisma `^5.22.0` | `25` Prisma models, `13` tracked migrations | `server/prisma/schema.prisma`, `server/src/db/client.js` | `VERIFIED` |
 | **AI Inference** | Ollama (`qwen2.5:3b` default), `AIProvider` | Local LLM + deterministic fallback | `server/src/ai/providers/*.js`, `server/src/ai/agents/*.js` | `IMPLEMENTED (Offline Fallback Tested)` |
-| **OCR & PDF** | `tesseract.js` `^7.0.0`, `pdfkit` `^0.21.0` | Soil Health Card OCR & PMFBY PDF | `shcScannerService.js`, `auditReportService.js` | `VERIFIED (Test Passed)` |
+| **OCR & PDF** | `tesseract.js` `^7.0.0`, `pdfkit` `^0.21.0` | Soil Health Card OCR & Salinity Evidence Report PDF | `shcScannerService.js`, `auditReportService.js` | `IMPLEMENTED (Software Tested)` |
 | **IoT & Messaging** | `mqtt` `^5.16.1`, Mosquitto, ChirpStack | HTTP, MQTT, LoRaWAN ingestion | `mqttAdapter.js`, `lorawanAdapter.js`, `iotService.js` | `IMPLEMENTED (Software Tested)` |
 | **Auth & Security** | `node:crypto` (`scrypt` `N=131072`), `jose` HS256 JWT, `ioredis` (optional) | Password hashing, rotating JWT cookies, rate limit | `authService.js`, `rateLimiter.js` | `VERIFIED (Test Passed)` |
 | **Notifications** | `NotificationProvider` (`Mock` / `Twilio` via `fetch`) | Alert SMS / WhatsApp dispatch | `server/src/notifications/*.js` | `IMPLEMENTED (Mock Verified)` |
-| **CI / Testing** | Node test scripts, Playwright config, GitHub Actions | `22` server test files (`18` suites in `npm run test:all`), 4 E2E specs | `server/src/tests/**`, `client/e2e/smoke.spec.mjs`, `.github/workflows/ci.yml` | `VERIFIED (Server Tests)` |
+| **CI / Testing** | Node test scripts, Playwright config, GitHub Actions | `23` server test files (`19` suites in `npm run test:all`), 4 E2E specs | `server/src/tests/**`, `client/e2e/smoke.spec.mjs`, `.github/workflows/ci.yml` | `VERIFIED (Server Tests)` |
 
 ---
 
@@ -126,27 +149,90 @@ flowchart TB
   end
 ```
 
+### 4.2 AI Request & Deterministic Fallback Lifecycle
+```mermaid
+sequenceDiagram
+  participant User as Farmer (EN/HI/GU)
+  participant UI as AIChatAdvisor.jsx
+  participant API as POST /api/chat
+  participant Guard as domainClassifier.js
+  participant RAG as agriKnowledgeBase.js
+  participant LLM as OllamaProvider (qwen2.5:3b)
+  participant FB as Deterministic Fallback
+
+  User->>UI: Question + Language
+  UI->>API: Cookie/JWT Auth Request
+  API->>Guard: classifyQuestion(query)
+  alt NON_FARM
+    Guard-->>UI: Localized domain refusal (no farm data leaked)
+  else FARM_RELATED / AMBIGUOUS
+    API->>RAG: searchKnowledge(query, lang, 3)
+    API->>LLM: Prompt + Farm Facts + Top-3 Citations
+    alt Ollama reachable
+      LLM-->>API: Grounded NL response
+    else Ollama unreachable / timeout
+      API->>FB: Structured localized fallback
+      FB-->>API: Deterministic summary (isFallback=true)
+    end
+    API-->>UI: Answer + sources[] + provider + isFallback
+  end
+```
+
+### 4.3 ML Processing & Non-Circular Labeling Pipeline (`mlPipeline.js`)
+```mermaid
+flowchart LR
+  Raw["SalinityReading (excl. INVALID) + optional LabSample"] --> Build["buildMlDataset()"]
+  Build --> Label["buildFutureRiskLabels(horizonDays=7) — default FUTURE_OUTCOME"]
+  Label --> Prep["preprocessDataset() — dedup + IQR outliers + 70/15/15 chronological split"]
+  Prep --> Train["OLS Regressor / Quantile Classifier / Bagged Decision Stumps"]
+  Train --> Eval["MAE, RMSE, R2, Accuracy, Macro-F1, Confusion Matrix"]
+  Eval --> Store[("MlModelArtifact (CANDIDATE_NOT_DEPLOYED)")]
+```
+
+### 4.4 Automation Approval & Fail-Safe Phase 0 Lifecycle
+```mermaid
+flowchart TD
+  Reading["Reading Ingested (readingPipeline.js)"] --> P0["orchestrate() Phase 0"]
+  P0 --> Policy["evaluateAutonomousActions() — deterministic"]
+  Policy -->|"Throws error"| FailSafe["Log FAILED AgentRun + AuditLog + emit agent:failed + FULL_AUTO->APPROVE_TO_ACT"]
+  Policy -->|"Proposals"| Verify["verifyForAutonomousActuation() (2-of-2, flatline, TDS/EC)"]
+  Verify --> Mode{"farm.autonomyMode"}
+  Mode -->|"ADVISORY_ONLY"| Adv["No ActionExecution"]
+  Mode -->|"APPROVE_TO_ACT or downgrade"| Pending["PENDING_APPROVAL + action:approval_required"]
+  Mode -->|"FULL_AUTO + fullAutoEnabled + verified"| Exec["AUTO_EXECUTED + MQTT HMAC + actuator:command"]
+```
+
+### 4.5 IoT Ingestion & Replay-Protection Flow
+```mermaid
+flowchart LR
+  HTTP["POST /api/iot/telemetry (x-device-key)"] --> Ingest["iotService.ingestDeviceTelemetry()"]
+  MQTT["Mosquitto MQTT (mqttAdapter.js)"] --> Ingest
+  LoRa["POST /api/iot/lorawan/uplink (x-lorawan-secret)"] --> FCnt["Atomic DB fCnt > lastFrameCounter"]
+  FCnt --> Ingest
+  Ingest --> Pipe["readingPipeline.js -> riskEngine -> trackOrchestration()"]
+```
+
 ---
 
 # PART 5 — COMPLETE FEATURE-BY-FEATURE DOCUMENTATION
 
 | # | Feature | Frontend | Backend / Engine | DB Models | Status |
 |---|---|---|---|---|---|
-| 1 | **Multi-Farm Dashboard & Situation Hero** | `Dashboard.jsx`, `AddFarmModal.jsx` | `farm.routes.js`, `insightService.js` | `Farm`, `RiskAssessment`, `Alert` | `VERIFIED (Test Passed)` |
-| 2 | **Salinity Risk Scoring & Explanation** | `ExplainableRiskScore.jsx` | `riskEngine.js`, `riskExplainer.js` | `RiskAssessment`, `StandardsValidation` | `VERIFIED (Test Passed)` |
-| 3 | **Live Monitoring & Manual Entry** | `LiveMonitoring.jsx`, `ReadingForm.jsx`, `offlineQueue.js` | `reading.routes.js`, `readingPipeline.js` | `SalinityReading` | `VERIFIED (Test Passed)` |
-| 4 | **6+2 AI Agent Orchestration & Trace** | `DecisionTracePage.jsx`, `AIAdvisoryPage.jsx` | `orchestrator.js`, `agents/*.js` | `AgentRun`, `Advisory` | `VERIFIED (Test Passed)` |
-| 5 | **Multilingual Voice-First AI Chatbot + RAG** | `AIChatAdvisor.jsx` | `chatAdvisor.js`, `domainClassifier.js`, `agriKnowledgeBase.js` | `ChatMessage` | `VERIFIED (Domain & RAG)` |
-| 6 | **Salinity Forecast & What-If Simulator** | `ForecastPage.jsx`, `WhatIfPage.jsx` | `forecastEngine.js`, `whatIfEngine.js` | `SalinityReading`, `RiskAssessment` | `VERIFIED (Test Passed)` |
-| 7 | **Coastal Risk Heatmap & Satellite Overlay** | `HeatmapPage.jsx`, `LeafletRiskMap.jsx` | `analytics.routes.js`, `geospatialEngine.js` | `Farm`, `RiskAssessment` | `VERIFIED` (`SIMULATED` offline NDSI/NDVI) |
-| 8 | **Closed-Loop Digital Twin & Actuators** | `SimulatorPage.jsx`, `SensorSimulator.jsx` | `autonomousActionAgent.js`, `actionPolicyEngine.js`, `automation.routes.js` | `FieldZone`, `Actuator`, `ActionExecution`, `AutomationRule`, `AuditLog` | `VERIFIED (Software)` / `SIMULATED` UI |
-| 9 | **5 km Regional Plume Early Warning** | `Dashboard.jsx` banner + Acknowledge | `readingPipeline.js` (`haversineKm`) | `RegionalPlumeAlert` | `VERIFIED (Test Passed)` |
-| 10 | **2026–27 MSP Economics & Scheme Matcher** | `Dashboard.jsx`, `FarmDetail.jsx` | `economicsEngine.js`, `schemeMatcherEngine.js` | `Farm`, `ActionExecution` | `VERIFIED (Test Passed)` |
-| 11 | **Soil Health Card OCR & PMFBY Audit PDF** | `FarmDetail.jsx`, `Dashboard.jsx` | `shcScannerService.js`, `auditReportService.js` | `SoilHealthCardScan`, `DrainageSaltLog` | `VERIFIED (Test Passed)` |
-| 12 | **Lab-Sample CSV Import & Standards Validation** | `FarmDetail.jsx`, `ExplainableRiskScore.jsx` | `v2.routes.js` | `LabSample`, `StandardsValidation` | `VERIFIED (Test Passed)` |
-| 13 | **Predictive Sensor Health & IoT Devices** | `IotDevicesPage.jsx`, `Dashboard.jsx` | `iotService.js`, `mqttAdapter.js`, `lorawanAdapter.js` | `IotDevice`, `DeviceCalibration`, `SensorMaintenanceAlert` | `IMPLEMENTED (Software Tested)` |
-| 14 | **SMS / WhatsApp Farmer Alert Notifications** | `App.jsx` (`SidebarUserFooter` modal) | `notificationService.js`, `TwilioProvider.js`, `MockNotificationProvider.js` | `User`, `NotificationLog` | `IMPLEMENTED (Mock Verified)` |
-| 15 | **Auth, RBAC, Session Revocation & UI i18n** | `LoginPage.jsx`, `RegisterPage.jsx`, `App.jsx`, `useT.js` | `authService.js`, `auth.routes.js`, `rateLimiter.js` | `User`, `AuditLog` | `VERIFIED (Test Passed)` |
+| 1 | **Multi-Farm Dashboard & Situation Hero** | `Dashboard.jsx`, `AddFarmModal.jsx` | `farm.routes.js`, `insightService.js` | `Farm`, `RiskAssessment`, `Alert` | `IMPLEMENTED (BUILD VERIFIED)` *(backend `insightService.test.mjs` passed; Playwright `NOT RUN`)* |
+| 2 | **Salinity Risk Scoring & Explanation** | `ExplainableRiskScore.jsx` | `riskEngine.js`, `riskExplainer.js` | `RiskAssessment`, `StandardsValidation` | `IMPLEMENTED AND TESTED` *(backend `riskEngine.test.js` 21/21; UI build verified)* |
+| 3 | **Live Monitoring & Manual Entry** | `LiveMonitoring.jsx`, `ReadingForm.jsx`, `offlineQueue.js` | `reading.routes.js`, `readingPipeline.js` | `SalinityReading` | `IMPLEMENTED (BUILD VERIFIED)` *(Playwright `NOT RUN`)* |
+| 4 | **6+2 AI Agent Orchestration & Trace** | `DecisionTracePage.jsx`, `AIAdvisoryPage.jsx` | `orchestrator.js`, `agents/*.js` | `AgentRun`, `Advisory` | `IMPLEMENTED (BUILD VERIFIED)` *(fallback & Phase 0 backend tests passed; live Ollama `SKIPPED`)* |
+| 5 | **Multilingual Voice-First AI Chatbot + RAG** | `AIChatAdvisor.jsx` | `chatAdvisor.js`, `domainClassifier.js`, `agriKnowledgeBase.js` | `ChatMessage` | `IMPLEMENTED AND TESTED` *(domain/RAG `32 pass, 1 skip`; UI build verified)* |
+| 6 | **Salinity Forecast & What-If Simulator** | `ForecastPage.jsx`, `WhatIfPage.jsx` | `forecastEngine.js`, `whatIfEngine.js` | `SalinityReading`, `RiskAssessment` | `IMPLEMENTED (BUILD VERIFIED)` *(engine unit tests passed; UI Playwright `NOT RUN`)* |
+| 7 | **Coastal Risk Heatmap & Satellite Overlay** | `HeatmapPage.jsx`, `LeafletRiskMap.jsx` | `analytics.routes.js`, `geospatialEngine.js` | `Farm`, `RiskAssessment` | `IMPLEMENTED (BUILD VERIFIED)` (`SIMULATED` offline NDSI/NDVI) |
+| 8 | **Closed-Loop Digital Twin & Actuators** | `SimulatorPage.jsx`, `SensorSimulator.jsx` | `autonomousActionAgent.js`, `actionPolicyEngine.js`, `automation.routes.js` | `FieldZone`, `Actuator`, `ActionExecution`, `AutomationRule`, `AuditLog` | `SIMULATED` *(software policy tests passed; no physical relays)* |
+| 9 | **5 km Regional Proximity Alert** | `Dashboard.jsx` banner + Acknowledge | `readingPipeline.js` (`haversineKm`) | `RegionalPlumeAlert` | `IMPLEMENTED AND TESTED` *(backend proximity test passed; UI build verified)* |
+| 10 | **2026–27 MSP Economics & Scheme Matcher** | `Dashboard.jsx`, `FarmDetail.jsx` | `economicsEngine.js`, `schemeMatcherEngine.js` | `Farm`, `ActionExecution` | `IMPLEMENTED AND TESTED` *(backend economics tests passed; UI build verified)* |
+| 11 | **Soil Health Card OCR & Salinity Evidence Report** | `FarmDetail.jsx`, `Dashboard.jsx` | `shcScannerService.js`, `auditReportService.js` | `SoilHealthCardScan`, `DrainageSaltLog` | `PARTIALLY IMPLEMENTED` *(PDF tested; real Gujarat SHC OCR `NOT TESTED`)* |
+| 12 | **Lab-Sample CSV Import & Standards Validation** | `FarmDetail.jsx`, `ExplainableRiskScore.jsx` | `v2.routes.js` | `LabSample`, `StandardsValidation` | `REQUIRES VALIDATION` *(7 `StandardsValidation` rows `PENDING` agronomist sign-off)* |
+| 13 | **Predictive Sensor Health & IoT Devices** | `IotDevicesPage.jsx`, `Dashboard.jsx` | `iotService.js`, `mqttAdapter.js`, `lorawanAdapter.js` | `IotDevice`, `DeviceCalibration`, `SensorMaintenanceAlert` | `IMPLEMENTED (BUILD VERIFIED)` *(LoRaWAN replay tested; MQTT broker `SKIPPED`; hardware `NOT TESTED`)* |
+| 14 | **SMS / WhatsApp Farmer Alert Notifications** | `App.jsx` (`SidebarUserFooter` modal) | `notificationService.js`, `TwilioProvider.js`, `MockNotificationProvider.js` | `User`, `NotificationLog` | `PARTIALLY IMPLEMENTED` *(`MockNotificationProvider` tested; live Twilio/DLT `PENDING`)* |
+| 15 | **Auth, RBAC, Session Revocation & UI i18n** | `LoginPage.jsx`, `RegisterPage.jsx`, `App.jsx`, `useT.js` | `authService.js`, `auth.routes.js`, `rateLimiter.js` | `User`, `RefreshToken`, `AuditLog` | `IMPLEMENTED AND TESTED` *(`authSession.test.mjs` 7/7; 63-key EN/HI/GU parity verified)* |
 
 ---
 
@@ -155,6 +241,14 @@ flowchart TB
 ## 6.1 AI Architecture (`server/src/ai/`)
 - **Provider Abstraction:** `AIProvider` base class (`AIProvider.js`), `OllamaProvider` (`OLLAMA_BASE_URL=http://localhost:11434`, `OLLAMA_MODEL=qwen2.5:3b` default, `qwen2.5:7b` recommended for stronger HI/GU), `MockAIProvider`, and optional `AI_FALLBACK_PROVIDER` (`none` default) in `providerFactory.js`.
 - **What AI Does vs. Does NOT Do:** AI generates natural-language explanations, localized farmer summaries, and conversational Q&A grounded in deterministic facts + top-3 `AGRI_KNOWLEDGE_BASE` citations. **AI NEVER computes risk scores, yield-loss math, INR economics, or raw hardware commands.**
+
+### 6.1.1 LLM Inventory & Active Configuration (`aiConfig.js`, `providerFactory.js`)
+| LLM / Provider | Model Identifier | Local / Cloud | Config Keys & Defaults | Source Files | Status |
+|---|---|---|---|---|---|
+| **Qwen 2.5 3B** | `qwen2.5:3b` (default) | Local (Ollama) | `AI_PROVIDER=ollama`, `OLLAMA_BASE_URL=http://localhost:11434`, `OLLAMA_MODEL=qwen2.5:3b`, `AI_REQUEST_TIMEOUT_MS=60000`, `AI_MAX_RETRIES=2`, `AI_MAX_CONCURRENT=2`, `AI_ENABLE_FALLBACK=true` | `aiConfig.js`, `OllamaProvider.js`, `providerFactory.js` | `CONFIGURED BUT NOT VERIFIED` (Ollama offline at audit; deterministic fallback active) |
+| **Qwen 2.5 7B** | `qwen2.5:7b` (recommended option) | Local (Ollama) | Set `OLLAMA_MODEL=qwen2.5:7b` | `server/.env.example`, `docs/AI_MODEL_RUNBOOK.md` | `CONFIGURED BUT NOT VERIFIED` (optional higher-quality HI/GU option) |
+| **MockAIProvider** | `mock` | In-process (tests) | `AI_PROVIDER=mock` or `AI_FALLBACK_PROVIDER=mock` | `MockAIProvider.js`, `providerFactory.js` | `IMPLEMENTED AND TESTED` (automated test suites only) |
+| **IBM Granite (`watsonx.ai`)** | Legacy reference only | Removed | `graniteExplanation` deprecated alias in `analytics.routes.js` (target removal `v2.1` / `2027-03-01`) | `analytics.routes.js` | `DEPRECATED` (no IBM runtime dependency in active execution path) |
 
 ## 6.2 AI Agents (`8` Modules in `server/src/ai/agents/`)
 1. `monitoringAgent.js` — Interprets soil/GW EC & trend velocity into urgency (`IMMEDIATE` / `SOON` / `MONITOR`).
@@ -175,6 +269,16 @@ flowchart TB
   - **Z-Score / Jump Sensor Anomaly Detector** (`detectSensorAnomalies`) and **Model Drift Monitor** (`evaluateModelDrift`).
 - **Evaluation Metrics Computed:** `MAE`, `RMSE`, `R²`, `Accuracy`, `Precision`, `Recall`, `F1`, and Confusion Matrix.
 - **NOT IMPLEMENTED:** `XGBoost`, `Isolation Forest` library, `LSTM` / Deep Learning, or production ML deployment (all ML models remain `CANDIDATE_NOT_DEPLOYED` until trained on real labeled field datasets).
+
+### AI Taxonomy Mapping (What Is vs. Is Not Implemented)
+| Category | Implemented in Salinity Shield AI? | Actual Module / Evidence |
+|---|---|---|
+| **Rule-Based / Deterministic Systems** | **Yes (`IMPLEMENTED AND TESTED`)** | `riskEngine.js`, `riskExplainer.js`, `waterQualityEngine.js`, `actionPolicyEngine.js`, `economicsEngine.js`, `schemeMatcherEngine.js` |
+| **Statistical / Classical ML** | **Yes (`EXPERIMENTAL`, synthetic data)** | `forecastEngine.js` (OLS), `mlPipeline.js` (OLS next-step, quantile classifier, bagged decision stumps, IQR/Z-score anomaly, drift monitor) |
+| **Generative AI / Local LLM** | **Yes (`IMPLEMENTED`, fallback tested)** | `OllamaProvider` (`qwen2.5:3b` default) via `AIProvider`; live `langEval.mjs` `SKIPPED` when Ollama offline |
+| **Retrieval-Augmented Generation (RAG)** | **Yes (`IMPLEMENTED AND TESTED`)** | `agriKnowledgeBase.js` (`searchKnowledge(query, lang, 3)`) keyword-grounded top-3 citations |
+| **Deep Learning / Neural Nets / LSTM** | **No (`NOT IMPLEMENTED`)** | None in repository |
+| **XGBoost / scikit-learn / Python ML** | **No (`NOT IMPLEMENTED`)** | Pure Node.js ESM; no Python code |
 
 ---
 
@@ -198,8 +302,17 @@ flowchart TB
 6. **Geospatial IDW Interpolation (`server/src/engine/geospatialEngine.js`) & Haversine (`readingPipeline.js`):**
    $$\hat{z}(x_0) = \frac{\sum_{i=1}^k w_i z_i}{\sum_{i=1}^k w_i}, \quad w_i = \frac{1}{\max(0.05,\ d_i)^2}, \quad d_i \le 25\text{ km}$$
    Haversine distance $d$ triggers `RegionalPlumeAlert` when $d \le 5.0\text{ km}$ and `groundwaterEC >= 4.0 dS/m`.
-7. **Forecast OLS Linear Regression (`server/src/engine/forecastEngine.js`):**
-   Fits $y = mx + b$ over recent readings with `readingsPerDay` capped for `< 1 day` simulator bursts.
+7. **Forecast OLS Linear Regression with Horizon Gating & 95% Prediction Intervals (`server/src/engine/forecastEngine.js`):**
+   - Requires `MIN_READINGS_FOR_FORECAST = 5`. Uses actual timestamp deltas in days when `rawDaySpan >= 1` day (else bounded step index with `stepsPerDay = 1`).
+   - Fits $y = mx + b$ (`linearRegression`) and computes $R^2$, residual standard error `rse`, `meanX`, and `sxx`.
+   - **EWMA Surge Detector (`detectEwmaSurge`):** $\alpha = 0.35$; flags `surgeDetected: true` when $(\text{latest} - \text{EWMA}) / \text{EWMA} \ge 0.20$.
+   - **Horizon Gating:**
+     - `7`-day projection: always computed when `n >= 5`.
+     - `30`-day projection: gated (`value: null, gated: true`) unless `rawDaySpan >= 14` days **and** `soilReg.r2 >= 0.5`.
+     - `90`-day projection: gated (`value: null, gated: true`) unless `rawDaySpan >= 60` days **and** `soilReg.r2 >= 0.6`.
+   - **95% Prediction Intervals (not confidence intervals):** For a single future observation at $x_{\text{target}}$,
+     $$\text{SE} = \text{RSE} \sqrt{1 + \frac{1}{n} + \frac{(x_{\text{target}} - \bar{x})^2}{S_{xx}}}, \qquad \text{margin} = 1.96 \times \text{SE}$$
+     returning `[max(0, yPred - margin), yPred + margin]`. Output explicitly sets `seasonalityModeled: false` (monsoon leaching and tidal effects are not modeled).
 8. **3-Stage Closed-Loop Policy (`server/src/engine/actionPolicyEngine.js`):**
    - Priority order: `SAFETY_FAULT` (dry-run pump cutoff) -> `PREEMPT` (heavy rain rainwater inlet) -> `CONTAIN` (stop borewell pump *before* closing intake sluice; coastal edge isolation) -> `EVACUATE` (SSD gate + sump pump + `saltRemovedKg`) -> `RECOVER` (Leaching Requirement `LR`, Gypsum bypass for sodic soil, Conjunctive Blending `freshFraction`).
    - Interlocks: `manualOverride` blocks automated commands; intake valve close is blocked if borewell pump remains `ON`.
@@ -220,31 +333,35 @@ flowchart TB
 # PART 9 — DATABASE AND DATA MODEL DOCUMENTATION
 
 ## 9.1 All `25` Prisma Models (`server/prisma/schema.prisma`)
-1. `User` (15 fields) — Auth credentials, `role`, `preferredLanguage`, `phone`, `notifyChannel`, `notifyMinSeverity`, `tokenVersion`.
-2. `Farm` (43 fields) — Farm profile, GPS, `autonomyMode`, `fullAutoEnabled/At/By`, `soilTexture`, `season`, pond capacity/level/EC.
-3. `SalinityReading` (36 fields) — Soil/GW EC, TDS, pH, moisture, water level, `source` (`SENSOR`/`SIMULATOR`/`MANUAL`), `qualityStatus`, `validationFlags`, optional NPK/SAR/RSC/Cl/sump/flow metrics.
-4. `RiskAssessment` (13 fields) — Deterministic `riskLevel`, `riskScore`, `trend`, `trendChangePercent`, `reasoningSummary`.
-5. `AgentRun` (11 fields) — Per-agent execution audit, status, latency, input/output summaries.
-6. `Advisory` (9 fields) — Stored JSON advisories per type and language.
-7. `Alert` (9 fields) — Active/Resolved alerts (`severity`, `title`, `message`, `resolvedAt`).
-8. `ChatMessage` (12 fields) — Persistent EN/HI/GU multi-turn chat history (`provider`, `model`, `isFallback`).
-9. `IotDevice` (21 fields) — Registered devices, `apiKeyHash`, `protocol`, `status`, `batteryLevel`, `signalRssi`, `lastHeartbeatAt`.
-10. `DeviceCalibration` (12 fields) — Calibration logs, `referenceStandard`, `nextReviewAt`.
-11. `FieldZone` (9 fields) — `INTAKE`, `COASTAL_EDGE`, `CENTER`, `INLAND`.
-12. `Actuator` (14 fields) — `BOREWELL_PUMP`, `INTAKE_SLUICE_VALVE`, `SSD_SUMP_PUMP`, `LEACHING_VALVE`, `GYPSUM_BYPASS_VALVE`, etc., with `manualOverride` and `blendRatioFresh`.
-13. `AutomationRule` (11 fields) — Custom farmer threshold rules (`metric`, `operator`, `threshold`, `consecutiveRequired`, `actionCommand`).
-14. `ActionExecution` (15 fields) — Closed-loop command audit (`defenseStage`, `approvalStatus`, `sentAt`, `confirmedAt`).
-15. `DrainageSaltLog` (7 fields) — `sumpEC`, `drainedVolumeLiters`, `saltRemovedKg`.
-16. `RegionalPlumeAlert` (10 fields) — `sourceFarmId`, `targetFarmId`, `distanceKm`, `sourceECiw`, `etaMinutes`.
-17. `SoilHealthCardScan` (8 fields) — OCR text, extracted JSON, confidence, `appliedToFarm`.
-18. `SensorMaintenanceAlert` (9 fields) — Predictive maintenance issues (`FLATLINE`, `CALIBRATION_EXPIRED`, `LOW_BATTERY`).
-19. `FieldTrial` (13 fields) — Agronomic trial tracking (`initialSoilEC`, `targetSoilEC`, `expertReviewed`).
-20. `AuditLog` (6 fields) — Security & `FULL_AUTO` opt-in audit trail.
-21. `StandardsValidation` (9 fields) — Expert validation status (`PENDING`/`APPROVED`) per agronomic standard.
-22. `LabSample` (15 fields) — Imported laboratory soil/water samples (`method`, `soilEC`, `sar`, `rsc`, `labelRiskLevel`).
-23. `NotificationLog` (15 fields) — SMS/WhatsApp dispatch history (`channel`, `recipient`, `status`, `provider`, `externalId`).
-24. `RefreshToken` (9 fields) — Rotating refresh token storage (`familyId`, `tokenHash`, `expiresAt`, `revokedAt`, `replacedById`) for reuse detection.
-25. `MlModelArtifact` (11 fields) — Persisted experimental ML model artifacts (`modelId`, `name`, `version`, `status`, `labelSource`, `circular`, `metrics`, `artifact`, `trainedAt`).
+*Counting convention:* **Total fields = scalar fields + relation fields** (explicit `@@index`/`@@unique` directives counted separately).
+
+| # | Model | Total | Scalar | Relations | Extra Indexes | Primary Purpose |
+|---:|---|---:|---:|---:|---:|---|
+| 1 | `User` | `19` | `15` | `4` | `0` | Auth credentials, `role`, `preferredLanguage`, `phone`, `notifyChannel`, `notifyMinSeverity`, `tokenVersion`, `consentAt`, `consentVersion`, `deletedAt` |
+| 2 | `Farm` | `48` | `29` | `19` | `0` | Farm profile, GPS, `autonomyMode`, `fullAutoEnabled/At/By`, `soilTexture`, `season`, pond capacity/level/EC, ECa-to-ECe calibration |
+| 3 | `SalinityReading` | `36` | `33` | `3` | `2` | Soil/GW EC, TDS, pH, moisture, water level, `source`, `qualityStatus`, `validationFlags`, optional NPK/SAR/RSC/Cl/sump/flow metrics |
+| 4 | `RiskAssessment` | `13` | `10` | `3` | `0` | Deterministic `riskLevel`, `riskScore`, `trend`, `trendChangePercent`, `reasoningSummary` |
+| 5 | `AgentRun` | `11` | `9` | `2` | `0` | Per-agent execution audit, status, latency, input/output summaries |
+| 6 | `Advisory` | `9` | `7` | `2` | `0` | Stored JSON advisories per type and language |
+| 7 | `Alert` | `9` | `8` | `1` | `0` | Active/Resolved alerts (`severity`, `title`, `message`, `resolvedAt`) |
+| 8 | `ChatMessage` | `12` | `10` | `2` | `1` | Persistent EN/HI/GU multi-turn chat history (`provider`, `model`, `isFallback`) |
+| 9 | `IotDevice` | `22` | `20` | `2` | `1` | Registered devices, `apiKeyHash`, `protocol`, `status`, `batteryLevel`, `signalRssi`, `lastHeartbeatAt`, `lastFrameCounter` |
+| 10 | `DeviceCalibration` | `12` | `11` | `1` | `1` | Calibration logs, `referenceStandard`, `nextReviewAt` |
+| 11 | `FieldZone` | `9` | `7` | `2` | `1` | `INTAKE`, `COASTAL_EDGE`, `CENTER`, `INLAND` |
+| 12 | `Actuator` | `14` | `11` | `3` | `1` | Pump/valve types with `manualOverride` and `blendRatioFresh` |
+| 13 | `AutomationRule` | `11` | `10` | `1` | `1` | Custom farmer threshold rules (`metric`, `operator`, `threshold`, `consecutiveRequired`, `actionCommand`) |
+| 14 | `ActionExecution` | `15` | `13` | `2` | `2` | Closed-loop command audit (`defenseStage`, `approvalStatus`, `sentAt`, `confirmedAt`) |
+| 15 | `DrainageSaltLog` | `7` | `6` | `1` | `1` | `sumpEC`, `drainedVolumeLiters`, `saltRemovedKg` |
+| 16 | `RegionalPlumeAlert` | `10` | `8` | `2` | `1` | `sourceFarmId`, `targetFarmId`, `distanceKm`, `sourceECiw`, `etaMinutes` |
+| 17 | `SoilHealthCardScan` | `8` | `7` | `1` | `1` | OCR text, extracted JSON, confidence, `appliedToFarm` |
+| 18 | `SensorMaintenanceAlert` | `9` | `8` | `1` | `1` | Predictive maintenance issues (`FLATLINE`, `CALIBRATION_EXPIRED`, `LOW_BATTERY`) |
+| 19 | `FieldTrial` | `13` | `12` | `1` | `1` | Agronomic trial tracking (`initialSoilEC`, `targetSoilEC`, `expertReviewed`) |
+| 20 | `AuditLog` | `6` | `6` | `0` | `2` | Security, `AUTONOMOUS_AGENT_FAILED`, & `FULL_AUTO` opt-in audit trail |
+| 21 | `StandardsValidation` | `9` | `9` | `0` | `0` | Expert validation status (`PENDING`/`APPROVED`) per agronomic standard (standalone) |
+| 22 | `LabSample` | `15` | `14` | `1` | `1` | Imported laboratory soil/water samples (`method`, `soilEC`, `sar`, `rsc`, `labelRiskLevel`) |
+| 23 | `NotificationLog` | `15` | `14` | `1` | `2` | SMS/WhatsApp dispatch history (`channel`, `recipient`, `status`, `provider`, `externalId`) |
+| 24 | `RefreshToken` | `11` | `10` | `1` | `2` | Rotating refresh token storage (`familyId`, `jtiHash`, `expiresAt`, `revokedAt`, `replacedById`, `userAgent`, `ip`) |
+| 25 | `MlModelArtifact` | `11` | `11` | `0` | `1` | Persisted experimental ML model artifacts (`modelId`, `name`, `version`, `status`, `labelSource`, `circular`, `metrics`, `artifact`, `trainedAt`, standalone) |
 
 ## 9.2 Tracked Prisma Migrations (`13` Total)
 1. `20261128000001_open_source_ai_auth_iot`
@@ -292,6 +409,7 @@ erDiagram
   Actuator ||--o{ ActionExecution : executes
   AuditLog }o--o| User : records_actor
   StandardsValidation["StandardsValidation (standalone governance table)"]
+  MlModelArtifact["MlModelArtifact (standalone ML artifact store)"]
 ```
 
 ---
@@ -301,12 +419,119 @@ erDiagram
 - **Total Fastify REST Routes:** `83` (`docs/openapi.json` regenerated: `74` paths, `83` operations including `PUT /api/iot/devices/:deviceId/reset-frame-counter`).
 - **Total Unique Socket.IO Events (`19`):** `action:approval_required`, `action:executed`, `action:rejected`, `actuator:command`, `actuator:updated`, `agent:completed`, `agent:failed`, `agent:started`, `alert:created`, `device:status`, `error`, `farm:autonomy_updated`, `orchestrator:completed`, `orchestrator:started`, `plume:acknowledged`, `plume:warning`, `reading:received`, `risk:assessed`, `sensor_health:resolved`.
 
+## 10.1 Complete REST API Reference (`74` Paths, `83` Operations — from `docs/openapi.json`)
+
+| Method | Path | Tag | Auth Scheme |
+|---|---|---|---|
+| `POST` | `/api/chat` | AI Chat | cookieAuth / bearerAuth |
+| `DELETE` | `/api/chat/{farmId}/history` | AI Chat | cookieAuth / bearerAuth |
+| `GET` | `/api/chat/{farmId}/history` | AI Chat | cookieAuth / bearerAuth |
+| `GET` | `/api/ai/health` | AI Health | cookieAuth / bearerAuth |
+| `GET` | `/api/ai/test` | AI Health | cookieAuth / bearerAuth (`ADMIN`) |
+| `POST` | `/api/auth/login` | Auth | Public |
+| `POST` | `/api/auth/logout` | Auth | cookieAuth / bearerAuth |
+| `POST` | `/api/auth/logout-all` | Auth | cookieAuth / bearerAuth |
+| `DELETE` | `/api/auth/me` | Auth | cookieAuth / bearerAuth |
+| `GET` | `/api/auth/me` | Auth | cookieAuth / bearerAuth |
+| `GET` | `/api/auth/me/export` | Auth | cookieAuth / bearerAuth |
+| `PUT` | `/api/auth/me/notifications` | Auth | cookieAuth / bearerAuth |
+| `POST` | `/api/auth/refresh` | Auth | Refresh cookie |
+| `POST` | `/api/auth/register` | Auth | Public |
+| `POST` | `/api/actions/{executionId}/approve` | Automation & Knowledge | cookieAuth / bearerAuth |
+| `POST` | `/api/actions/{executionId}/reject` | Automation & Knowledge | cookieAuth / bearerAuth |
+| `PUT` | `/api/actuators/{id}/override` | Automation & Knowledge | cookieAuth / bearerAuth |
+| `PUT` | `/api/advisories/{id}/review` | Automation & Knowledge | cookieAuth / bearerAuth |
+| `GET` | `/api/knowledge` | Automation & Knowledge | Public |
+| `PUT` | `/api/plume-alerts/{id}/acknowledge` | Automation & Knowledge | cookieAuth / bearerAuth |
+| `PUT` | `/api/sensor-health/{id}/resolve` | Automation & Knowledge | cookieAuth / bearerAuth |
+| `POST` | `/api/demo/reset` | Demo | cookieAuth / bearerAuth (`ADMIN`) |
+| `POST` | `/api/demo/virtual-device-status` | Demo | cookieAuth / bearerAuth |
+| `GET` | `/api/alerts` | Farms & Alerts | cookieAuth / bearerAuth |
+| `PUT` | `/api/alerts/{id}/resolve` | Farms & Alerts | cookieAuth / bearerAuth |
+| `GET` | `/api/farms` | Farms & Alerts | cookieAuth / bearerAuth |
+| `POST` | `/api/farms` | Farms & Alerts | cookieAuth / bearerAuth |
+| `DELETE` | `/api/farms/{id}` | Farms & Alerts | cookieAuth / bearerAuth |
+| `GET` | `/api/farms/{id}` | Farms & Alerts | cookieAuth / bearerAuth |
+| `PUT` | `/api/farms/{id}` | Farms & Alerts | cookieAuth / bearerAuth |
+| `GET` | `/api/farms/{id}/actuators` | Farms & Alerts | cookieAuth / bearerAuth |
+| `GET` | `/api/farms/{id}/advisories` | Farms & Alerts | cookieAuth / bearerAuth |
+| `GET` | `/api/farms/{id}/agent-runs` | Farms & Alerts | cookieAuth / bearerAuth |
+| `GET` | `/api/farms/{id}/alerts` | Farms & Alerts | cookieAuth / bearerAuth |
+| `GET` | `/api/farms/{id}/audit-report.pdf` *(deprecated alias → sends `Deprecation: true`, `Link: </api/farms/{id}/evidence-report.pdf>; rel="successor-version"`, OpenAPI `deprecated: true`)* | Farms & Alerts | cookieAuth / bearerAuth |
+| `PUT` | `/api/farms/{id}/autonomy-mode` | Farms & Alerts | cookieAuth / bearerAuth |
+| `GET` | `/api/farms/{id}/decision-trace` | Farms & Alerts | cookieAuth / bearerAuth |
+| `GET` | `/api/farms/{id}/devices` | Farms & Alerts | cookieAuth / bearerAuth |
+| `POST` | `/api/farms/{id}/eca-calibration` | Farms & Alerts | cookieAuth / bearerAuth |
+| `GET` | `/api/farms/{id}/economics` | Farms & Alerts | cookieAuth / bearerAuth |
+| `GET` | `/api/farms/{id}/evidence-report.pdf` | Farms & Alerts | cookieAuth / bearerAuth |
+| `GET` | `/api/farms/{id}/forecast` | Farms & Alerts | cookieAuth / bearerAuth |
+| `GET` | `/api/farms/{id}/health-summary` | Farms & Alerts | cookieAuth / bearerAuth |
+| `GET` | `/api/farms/{id}/insight` | Farms & Alerts | cookieAuth / bearerAuth |
+| `GET` | `/api/farms/{id}/lab-samples` | Farms & Alerts | cookieAuth / bearerAuth |
+| `POST` | `/api/farms/{id}/lab-samples/import` | Farms & Alerts | cookieAuth / bearerAuth |
+| `GET` | `/api/farms/{id}/plume-alerts` | Farms & Alerts | cookieAuth / bearerAuth |
+| `GET` | `/api/farms/{id}/readings` | Farms & Alerts | cookieAuth / bearerAuth |
+| `GET` | `/api/farms/{id}/risk/explanation` | Farms & Alerts | cookieAuth / bearerAuth |
+| `GET` | `/api/farms/{id}/rules` | Farms & Alerts | cookieAuth / bearerAuth |
+| `POST` | `/api/farms/{id}/rules` | Farms & Alerts | cookieAuth / bearerAuth |
+| `DELETE` | `/api/farms/{id}/rules/{ruleId}` | Farms & Alerts | cookieAuth / bearerAuth |
+| `POST` | `/api/farms/{id}/scan-shc` | Farms & Alerts | cookieAuth / bearerAuth |
+| `GET` | `/api/farms/{id}/schemes` | Farms & Alerts | cookieAuth / bearerAuth |
+| `GET` | `/api/farms/{id}/sensor-health` | Farms & Alerts | cookieAuth / bearerAuth |
+| `GET` | `/api/farms/{id}/trials` | Farms & Alerts | cookieAuth / bearerAuth |
+| `POST` | `/api/farms/{id}/trials` | Farms & Alerts | cookieAuth / bearerAuth |
+| `POST` | `/api/farms/{id}/what-if` | Farms & Alerts | cookieAuth / bearerAuth |
+| `GET` | `/api/iot/devices` | IoT | cookieAuth / bearerAuth |
+| `POST` | `/api/iot/devices` | IoT | cookieAuth / bearerAuth |
+| `GET` | `/api/iot/devices/{deviceId}/calibrations` | IoT | cookieAuth / bearerAuth |
+| `POST` | `/api/iot/devices/{deviceId}/calibrations` | IoT | cookieAuth / bearerAuth |
+| `POST` | `/api/iot/devices/{deviceId}/heartbeat` | IoT | deviceKey |
+| `PUT` | `/api/iot/devices/{deviceId}/reset-frame-counter` | IoT | cookieAuth / bearerAuth (`ADMIN`) |
+| `PUT` | `/api/iot/devices/{deviceId}/revoke` | IoT | cookieAuth / bearerAuth |
+| `POST` | `/api/iot/devices/{deviceId}/rotate-key` | IoT | cookieAuth / bearerAuth |
+| `PUT` | `/api/iot/devices/{deviceId}/status` | IoT | cookieAuth / bearerAuth |
+| `POST` | `/api/iot/lorawan/uplink` | IoT | Webhook secret (`x-lorawan-secret`) |
+| `GET` | `/api/iot/sensor-registry` | IoT | Public |
+| `GET` | `/api/iot/status` | IoT | cookieAuth / bearerAuth |
+| `POST` | `/api/iot/telemetry` | IoT | deviceKey |
+| `GET` | `/api/metrics` | Observability | `METRICS_TOKEN` / `ADMIN` |
+| `POST` | `/api/readings` | Readings | cookieAuth / bearerAuth |
+| `GET` | `/api/health` | System | Public |
+| `GET` | `/api/map/risk` | System | cookieAuth / bearerAuth |
+| `GET` | `/api/notifications` | System | cookieAuth / bearerAuth |
+| `GET` | `/api/validation` | System | cookieAuth / bearerAuth |
+| `PUT` | `/api/validation/{id}` | System | cookieAuth / bearerAuth (`AGRONOMIST`/`ADMIN`) |
+| `GET` | `/api/what-if/scenarios` | System | Public |
+| `GET` | `/api/v2/measurement-methodology` | V2 Scientific & ML | Public |
+| `GET` | `/api/v2/ml/status` | V2 Scientific & ML | cookieAuth / bearerAuth |
+| `GET` | `/api/v2/regional/interpolate` | V2 Scientific & ML | cookieAuth / bearerAuth |
+| `POST` | `/api/v2/water-quality/assess` | V2 Scientific & ML | cookieAuth / bearerAuth |
+
 ---
 
 # PART 11 — FRONTEND PAGES AND USER WORKFLOWS
 
 - **16 Lazy-Loaded Pages (`client/src/pages/`):** `LandingPage` (`/landing`), `PrivacyPage` (`/privacy`), `LoginPage` (`/login`), `RegisterPage` (`/register`), `Dashboard` (`/`), `FarmsList` (`/farms`), `FarmDetail` (`/farms/:id`), `LiveMonitoring` (`/monitoring`), `AlertsPage` (`/alerts`), `AIAdvisoryPage` (`/advisory` + `/ai-advisory` redirect), `DecisionTracePage` (`/decision-trace`), `ForecastPage` (`/forecast`), `WhatIfPage` (`/what-if`), `HeatmapPage` (`/heatmap`), `IotDevicesPage` (`/iot-devices`), `SimulatorPage` (`/simulator`).
 - **Typical Farmer Journey:** Register/Login -> View Dashboard KPIs & Live Risk Map -> Submit manual reading (or offline queued reading) or run Virtual Simulator -> Deterministic Risk Engine scores & creates Alert -> 6+2 AI Agents + NotificationService dispatch advice/SMS -> Farmer views Explainable Risk Score, asks AI Farm Advisor in EN/HI/GU (voice or text) with grounded KB citations, and approves/rejects actuation in Digital Twin.
+
+## 11.1 Multilingual Architecture (`en` / `hi` / `gu`)
+- **Centralized State & Event Bus (`client/src/hooks/useT.js`):** Single source of truth backed by `localStorage` (`salinity-shield-lang`). Switching language updates all subscribed components reactively via `salinity-shield-lang-change` (and keeps `advisory-language-change` bridged for compatibility across `Dashboard.jsx`, `AIChatAdvisor.jsx`, `AIAdvisoryPage.jsx`, and `App.jsx`).
+- **Translation Dictionaries (`client/src/i18n/{en,hi,gu}.json`):** Equal key parity (`63` keys each, `0` missing in `hi`/`gu`).
+- **Backend AI Insight Localization (`server/src/ai/insightService.js`):** Cache keys include `language` (`farmId:readingId:riskId:activeAlertsCount:lang`); system prompt instructs the LLM to respond entirely in `English`, `Hindi`, or `Gujarati`; deterministic fallbacks localize `title`, `whatHappened`, `whyItMatters`, `actions`, `riskLevel` (`LOW`/`MEDIUM`/`HIGH`/`CRITICAL`), and `qualityStatus` (`STALE`/`SUSPECT`/`INVALID`).
+- **Alert Notifications Popup Fix (`client/src/App.jsx`):** `SidebarUserFooter` renders the Alert Notifications (SMS / WhatsApp) modal via `createPortal(..., document.body)` to escape `.sidebar`'s `backdrop-filter: blur(12px)` containing block, and uses `.form-input` controls for dark-theme full-width alignment across desktop and mobile viewports.
+
+### 11.2 Language Switching & Translation Flow
+```mermaid
+flowchart LR
+  Switch["Language Selector (TopBar / AIChatAdvisor)"] --> Store["useT.setStoredLang(lang)"]
+  Store --> LS["localStorage ('salinity-shield-lang')"]
+  Store --> Bus["Dispatch 'salinity-shield-lang-change' + 'advisory-language-change'"]
+  Bus --> UI["Dashboard, Sidebar, AIAdvisoryPage, AIChatAdvisor, App Modal"]
+  UI --> Dict["client/src/i18n/{en,hi,gu}.json (63 keys each, 0 missing)"]
+  UI --> API["GET /api/farms/:id/insight?lang=... & POST /api/chat"]
+  API --> Cache["Language-scoped cache key (..:lang)"]
+  Cache --> LLM["OllamaProvider / Localized Deterministic Fallback"]
+```
 
 ---
 
@@ -315,6 +540,22 @@ erDiagram
 - **Implemented Software:** Device key hashing, rotation, revocation, calibration logging, HTTP telemetry (`POST /api/iot/telemetry`), Mosquitto MQTT adapter (`mqttAdapter.js`), ChirpStack LoRaWAN webhook (`lorawanAdapter.js`), HMAC-SHA256 command signing (`MQTT_COMMAND_SECRET`).
 - **Firmware (`firmware/esp32_salinity_node/esp32_salinity_node.ino`):** `TEMPLATE - NOT HIL TESTED`. Includes 12-slot offline ring buffer, `esp_task_wdt.h` hardware watchdog, `MAX_PUMP_ON_SECONDS = 1800` firmware cutoff, and `firmware/HARDWARE_SAFETY.md` physical relay interlock checklist.
 - **Physical Status:** **NOT physically connected, NOT HIL-tested, and NOT field-tested.**
+
+## 12.1 External Services & Integrations Reference
+
+| Service | Purpose | Config Env Keys | Fallback / Status |
+|---|---|---|---|
+| **Ollama** | Local/self-hosted LLM (`qwen2.5:3b` default) | `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | Deterministic localized fallback (`langEval.mjs` `SKIPPED` when offline) |
+| **Open-Meteo** | Rainfall & max temp forecast | None (public HTTPS API) | 30-min single-process cache + `OFFLINE_FALLBACK` |
+| **Tide Provider** | Optional tidal surge surge-check | `TIDE_API_URL`, `TIDE_API_KEY` | `NullTideProvider` (`available: false`, tidal `PREEMPT` disabled) |
+| **Sentinel-2 WMS** | Optional satellite NDSI/NDVI layer | `VITE_SENTINEL_WMS_URL` | `SIMULATED` offline overlay |
+| **OpenStreetMap / Leaflet** | Coastal risk map tiles | None | Client-side tile rendering |
+| **Mosquitto MQTT** | IoT telemetry & HMAC commands | `MQTT_ENABLED`, `MQTT_BROKER_URL`, `MQTT_COMMAND_SECRET` | Software adapter implemented (`mqttIntegration.test.mjs` `SKIPPED` offline) |
+| **ChirpStack LoRaWAN** | Uplink webhook (`fCnt` replay guard) | `LORAWAN_WEBHOOK_SECRET`, `LORAWAN_ALLOW_UNAUTHENTICATED` | DB-backed replay protection verified |
+| **Twilio SMS / WhatsApp** | Alert notifications | `NOTIFICATION_PROVIDER`, `TWILIO_*` | `MockNotificationProvider` tested; live DLT/credentials pending |
+| **Tesseract.js** | Soil Health Card OCR | `TESSERACT_LANGS` | Editable UI present; real Gujarat card eval pending |
+| **Redis (optional)** | Multi-instance rate limiter | `REDIS_URL` | Single-process in-memory Map fallback |
+| **Sentry (optional)** | Error tracking | `SENTRY_DSN` | Lazy-loaded only if configured |
 
 ---
 
@@ -328,7 +569,7 @@ erDiagram
 
 # PART 14 — TESTING AND PERFORMANCE
 
-- **Verified Server Test Suite (`cd server ; npm run test:all` — `18` suites in `npm run test:all`, 0 failures, 1 skipped live-Ollama check):**
+- **Verified Server Test Suite (`cd server ; npm run test:all` — `19` suites in `npm run test:all`, 0 failures, 1 skipped live-Ollama check):**
   - `riskEngine.test.js` (`21` passed)
   - `migrationRegression.test.mjs` (`9` passed)
   - `insightService.test.mjs` (`7` passed)
@@ -341,19 +582,21 @@ erDiagram
   - `notifications.test.mjs` (`3` passed)
   - `staleData.test.mjs` (`2` passed)
   - `privacyRetention.test.mjs` (`2` passed)
+  - `privacyHttp.test.mjs` (`8` passed — HTTP register consent, export, delete, & PDF deprecation)
   - `metricsAuth.test.mjs` (`4` passed)
   - `persistenceHardening.test.mjs` (`8` passed)
   - `tideProvider.test.mjs` (`4` passed)
   - `phase0Failure.test.mjs` (`4` passed)
   - `e2e/pipelineSmoke.e2e.mjs` (`1` passed)
   - `e2e/socketIsolation.e2e.mjs` (`1` passed)
-- **Remaining `4` Standalone Server Test Files (`22` total in `server/src/tests/` vs `18` in `npm run test:all`):**
+- **Remaining `4` Standalone Server Test Files (`23` total in `server/src/tests/` vs `19` in `npm run test:all`):**
   - `node server/src/tests/aiProviderTest.mjs`: standalone AI provider smoke check (requires live/configured provider).
   - `node server/src/tests/domainClassifier.eval.mjs`: `30/30` domain classification passed (**classifier accuracy only, NOT language generation quality**).
   - `node server/src/tests/langEval.mjs`: generation-quality eval (`SKIPPED` when Ollama is offline).
   - `server/src/tests/mqttIntegration.test.mjs`: skips gracefully when MQTT broker is unreachable.
   - `client/e2e/smoke.spec.mjs`: 4 Playwright smoke specs (`NOT RUN LOCALLY`; wired as a non-blocking CI job).
-- **Frontend Production Build (`cd client ; npm run build` — Run 2 of 2, `docs/results/doc-cleanup-baseline-2026-12-21.txt`):** `2493 modules transformed`, built in `3.18s`, entry JS chunk `305.31 kB` (`96.98 kB` gzip), PWA precache `45` entries (`1193.83 KiB`). *Known time-varying numbers:* build time and test durations vary by machine and load.
+- **Encrypted Backup & Restore Verification (`2026-12-22`):** `backup-db.mjs` (`AES-256-GCM`) → `restore-db.mjs` into separate temp DB passed with **`26/26` tables and `0` row-count differences** (temp DB dropped & throwaway dump deleted).
+- **Frontend Production Build (`cd client ; npm run build` — Run 2 of 2, `docs/results/finish-baseline-2026-12-22.txt`):** `2493 modules transformed`, built in `2.95s`, entry JS chunk `307.78 kB` (`97.69 kB` gzip), PWA precache `45` entries (`1196.16 KiB`). *Known time-varying numbers:* build time and test durations vary by machine and load.
 
 ---
 
@@ -371,9 +614,17 @@ erDiagram
 
 # PART 16 — DEPENDENCIES AND LIBRARIES
 
-- **Root (`package.json`):** `concurrently` `^10.0.5` (dev).
-- **Server (`server/package.json`):** Runtime: `@fastify/cors` `^9.0.1`, `@prisma/client` `^5.22.0`, `dotenv` `^16.4.5`, `fastify` `^4.28.1`, `mqtt` `^5.16.1`, `pdfkit` `^0.21.0`, `socket.io` `^4.7.5`, `tesseract.js` `^7.0.0`, `zod` `^3.23.8`. Dev: `nodemon` `^3.1.9`, `prisma` `^5.22.0`. Optional lazy import: `ioredis` (only if installed & `REDIS_URL` set).
-- **Client (`client/package.json`):** Runtime: `@tanstack/react-query` `^5.56.2`, `leaflet` `^1.9.4`, `lucide-react` `^0.441.0`, `react` `^18.3.1`, `react-dom` `^18.3.1`, `react-router-dom` `^6.26.2`, `recharts` `^2.12.7`, `socket.io-client` `^4.7.5`. Dev: `@types/react` `^18.3.5`, `@types/react-dom` `^18.3.0`, `@vitejs/plugin-react` `^4.3.1`, `autoprefixer` `^10.4.20`, `postcss` `^8.4.45`, `tailwindcss` `^3.4.11`, `vite` `^5.4.5`, `vite-plugin-pwa` `^2.0.0`.
+*Regenerated directly from `package.json`, `server/package.json`, and `client/package.json` (`2026-12-21`).*
+
+- **Root (`package.json`):** Dev: `concurrently` `^10.0.5`.
+- **Server (`server/package.json`):**
+  - Runtime (`14`): `@fastify/cors` `^9.0.1`, `@fastify/swagger` `^8.15.0` *(lazy-loaded behind `ENABLE_API_DOCS`)*, `@fastify/swagger-ui` `^4.2.0` *(lazy-loaded behind `ENABLE_API_DOCS`)*, `@prisma/client` `^5.22.0`, `dotenv` `^16.4.5`, `fastify` `^4.28.1`, `jose` `^6.3.1`, `mqtt` `^5.16.1`, `pdfkit` `^0.21.0`, `prom-client` `^15.1.3` *(deprecated → `@prometheus-io/client`)*, `socket.io` `^4.7.5`, `tesseract.js` `^7.0.0`, `zod` `^3.23.8`, `zod-to-json-schema` `^3.25.2`.
+  - Dev (`2`): `nodemon` `^3.1.9`, `prisma` `^5.22.0`.
+  - Optional lazy import (not in `dependencies`): `ioredis` (only when `REDIS_URL` is set), `@sentry/node` (only when `SENTRY_DSN` is set).
+- **Client (`client/package.json`):**
+  - Runtime (`8`): `@tanstack/react-query` `^5.56.2`, `leaflet` `^1.9.4`, `lucide-react` `^0.441.0`, `react` `^18.3.1`, `react-dom` `^18.3.1`, `react-router-dom` `^6.26.2`, `recharts` `^2.12.7`, `socket.io-client` `^4.7.5`.
+  - Dev (`9`): `@playwright/test` `^1.49.1` *(declared; not installed in `client/node_modules/@playwright/test`)*, `@types/react` `^18.3.5`, `@types/react-dom` `^18.3.0`, `@vitejs/plugin-react` `^4.3.1`, `autoprefixer` `^10.4.20`, `postcss` `^8.4.45`, `tailwindcss` `^3.4.11`, `vite` `^5.4.5`, `vite-plugin-pwa` `^2.0.0`.
+- **Python / Firmware package manifests:** None (pure Node.js ESM + standalone ESP32 `.ino` Arduino template).
 
 ---
 
@@ -413,15 +664,16 @@ flowchart LR
 
 # PART 20 — FINAL PROJECT STATUS AND TECHNOLOGY SUMMARY
 
-- **Summary:** Salinity Shield AI is a **funding/showcase-ready software prototype with hardware-ready architecture** (`83` Fastify routes, `25` Prisma models, `13` migrations, `8` AI agent modules, `19` Socket.IO events, `16` lazy-loaded React pages / `18` routes, `22` server test files).
+- **Summary:** Salinity Shield AI is a **funding/showcase-ready software prototype with hardware-ready architecture** (`83` Fastify routes, `25` Prisma models, `13` migrations, `8` AI agent modules, `19` Socket.IO events, `16` lazy-loaded React pages / `18` routes, `23` server test files).
 
 ## 2026-12-20 Hardening Update (Phases 0–7)
+*(Historical commit date verified via `git log`: `2026-12-20`; subsequent finishing/fix passes dated `2026-12-21`.)*
 
 | Area | Status | Notes |
 |---|---|---|
-| **Security** | `VERIFIED` | `jose` HS256 JWT, `RefreshToken` rotation + family reuse detection (`REFRESH_REUSE_DETECTED`), `scrypt$131072$8$1` + transparent legacy rehash, CSRF origin check, `/api/ai/test` (`ADMIN`), `/api/ai/health` & `/api/iot/status` authenticated, `/api/health` stripped to `{ status, time }`. |
-| **Real-time Isolation** | `VERIFIED` | Room-scoped `emitToFarm(io, farmId, ...)` (`farm:<id>` + `staff`), auto-join rooms on connect, `plume:warning` scoped to source & target farms, verified by `socketIsolation.e2e.mjs`. |
-| **Privacy & Consent** | `VERIFIED` | `User.consentAt`/`consentVersion`/`deletedAt`, required consent checkbox, `/privacy` notice (EN/HI/GU, draft pending legal review), `GET /api/auth/me/export`, `DELETE /api/auth/me`, retention cleanup (`365d` chat / `180d` logs), WhatsApp template fallback to SMS. |
+| **Security** | `IMPLEMENTED AND TESTED` | `jose` HS256 JWT, `RefreshToken` rotation + family reuse detection (`REFRESH_REUSE_DETECTED`), `scrypt$131072$8$1` + transparent legacy rehash, CSRF origin check, `/api/ai/test` (`ADMIN`), `/api/ai/health` & `/api/iot/status` authenticated, `/api/health` stripped to `{ status, time }`. |
+| **Real-time Isolation** | `IMPLEMENTED AND TESTED` | Room-scoped `emitToFarm(io, farmId, ...)` (`farm:<id>` + `staff`), auto-join rooms on connect, `plume:warning` scoped to source & target farms, verified by `socketIsolation.e2e.mjs`. |
+| **Privacy & Consent** | `PARTIALLY TESTED` | `privacyRetention.test.mjs` covers retention cleanup (`365d` chat / `180d` logs) and direct Prisma simulation of `deleteFarms=false`. HTTP `GET /api/auth/me/export`, HTTP `DELETE /api/auth/me`, and consent-withdrawal enforcement are **implemented but not covered by automated HTTP tests**; `/privacy` is a draft pending legal review. |
 | **Observability & OpenAPI** | `METRICS AUTH TESTED` | `@fastify/swagger` + `/api/docs` lazy-loaded behind `ENABLE_API_DOCS`; `docs/openapi.json` (`74` paths, `83` operations); metrics endpoint auth tested (`metricsAuth.test.mjs`), **no dashboards or alerting configured**; `perf/k6-readings.js` (`NOT RUN`). |
 | **Deployment** | `IMPLEMENTED / NOT RUN` | `docker-compose.prod.yml`, `Caddyfile`, `docs/DEPLOY_VPS.md` (`NOT DEPLOYED` from this repo); `.github/workflows/ci.yml` (`workflow defined; first run pending`). |
 | **AI Language Quality** | `NOT RUN (Live)` | `domainClassifier.eval.mjs` (`30/30` classifier accuracy, NOT generation quality); `langEval.mjs` generation eval `SKIPPED (provider offline)`. |
@@ -463,7 +715,7 @@ flowchart LR
 
 ## 2. Executive Summary & Metrics (`scripts/count-stats.mjs`)
 
-Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype with hardware-ready architecture**. All `18` backend suites in `npm run test:all` pass (`146` passed, `0` failed, `1` skipped live-Ollama check), `docs/openapi.json` is synced (`74` paths, `83` operations), and the client Vite PWA production build passes (`3.18s`, Run 2 of 2). It is **not** physically hardware-tested, HIL-tested, field-validated, scientifically signed off, load-tested with `k6`, or production-deployed.
+Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype with hardware-ready architecture**. All `19` backend suites in `npm run test:all` pass (`154` passed, `0` failed, `1` skipped live-Ollama check; `3/3` consecutive runs with `0` FK errors), `docs/openapi.json` is synced (`74` paths, `83` operations, `/api/farms/{id}/audit-report.pdf` marked `deprecated: true`), encrypted backup/restore verified (`26/26` tables exact match), and the client Vite PWA production build passes (`2.95s`, Run 2 of 2). It is **not** physically hardware-tested, HIL-tested, field-validated, scientifically signed off, load-tested with `k6`, or production-deployed.
 
 | Repository Metric (`node scripts/count-stats.mjs`) | Verified Value (`c8f5599`) |
 |---|---:|
@@ -474,8 +726,8 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 | Unique Socket.IO Events | `19` |
 | Frontend Pages (`client/src/pages/`) | `16` |
 | Frontend React Router Routes (`client/src/App.jsx`) | `18` |
-| Server Test Files (`server/src/tests/`) | `22` |
-| Server Test Suites (`npm run test:all`) | `18` |
+| Server Test Files (`server/src/tests/`) | `23` |
+| Server Test Suites (`npm run test:all`) | `19` |
 
 ## 3. Dependency & Languages Audit
 - **Active Languages:** JavaScript ES Modules (`.js`/`.mjs`), JSX (`.jsx`), Prisma Schema (`.prisma`), SQL (`.sql`), C++/Arduino (`.ino`), HTML5, CSS3/Tailwind, JSON, YAML, Dockerfile/Nginx/Mosquitto/Caddy config, PowerShell (`.ps1`), Windows Batch (`.bat`). Not used: Python, TypeScript (`.ts`/`.tsx`).
@@ -506,9 +758,9 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 | 15 | Notifications (`Mock` / `Twilio`) | Yes | Yes | Mock only | Mock only | Mock | No | `MockNotificationProvider` tested (`notifications.test.mjs`); live Twilio & India TRAI DLT pending |
 | 16 | CI, Preflight & Deployment Assets | Yes | Config | Static only | Local | N/A | No | `.github/workflows/ci.yml` defined (first GitHub run pending); `docker-compose.prod.yml` `NOT DEPLOYED` |
 
-## 5. Verification Results Table (`18` Suites in `npm run test:all`)
+## 5. Verification Results Table (`19` Suites in `npm run test:all`)
 
-*Source:* `docs/results/doc-cleanup-baseline-2026-12-21.txt` (server suite runner `server/scripts/run-all-tests.mjs`).
+*Source:* `2026-12-22` 3× consecutive `server npm run test:all` runs (`server/scripts/run-all-tests.mjs`, `0` FK errors).
 
 | Suite | Status | Passed | Failed | Skipped |
 |---|---|---:|---:|---:|
@@ -524,16 +776,17 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 | `notifications.test.mjs` | `PASS` | `3` | `0` | `0` |
 | `staleData.test.mjs` | `PASS` | `2` | `0` | `0` |
 | `privacyRetention.test.mjs` | `PASS` | `2` | `0` | `0` |
+| `privacyHttp.test.mjs` | `PASS` | `8` | `0` | `0` |
 | `metricsAuth.test.mjs` | `PASS` | `4` | `0` | `0` |
 | `persistenceHardening.test.mjs` | `PASS` | `8` | `0` | `0` |
 | `tideProvider.test.mjs` | `PASS` | `4` | `0` | `0` |
 | `phase0Failure.test.mjs` | `PASS` | `4` | `0` | `0` |
 | `e2e/pipelineSmoke.e2e.mjs` | `PASS` | `1` | `0` | `0` |
 | `e2e/socketIsolation.e2e.mjs` | `PASS` | `1` | `0` | `0` |
-| **TOTAL (`18` suites)** | **`PASS`** | **`146`** | **`0`** | **`1`** |
+| **TOTAL (`19` suites)** | **`PASS`** | **`154`** | **`0`** | **`1`** |
 
 **Standalone & External Checks:**
-- `client` `npm run build` (Run 2 of 2): `PASS` — `2493 modules transformed`, built in `3.18s`, entry JS `305.31 kB` (`96.98 kB` gzip), PWA precache `45` entries (`1193.83 KiB`). *Build time and test durations vary by machine and load.*
+- `client` `npm run build` (Run 2 of 2): `PASS` — `2493 modules transformed`, built in `2.95s`, entry JS `307.78 kB` (`97.69 kB` gzip), PWA precache `45` entries (`1196.16 KiB`). *Build time and test durations vary by machine and load.*
 - `domainClassifier.eval.mjs`: `PASS` (`30/30` classifier accuracy only, not generation quality; `docs/results/local-checks-2026-12-21.txt`).
 - `langEval.mjs`: `SKIPPED` (Ollama offline at `http://localhost:11434`).
 - `mqttIntegration.test.mjs`: `SKIPPED` (MQTT broker unreachable at `mqtt://localhost:1883`).
@@ -581,7 +834,7 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 | 13 | Automation safety | `8.0/10` | Opt-in `FULL_AUTO`, interlocks, tidal `PREEMPT` guard, Phase 0 fail-safe downgrade; no physical relay test. |
 | 14 | Security | `8.0/10` | `jose`, refresh reuse, `scrypt` `131072`, CSRF, lazy Swagger, hardened prod `JWT_SECRET` preflight; `7` server + `2` client audit items. |
 | 15 | Performance | `6.0/10` | Code splitting (`305.31 kB` entry JS); `k6` load test `NOT RUN`; single-process weather cache. |
-| 16 | Testing quality | `8.5/10` | `18/18` suites (`146 pass, 0 fail, 1 skip`), honest `[SKIP]` reporting, `0` FK errors; Playwright/MQTT/live-LLM unrun. |
+| 16 | Testing quality | `8.5/10` | `19/19` suites (`154 pass, 0 fail, 1 skip`), HTTP privacy + PDF deprecation covered, `0` FK errors; Playwright/MQTT/live-LLM unrun. |
 | 17 | Documentation accuracy | `9.0/10` | Single current audit, old snapshots archived, automated `check-doc-counts.mjs` enforcing counts, OpenAPI sync, headings & build time. |
 | 18 | **Overall software prototype maturity** | **`7.6/10`** | *(self-assessment, not computed by formula)* Strong showcase-ready prototype; needs real data, expert sign-off, major upgrades & HIL. |
 
@@ -596,3 +849,25 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 - **Hardware integration readiness:** **ARCHITECTURE READY / NOT TESTED** — ESP32 `.ino` template pending procurement, `arduino-cli` compile & HIL testing.
 - **Real farm pilot readiness:** **NOT READY** — needs live calibrated sensors, live Ollama/Twilio, legal privacy review, and VPS deployment.
 - **Production deployment readiness:** **NOT READY** — needs `npm audit` major upgrades, live VPS/HTTPS deploy, `smoke-test.mjs`, and `k6` load test.
+
+---
+
+## 9. Glossary & Abbreviations
+| Term | Definition |
+|---|---|
+| **BIS IS 11624:2019** | Indian Standard guidelines for irrigation water quality (`C1`–`C4`, seasonal/texture/water-table modifiers). |
+| **ECa / ECe / ECiw** | Apparent bulk soil EC (`ECa`), saturated-paste lab extract EC (`ECe`), and irrigation-water EC (`ECiw`), measured in `dS/m`. |
+| **FAO-29 Maas-Hoffman** | Crop salt-tolerance threshold (`EC_t`) and yield-loss slope model (`%` per `dS/m`). |
+| **HIL** | Hardware-in-the-Loop testing using physical ESP32 boards, probes, and relay interlocks. |
+| **ICAR-CSSRI** | Indian Council of Agricultural Research — Central Soil Salinity Research Institute 4-class soil separation (`NORMAL`, `SALINE`, `SODIC`, `SALINE_SODIC`). |
+| **IDW** | Inverse Distance Weighting spatial interpolation (`geospatialEngine.js`, indicative only). |
+| **LR** | Leaching Requirement — extra irrigation fraction needed to flush root-zone salts. |
+| **MSP** | Minimum Support Price (GoI 2026–27 crop rates in `economicsEngine.js`). |
+| **OLS** | Ordinary Least Squares linear regression (`forecastEngine.js`, `mlPipeline.js`). |
+| **PMFBY** | Pradhan Mantri Fasal Bima Yojana crop insurance scheme (`schemeMatcherEngine.js`; PDF export is named **Salinity Evidence Report**). |
+| **PWA** | Progressive Web App (`vite-plugin-pwa`, offline reading queue). |
+| **RAG** | Retrieval-Augmented Generation (`agriKnowledgeBase.js` top-3 grounded citations). |
+| **RSC / SAR** | Residual Sodium Carbonate and Sodium Adsorption Ratio (`waterQualityEngine.js`). |
+| **SHC** | Soil Health Card OCR scanner (`tesseract.js`, `shcScannerService.js`). |
+| **SSD** | Sub-Surface Drainage gate/sump pump (`EVACUATE` policy stage). |
+| **TDS** | Total Dissolved Solids (`ppm`). |
