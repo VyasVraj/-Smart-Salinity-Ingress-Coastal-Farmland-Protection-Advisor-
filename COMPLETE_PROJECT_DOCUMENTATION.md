@@ -997,3 +997,13 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 | **Task 3 — Docker Local Validation** | `docker-compose.prod.yml`, `docs/DEPLOY_VPS.md` | **BLOCKED locally:** `docker` not installed & non-elevated Windows shell (`IsAdmin=False`); static Compose review + `MIG-A01` fresh-DB note updated in `docs/DEPLOY_VPS.md` |
 | **Task 4 — Hardware Procurement & Pilot Plan** | `docs/HARDWARE_PROCUREMENT_PROPOSAL.md` | Summarized `docs/PILOT_RUNBOOK.md` & `firmware/HARDWARE_SAFETY.md` + BOM (`₹7,150–₹14,250` / `\$87–\$171`) + 14-day schedule (**no purchase made**) |
 | **Task 5 — SHC OCR Validation** | `docs/results/shc-ocr-real-validation-2026-12-22.md`, `docs/results/shc-ocr-2026-12-22.json` | Ran `eval-shc-ocr.mjs` on 5 synthetic PNGs (`0/5` on pixelated bitmaps); real consented Gujarat SHC photos still required for field validation |
+
+## 6. Showcase-Ready Software Polish Record (`2026-12-22`)
+
+| Item | Scope | Outcome & Evidence |
+|---|---|---|
+| **CI Run & Schema Check** | `.github/workflows/ci.yml`, `docs/results/ci-run-2026-12-22.txt` | Run `51104789678` (`2f3d54d`): `doc-counts`, `client`, `npm-audit`, and `prisma migrate deploy && prisma migrate status && prisma generate && node prisma/seed.js` **PASS**; remote `server` `test:all` failed (`local NODE_ENV=test npm run test:all` passes `21/21`, `181/0/2`) |
+| **Sentinel-2 WMS** | `LeafletRiskMap.jsx`, `HeatmapPage.jsx`, `client/.env.example` | Added real `L.tileLayer.wms(wmsUrl, { layers: wmsLayer })` when `VITE_SENTINEL_WMS_URL` is set, with graceful fallback to offline simulated NDSI/NDVI overlay |
+| **Vite 6 Upgrade** | `client/package.json` | Upgraded `vite@^6.4.6`; `npm run build` passes (`3.36s`, `2319` modules, `45` precache entries, `0` prod audit vulnerabilities) |
+| **Redis & `requestId`** | `rateLimiter.js`, `scripts/preflight.mjs`, `server.js`, `reading.routes.js`, `readingPipeline.js` | Enforced `REDIS_URL` in production preflight; added `requestId` to Fastify error responses and `reading:received` / `risk:assessed` Socket.IO payloads |
+| **External Prep Docs** | `docs/MODEL_LICENSES.md`, `docs/NOTIFICATIONS.md`, `docs/AGRONOMIST_REVIEW_PACKET.md` | Documented `CANDIDATE_NOT_DEPLOYED` ML provenance policy, TRAI DLT steps, and `7` `PENDING` `StandardsValidation` export/RBAC flow |
