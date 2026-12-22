@@ -260,6 +260,8 @@ function FarmHealthPanel({ farms }) {
 
 const INSIGHT_UI = {
   en: {
+    title: 'AI INSIGHT',
+    stale: 'STALE',
     analyzing: 'Analyzing farm conditions...',
     whyMatters: 'Why it matters',
     actions: 'Recommended actions',
@@ -276,6 +278,8 @@ const INSIGHT_UI = {
     },
   },
   hi: {
+    title: 'AI अंतर्दृष्टि',
+    stale: 'पुराना',
     analyzing: 'खेत की स्थिति का विश्लेषण हो रहा है...',
     whyMatters: 'यह क्यों महत्वपूर्ण है',
     actions: 'सुझाए गए कदम',
@@ -292,6 +296,8 @@ const INSIGHT_UI = {
     },
   },
   gu: {
+    title: 'AI માહિતી',
+    stale: 'જૂનો',
     analyzing: 'ખેતરની સ્થિતિનું વિશ્લેષણ થઈ રહ્યું છે...',
     whyMatters: 'તે કેમ મહત્વપૂર્ણ છે',
     actions: 'ભલામણ કરેલ પગલાં',
@@ -328,7 +334,7 @@ function CoastalHealthCard({ farm, language = 'en', onAskAI }) {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', marginBottom: '0.75rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <span style={{ color: '#20D9C5', fontSize: '0.875rem' }}>✦</span>
-          <span className="section-label" style={{ color: '#20D9C5' }}>AI INSIGHT</span>
+          <span className="section-label" style={{ color: '#20D9C5' }}>{ui.title}</span>
         </div>
         {data?.priority && data.status !== 'INSUFFICIENT_DATA' && (
           <RiskBadge level={data.priority} />
@@ -404,7 +410,7 @@ function CoastalHealthCard({ farm, language = 'en', onAskAI }) {
                 background: data.isSimulated ? 'rgba(245,185,66,0.12)' : 'rgba(32,217,197,0.1)',
                 color: data.isSimulated ? '#F5B942' : '#20D9C5',
               }}>
-                {ui.sourceLabels[data.readingSource] || ui.sourceLabels.NONE}{data.isStale ? ' · STALE' : ''}
+                {ui.sourceLabels[data.readingSource] || ui.sourceLabels.NONE}{data.isStale ? ` · ${ui.stale}` : ''}
               </span>
               {data.lastUpdated && (
                 <span style={{ fontSize: '0.6875rem', color: 'var(--text-muted)' }}>
@@ -573,27 +579,10 @@ export default function Dashboard() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { data: farms = [], isLoading } = useFarms()
-  const { t } = useT()
+  const { t, lang } = useT()
   const [addOpen, setAddOpen]           = useState(false)
   const [selectedFarmId, setSelectedFarmId] = useState(null)
-  const [language, setLanguage] = useState(() => {
-    try { return localStorage.getItem('salinity-shield-lang') || 'en' } catch { return 'en' }
-  })
-
-  useEffect(() => {
-    const onLangEvent = (e) => {
-      if (e?.detail) setLanguage(e.detail)
-    }
-    const onStorage = (e) => {
-      if (e.key === 'salinity-shield-lang' && e.newValue) setLanguage(e.newValue)
-    }
-    window.addEventListener('advisory-language-change', onLangEvent)
-    window.addEventListener('storage', onStorage)
-    return () => {
-      window.removeEventListener('advisory-language-change', onLangEvent)
-      window.removeEventListener('storage', onStorage)
-    }
-  }, [])
+  const language = lang
 
   // most critical farm for AI insight
   const mostCritical = farms

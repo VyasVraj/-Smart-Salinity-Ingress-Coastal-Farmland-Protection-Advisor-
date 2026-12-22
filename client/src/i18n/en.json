@@ -50,5 +50,16 @@
   "privacy.thirdPartyTitle": "4. Third-Party Services",
   "privacy.thirdPartyBody": "Local AI inference runs on self-hosted Ollama (no external LLM cloud transmission). If SMS/WhatsApp alerts are enabled, Twilio receives your phone number and alert message. Open-Meteo receives farm coordinates only when weather pre-emption is queried.",
   "privacy.rightsTitle": "5. Your Rights",
-  "privacy.rightsBody": "You can download a full JSON copy of your profile, farms, readings, and chat history (\"Download my data\") or permanently delete/anonymize your account (\"Delete my account\") from your account settings."
+  "privacy.rightsBody": "You can download a full JSON copy of your profile, farms, readings, and chat history (\"Download my data\") or permanently delete/anonymize your account (\"Delete my account\") from your account settings.",
+  "aiInsight.title": "AI INSIGHT",
+  "aiInsight.stale": "STALE",
+  "notif.title": "Alert Notifications (SMS / WhatsApp)",
+  "notif.channel": "Channel",
+  "notif.phone": "Phone (E.164, e.g. +919876543210)",
+  "notif.minSeverity": "Minimum Severity",
+  "notif.save": "Save Preferences",
+  "notif.saving": "Saving...",
+  "notif.cancel": "Cancel",
+  "notif.downloadData": "Download my data",
+  "notif.privacyNotice": "Privacy Notice"
 }

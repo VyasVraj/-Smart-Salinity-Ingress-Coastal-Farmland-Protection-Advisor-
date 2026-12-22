@@ -1,4 +1,5 @@
 ﻿import { useState, useEffect, useCallback, Component, useRef, lazy, Suspense } from 'react'
+import { createPortal } from 'react-dom'
 import { BrowserRouter, Routes, Route, NavLink, useNavigate, Navigate } from 'react-router-dom'
 import {
   LayoutDashboard, MapPin, Activity, Cpu, Bell, Radio,
@@ -603,66 +604,113 @@ function SidebarUserFooter() {
           Sign out of all devices
         </button>
 
-        {notifOpen && (
-          <div style={{ position: 'fixed', inset: 0, zIndex: 120, background: 'rgba(2,11,18,0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }} onClick={() => setNotifOpen(false)}>
-            <form className="card" style={{ maxWidth: 400, width: '100%', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }} onClick={(e) => e.stopPropagation()} onSubmit={saveNotifPrefs}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <h3 style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)' }}>Alert Notifications (SMS / WhatsApp)</h3>
-                <button type="button" className="btn-ghost" onClick={() => setNotifOpen(false)}><X size={14} /></button>
+        {notifOpen && createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="alert-notif-modal-title"
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 1200,
+              background: 'rgba(2,11,18,0.75)',
+              backdropFilter: 'blur(4px)',
+              WebkitBackdropFilter: 'blur(4px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '1rem',
+              overflowY: 'auto',
+            }}
+            onClick={() => setNotifOpen(false)}
+          >
+            <form
+              className="card"
+              style={{
+                maxWidth: 440,
+                width: '100%',
+                maxHeight: 'calc(100vh - 2rem)',
+                overflowY: 'auto',
+                padding: '1.25rem',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.875rem',
+                margin: 'auto',
+                boxShadow: '0 24px 64px rgba(0,0,0,0.55)',
+              }}
+              onClick={(e) => e.stopPropagation()}
+              onSubmit={saveNotifPrefs}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
+                <h3
+                  id="alert-notif-modal-title"
+                  style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--text-primary)', margin: 0, lineHeight: 1.3 }}
+                >
+                  {t('notif.title', 'Alert Notifications (SMS / WhatsApp)')}
+                </h3>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  aria-label="Close notification settings"
+                  style={{ padding: '0.3rem', flexShrink: 0 }}
+                  onClick={() => setNotifOpen(false)}
+                >
+                  <X size={16} />
+                </button>
               </div>
-              <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                Channel
-                <select className="input" value={notifyChannel} onChange={(e) => setNotifyChannel(e.target.value)} style={{ marginTop: 4 }}>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-secondary)' }}>
+                {t('notif.channel', 'Channel')}
+                <select className="form-input" value={notifyChannel} onChange={(e) => setNotifyChannel(e.target.value)}>
                   <option value="NONE">Disabled (NONE)</option>
                   <option value="SMS">SMS</option>
                   <option value="WHATSAPP">WhatsApp</option>
                 </select>
               </label>
-              <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                Phone (E.164, e.g. +919876543210)
-                <input className="input" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+919876543210" style={{ marginTop: 4 }} />
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-secondary)' }}>
+                {t('notif.phone', 'Phone (E.164, e.g. +919876543210)')}
+                <input className="form-input" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+919876543210" />
               </label>
-              <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                Minimum Severity
-                <select className="input" value={notifyMinSeverity} onChange={(e) => setNotifyMinSeverity(e.target.value)} style={{ marginTop: 4 }}>
-                  <option value="MEDIUM">MEDIUM</option>
-                  <option value="HIGH">HIGH</option>
-                  <option value="CRITICAL">CRITICAL</option>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-secondary)' }}>
+                {t('notif.minSeverity', 'Minimum Severity')}
+                <select className="form-input" value={notifyMinSeverity} onChange={(e) => setNotifyMinSeverity(e.target.value)}>
+                  <option value="MEDIUM">{t('risk.MEDIUM', 'MEDIUM')}</option>
+                  <option value="HIGH">{t('risk.HIGH', 'HIGH')}</option>
+                  <option value="CRITICAL">{t('risk.CRITICAL', 'CRITICAL')}</option>
                 </select>
               </label>
               {notifMsg && <div style={{ fontSize: '0.75rem', color: notifMsg === 'Saved!' ? 'var(--accent-green-primary)' : 'var(--risk-high)' }}>{notifMsg}</div>}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
-                <button type="button" className="btn-ghost" onClick={() => setNotifOpen(false)}>Cancel</button>
-                <button type="submit" className="btn-primary" disabled={notifSaving}>{notifSaving ? 'Saving...' : 'Save Preferences'}</button>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', flexWrap: 'wrap', paddingTop: '0.125rem' }}>
+                <button type="button" className="btn-ghost" onClick={() => setNotifOpen(false)}>{t('notif.cancel', 'Cancel')}</button>
+                <button type="submit" className="btn-primary" disabled={notifSaving}>{notifSaving ? t('notif.saving', 'Saving...') : t('notif.save', 'Save Preferences')}</button>
               </div>
-              <div style={{ borderTop: '1px solid var(--border)', paddingTop: '0.75rem', marginTop: '0.25rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ borderTop: '1px solid var(--border)', paddingTop: '0.875rem', marginTop: '0.125rem', display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
                   <button type="button" className="btn-ghost" style={{ fontSize: '0.75rem' }} onClick={handleExportData}>
-                    Download my data
+                    {t('notif.downloadData', 'Download my data')}
                   </button>
-                  <NavLink to="/privacy" onClick={() => setNotifOpen(false)} style={{ fontSize: '0.72rem', color: 'var(--accent-cyan)' }}>
-                    Privacy Notice
+                  <NavLink to="/privacy" onClick={() => setNotifOpen(false)} style={{ fontSize: '0.75rem', color: 'var(--accent-cyan)', textDecoration: 'none' }}>
+                    {t('notif.privacyNotice', 'Privacy Notice')}
                   </NavLink>
                 </div>
-                <div style={{ padding: '0.5rem', borderRadius: 6, background: 'rgba(228,87,86,0.08)', border: '1px solid rgba(228,87,86,0.25)', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-                    <input type="checkbox" checked={deleteFarms} onChange={(e) => setDeleteFarms(e.target.checked)} />
-                    Also delete my farms &amp; readings (otherwise archive/anonymize)
+                <div style={{ padding: '0.75rem', borderRadius: 8, background: 'rgba(228,87,86,0.08)', border: '1px solid rgba(228,87,86,0.25)', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                  <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', fontSize: '0.72rem', color: 'var(--text-secondary)', lineHeight: 1.4, cursor: 'pointer' }}>
+                    <input type="checkbox" checked={deleteFarms} onChange={(e) => setDeleteFarms(e.target.checked)} style={{ marginTop: 2, flexShrink: 0 }} />
+                    <span>Also delete my farms &amp; readings (otherwise archive/anonymize)</span>
                   </label>
-                  <div style={{ display: 'flex', gap: '0.4rem' }}>
+                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'stretch' }}>
                     <input
-                      className="input"
+                      className="form-input"
                       placeholder="Type DELETE to confirm"
                       value={deleteConfirmText}
                       onChange={(e) => setDeleteConfirmText(e.target.value)}
-                      style={{ fontSize: '0.72rem', flex: 1 }}
+                      style={{ fontSize: '0.75rem', flex: '1 1 160px', minWidth: 0 }}
                     />
                     <button
                       type="button"
                       className="btn-ghost"
                       disabled={deletingAcct || deleteConfirmText.trim().toUpperCase() !== 'DELETE'}
                       onClick={handleDeleteAccount}
-                      style={{ fontSize: '0.72rem', color: 'var(--risk-high)', borderColor: 'rgba(228,87,86,0.4)' }}
+                      style={{ fontSize: '0.75rem', color: 'var(--risk-high)', borderColor: 'rgba(228,87,86,0.4)', whiteSpace: 'nowrap', flexShrink: 0 }}
                     >
                       {deletingAcct ? 'Deleting...' : 'Delete my account'}
                     </button>
@@ -670,7 +718,8 @@ function SidebarUserFooter() {
                 </div>
               </div>
             </form>
-          </div>
+          </div>,
+          document.body
         )}
       </div>
     )

@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { Send, Bot, User, RotateCcw, Mic, MicOff, Volume2 } from 'lucide-react'
+import { useT } from '../hooks/useT.js'
 import { api } from '../lib/api.js'
 
 const LANG_CONFIG = {
@@ -48,9 +49,6 @@ function makeWelcomeMessage(lang, farmName) {
 }
 
 export function AIChatAdvisor({ farmId, farmName, externalQuestion, language: controlledLanguage, onLanguageChange }) {
-  const [internalLanguage, setInternalLanguage] = useState(() => {
-    try { return localStorage.getItem('salinity-shield-lang') || 'en' } catch { return 'en' }
-  })
   const [listening, setListening] = useState(false)
   const SpeechRecognitionAPI = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null
   const speechSynthSupported = typeof window !== 'undefined' && 'speechSynthesis' in window
@@ -78,13 +76,10 @@ export function AIChatAdvisor({ farmId, farmName, externalQuestion, language: co
     utter.lang = language === 'gu' ? 'gu-IN' : language === 'hi' ? 'hi-IN' : 'en-IN'
     window.speechSynthesis.speak(utter)
   }
-  const language = controlledLanguage !== undefined ? controlledLanguage : internalLanguage
+  const { lang: globalLang, setLang: setGlobalLang } = useT()
+  const language = controlledLanguage !== undefined ? controlledLanguage : globalLang
   const setLanguage = (newLang) => {
-    setInternalLanguage(newLang)
-    try {
-      localStorage.setItem('salinity-shield-lang', newLang)
-      window.dispatchEvent(new CustomEvent('advisory-language-change', { detail: newLang }))
-    } catch {}
+    setGlobalLang(newLang)
     onLanguageChange?.(newLang)
   }
   const [messages, setMessages] = useState(() => [makeWelcomeMessage(language, farmName)])

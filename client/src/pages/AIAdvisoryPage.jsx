@@ -6,6 +6,7 @@ import { useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Cpu, Sparkles } from 'lucide-react'
 import { useFarms } from '../hooks/useFarm.js'
+import { useT } from '../hooks/useT.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { AIChatAdvisor } from '../components/AIChatAdvisor.jsx'
 import { RiskBadge, TrendBadge } from '../components/ui/Badges.jsx'
@@ -21,9 +22,7 @@ export default function AIAdvisoryPage() {
   const { user } = useAuth()
   const { data: farms = [] } = useFarms()
   const { data: aiHealth } = useQuery({ queryKey: ['ai-health'], queryFn: api.analytics.aiHealth, enabled: Boolean(user), refetchInterval: 30_000, retry: false })
-  const [language, setLanguage] = useState(() => {
-    try { return localStorage.getItem('salinity-shield-lang') || 'en' } catch { return 'en' }
-  })
+  const { lang: language, setLang: setLanguage } = useT()
   const [farmId, setFarmId] = useState(() => location.state?.farmId || '')
   const activeFarmId = farmId || farms[0]?.id || ''
   const activeFarm   = farms.find(f => f.id === activeFarmId)

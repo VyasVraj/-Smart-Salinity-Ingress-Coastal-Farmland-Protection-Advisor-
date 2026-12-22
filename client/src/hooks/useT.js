@@ -25,6 +25,7 @@ export function setStoredLang(lang) {
   }
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(LANG_EVENT, { detail: next }))
+    window.dispatchEvent(new CustomEvent('advisory-language-change', { detail: next }))
   }
 }
 
@@ -37,9 +38,11 @@ export function useT() {
       setLangState(next)
     }
     window.addEventListener(LANG_EVENT, onChange)
+    window.addEventListener('advisory-language-change', onChange)
     window.addEventListener('storage', onChange)
     return () => {
       window.removeEventListener(LANG_EVENT, onChange)
+      window.removeEventListener('advisory-language-change', onChange)
       window.removeEventListener('storage', onChange)
     }
   }, [])

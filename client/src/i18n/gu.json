@@ -50,5 +50,16 @@
   "privacy.thirdPartyTitle": "4. તૃતીય-પક્ષ સેવાઓ",
   "privacy.thirdPartyBody": "સ્થાનિક AI અનુમાન સ્વ-હોસ્ટેડ Ollama પર ચાલે છે (બાહ્ય ક્લાઉડ LLM ને ડેટા મોકલાતો નથી). જો SMS/WhatsApp એલર્ટ સક્રિય હોય, તો Twilio ને તમારો ફોન નંબર અને એલર્ટ સંદેશ મળે છે.",
   "privacy.rightsTitle": "5. તમારા અધિકારો",
-  "privacy.rightsBody": "તમે તમારી એકાઉન્ટ સેટિંગ્સમાંથી તમારો સંપૂર્ણ ડેટા JSON તરીકે ડાઉનલોડ કરી શકો છો અથવા તમારું એકાઉન્ટ કાયમ માટે કાઢી/અનામી કરી શકો છો."
+  "privacy.rightsBody": "તમે તમારી એકાઉન્ટ સેટિંગ્સમાંથી તમારો સંપૂર્ણ ડેટા JSON તરીકે ડાઉનલોડ કરી શકો છો અથવા તમારું એકાઉન્ટ કાયમ માટે કાઢી/અનામી કરી શકો છો.",
+  "aiInsight.title": "AI માહિતી",
+  "aiInsight.stale": "જૂનો",
+  "notif.title": "એલર્ટ સૂચનાઓ (SMS / WhatsApp)",
+  "notif.channel": "માધ્યમ",
+  "notif.phone": "ફોન (E.164, ઉદા. +919876543210)",
+  "notif.minSeverity": "ન્યૂનતમ ગંભીરતા",
+  "notif.save": "પસંદગીઓ સાચવો",
+  "notif.saving": "સાચવી રહ્યું છે...",
+  "notif.cancel": "રદ કરો",
+  "notif.downloadData": "મારો ડેટા ડાઉનલોડ કરો",
+  "notif.privacyNotice": "ગોપનીયતા નોટિસ"
 }

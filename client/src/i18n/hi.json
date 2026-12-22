@@ -50,5 +50,16 @@
   "privacy.thirdPartyTitle": "4. तृतीय-पक्ष सेवाएँ",
   "privacy.thirdPartyBody": "स्थानीय AI अनुमान स्व-होस्टेड Ollama पर चलता है (बाहरी क्लाउड LLM को डेटा नहीं भेजा जाता)। यदि SMS/WhatsApp अलर्ट सक्षम हैं, तो Twilio को आपका फ़ोन नंबर और अलर्ट संदेश प्राप्त होता है।",
   "privacy.rightsTitle": "5. आपके अधिकार",
-  "privacy.rightsBody": "आप अपनी खाता सेटिंग्स से अपना पूरा डेटा JSON में डाउनलोड कर सकते हैं या अपना खाता स्थायी रूप से हटा/अनाम कर सकते हैं।"
+  "privacy.rightsBody": "आप अपनी खाता सेटिंग्स से अपना पूरा डेटा JSON में डाउनलोड कर सकते हैं या अपना खाता स्थायी रूप से हटा/अनाम कर सकते हैं।",
+  "aiInsight.title": "AI अंतर्दृष्टि",
+  "aiInsight.stale": "पुराना",
+  "notif.title": "अलर्ट सूचनाएँ (SMS / WhatsApp)",
+  "notif.channel": "माध्यम",
+  "notif.phone": "फ़ोन (E.164, उदा. +919876543210)",
+  "notif.minSeverity": "न्यूनतम गंभीरता",
+  "notif.save": "प्राथमिकताएँ सहेजें",
+  "notif.saving": "सहेजा जा रहा है...",
+  "notif.cancel": "रद्द करें",
+  "notif.downloadData": "मेरा डेटा डाउनलोड करें",
+  "notif.privacyNotice": "गोपनीयता सूचना"
 }
