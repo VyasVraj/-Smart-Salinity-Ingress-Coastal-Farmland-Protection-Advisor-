@@ -176,11 +176,44 @@ for (const m of doc.matchAll(/\b(\d+)\s+suites\b/gi)) {
 }
 
 // E1c: Forbid known stale phrases in master doc
-for (const phrase of ['82 operations', 'pre-Phase-2', '1 route behind']) {
+for (const phrase of ['82 operations', 'pre-Phase-2', '1 route behind', 'PMFBY Audit PDF']) {
   checked++
   if (doc.includes(phrase)) {
     console.error(`STALE PHRASE: found "${phrase}" in master document`)
     failures++
+  }
+}
+
+// E1e: Every Prisma model in schema.prisma must appear in the ER diagram
+const erMatch = doc.match(/```mermaid\s+erDiagram([\s\S]*?)```/)
+if (erMatch) {
+  const erBody = erMatch[1]
+  for (const modelName of stats.modelNames) {
+    checked++
+    if (!erBody.includes(modelName)) {
+      console.error(`MISSING ER MODEL: "${modelName}" not found in erDiagram`)
+      failures++
+    }
+  }
+}
+
+// E1f: Every direct dependency in server/package.json and client/package.json must appear in Part 16
+const part16Match = doc.match(/# PART 16[\s\S]*?(?=\n---\n)/)
+if (part16Match) {
+  const p16 = part16Match[0]
+  for (const manifestRel of ['server/package.json', 'client/package.json']) {
+    const manifest = JSON.parse(fs.readFileSync(path.join(root, manifestRel), 'utf8'))
+    const allDeps = [
+      ...Object.keys(manifest.dependencies || {}),
+      ...Object.keys(manifest.devDependencies || {}),
+    ]
+    for (const dep of allDeps) {
+      checked++
+      if (!p16.includes(dep)) {
+        console.error(`MISSING DEPENDENCY in Part 16 (${manifestRel}): "${dep}"`)
+        failures++
+      }
+    }
   }
 }
 

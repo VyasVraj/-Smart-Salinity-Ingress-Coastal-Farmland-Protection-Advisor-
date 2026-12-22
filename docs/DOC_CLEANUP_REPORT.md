@@ -39,3 +39,15 @@
 | **F2** | Keep all owner checklist items `PENDING` | `DONE` | `docs/OWNER_ACTION_CHECKLIST.md` | All 14 marked `PENDING` |
 | **G1** | Final verification run saved | `DONE` | `docs/results/doc-cleanup-final-2026-12-21/` | `count-stats`, `check-doc-counts`, `preflight`, `test:all`, `client build` |
 | **G2** | Confirm no app source files changed (`git diff --stat`) | `DONE` | `git diff --stat` | Only `*.md`, `docs/**`, `scripts/check-doc-counts.mjs`, `docs/results/**` |
+
+## Automated `scripts/check-doc-counts.mjs` Evidence Table (Issue 8 Update — `2026-12-21`)
+
+| Check | Implementation File | Validation Method | Expected Result | Actual Result | Evidence |
+|---|---|---|---|---|---|
+| Numeric counts (routes, models, migrations, agents, events, pages, test files, suites) | `scripts/check-doc-counts.mjs` | Regex vs `scripts/count-stats.mjs` | Exact match | `PASS` | `node scripts/check-doc-counts.mjs` |
+| OpenAPI operation count sync | `scripts/check-doc-counts.mjs` | Sums `docs/openapi.json` operations vs `fastifyRoutes` | `83 === 83` | `PASS` | `docs/openapi.json` (`74` paths, `83` ops) |
+| Forbidden & duplicate headings | `scripts/check-doc-counts.mjs` | Rejects `# COMPLETE PROJECT STATUS AUDIT` and duplicate `(level, heading)` | `0` duplicates | `PASS` | Verified live + negative temp-copy test |
+| Stale phrases | `scripts/check-doc-counts.mjs` | Rejects `82 operations`, `pre-Phase-2`, `1 route behind`, `PMFBY Audit PDF` | `0` hits | `PASS` | Verified live + repo-wide grep |
+| Build-time consistency | `scripts/check-doc-counts.mjs` | Compares `built in X.XXs` in Part 14 vs `# CURRENT PROJECT STATUS AUDIT` | Identical | `PASS` | Both `3.18s` (A2 Run 2) |
+| ER diagram completeness | `scripts/check-doc-counts.mjs` | Verifies every model from `schema.prisma` appears in `erDiagram` | `25/25` present (incl. `MlModelArtifact`) | `PASS` | Added in Issue 8 |
+| Part 16 dependency parity | `scripts/check-doc-counts.mjs` | Verifies every direct dep/devDep in `server` & `client` `package.json` appears in Part 16 | All `16` server + `17` client deps present | `PASS` | Added in Issue 8 |
