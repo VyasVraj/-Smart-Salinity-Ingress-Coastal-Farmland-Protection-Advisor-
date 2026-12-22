@@ -1,0 +1,13 @@
+# Salinity Shield AI — Mosquitto Access Control List (ACL)
+# Least-privilege topic isolation between backend and edge devices.
+
+# Backend service account: full access to all device topics
+user backend
+topic readwrite salinity-shield/devices/#
+
+# Edge devices: each authenticated username (%u) may ONLY publish its own
+# telemetry & ack, and ONLY subscribe to its own command topic.
+pattern write salinity-shield/devices/%u/telemetry
+pattern write salinity-shield/devices/%u/status
+pattern write salinity-shield/devices/%u/ack
+pattern read salinity-shield/devices/%u/command

@@ -537,9 +537,33 @@ flowchart LR
 
 # PART 12 — IOT, HARDWARE AND AUTOMATION
 
-- **Implemented Software:** Device key hashing, rotation, revocation, calibration logging, HTTP telemetry (`POST /api/iot/telemetry`), Mosquitto MQTT adapter (`mqttAdapter.js`), ChirpStack LoRaWAN webhook (`lorawanAdapter.js`), HMAC-SHA256 command signing (`MQTT_COMMAND_SECRET`).
-- **Firmware (`firmware/esp32_salinity_node/esp32_salinity_node.ino`):** `TEMPLATE - NOT HIL TESTED`. Includes 12-slot offline ring buffer, `esp_task_wdt.h` hardware watchdog, `MAX_PUMP_ON_SECONDS = 1800` firmware cutoff, and `firmware/HARDWARE_SAFETY.md` physical relay interlock checklist.
-- **Physical Status:** **NOT physically connected, NOT HIL-tested, and NOT field-tested.**
+- **Implemented Software:** Device key hashing, rotation, revocation, calibration logging, HTTP telemetry (`POST /api/iot/telemetry`), Mosquitto MQTT v5 adapter (`server/src/iot/mqttAdapter.js`), ChirpStack LoRaWAN webhook (`lorawanAdapter.js`), HMAC-SHA256 command signing + verification (`verifyCommandPayload`, `MQTT_COMMAND_SECRET`), and Prometheus MQTT metrics (`salinity_mqtt_connected`, `salinity_mqtt_messages_total`, `salinity_mqtt_reconnects_total`).
+- **Eclipse Mosquitto `2.1.4` Real Integration (`2026-12-22`, `docs/results/mqtt-integration-2026-12-22.txt`):**
+  - **Config:** `mosquitto/config/mosquitto.conf` (`allow_anonymous false`, `password_file`, `acl_file`, `persistence true`, `max_connections 100`, `message_size_limit 65536`, stderr logging). `mosquitto/config/password.txt` is gitignored.
+  - **ACL Isolation (`mosquitto/config/acl`):** `backend` has `readwrite salinity-shield/devices/#`; devices (`%u`) may ONLY `write` their own `telemetry`/`status`/`ack` and `read` their own `command`.
+  - **Topics (QoS 1, MQTT v5):**
+    | Topic | Direction | Publisher | Subscriber | QoS | Purpose |
+    |---|---|---|---|---:|---|
+    | `salinity-shield/devices/{deviceId}/telemetry` | Device → Backend | Edge device | Backend (`mqttAdapter.js`) | `1` | Soil/GW EC, TDS, pH, moisture, water level |
+    | `salinity-shield/devices/{deviceId}/command` | Backend → Device | Backend (`publishActuatorCommand`) | Edge device | `1` | HMAC-SHA256 signed command + MQTT 5 `messageExpiryInterval: 120` |
+    | `salinity-shield/devices/{deviceId}/ack` | Device → Backend | Edge device | Backend (`mqttAdapter.js`) | `1` | Updates `ActionExecution.confirmedAt` & `Actuator.state` |
+  - **Verified Live Results (`server/src/tests/mqttIntegration.test.mjs`):** **`22 passed, 0 failed, 0 skipped`** (`MQTT-001`–`MQTT-022`: broker startup, MQTT v5 auth, invalid/anonymous rejection reason `135`, QoS 1 publish/PUBACK/subscribe/PostgreSQL persistence, malformed JSON rejection, invalid/out-of-range flagged `INVALID`, ACL cross-device command/spoof isolation, duplicate `messageId` deduplication, HMAC command + ack round-trip, 120s TTL expiry rejection, invalid HMAC/tamper rejection, cross-device replay rejection, broker shutdown/restart/reconnect/subscription restoration, graceful shutdown).
+  - **Data Flow:**
+    ```mermaid
+    flowchart LR
+      ESP["ESP32 / Simulated Device"] -->|"MQTT v5 QoS 1 /telemetry"| MQ["Eclipse Mosquitto 2.1.4 (auth + ACL)"]
+      MQ --> Adapter["mqttAdapter.js (deviceId + API key check)"]
+      Adapter --> Pipeline["iotService.js -> readingPipeline.js"]
+      Pipeline --> DB["PostgreSQL 16 (SalinityReading)"]
+      Pipeline --> Risk["Risk Engine / AI Agents / Alerts"]
+      Risk --> Cmd["publishActuatorCommand (HMAC-SHA256 + TTL 120s)"]
+      Cmd -->|"MQTT v5 /command (QoS 1)"| MQ
+      MQ -->|"ACL-isolated delivery"| ESP
+      ESP -->|"MQTT /ack"| MQ
+    ```
+  - **Env vars (`server/src/config/env.js`):** `MQTT_ENABLED`, `MQTT_BROKER_URL`, `MQTT_USERNAME`, `MQTT_PASSWORD`, `MQTT_TOPIC_PREFIX`, `MQTT_CLIENT_ID`, `MQTT_KEEPALIVE`, `MQTT_RECONNECT_PERIOD`, `MQTT_CONNECT_TIMEOUT`, `MQTT_TLS_ENABLED`, `MQTT_PROTOCOL_VERSION` (default `5`), `MQTT_COMMAND_SECRET`.
+- **Firmware (`firmware/esp32_salinity_node/esp32_salinity_node.ino`):** `TEMPLATE - NOT HIL TESTED`. Includes 12-slot offline ring buffer, `esp_task_wdt.h` hardware watchdog (IDF 4.x/5.x guarded), `MAX_PUMP_ON_SECONDS = 1800` firmware cutoff, and `firmware/HARDWARE_SAFETY.md` physical relay interlock checklist.
+- **Physical Status & Production Requirements:** **NOT physically connected, NOT HIL-tested, NOT field-tested, and NOT TLS-configured locally** (production requires TLS certificates / `mqtts://`, unique per-device credentials, and rotated `MQTT_COMMAND_SECRET`).
 
 ## 12.1 External Services & Integrations Reference
 
@@ -550,7 +574,7 @@ flowchart LR
 | **Tide Provider** | Optional tidal surge surge-check | `TIDE_API_URL`, `TIDE_API_KEY` | `NullTideProvider` (`available: false`, tidal `PREEMPT` disabled) |
 | **Sentinel-2 WMS** | Optional satellite NDSI/NDVI layer | `VITE_SENTINEL_WMS_URL` | `SIMULATED` offline overlay |
 | **OpenStreetMap / Leaflet** | Coastal risk map tiles | None | Client-side tile rendering |
-| **Mosquitto MQTT** | IoT telemetry & HMAC commands | `MQTT_ENABLED`, `MQTT_BROKER_URL`, `MQTT_COMMAND_SECRET` | Software adapter implemented (`mqttIntegration.test.mjs` `SKIPPED` offline) |
+| **Mosquitto MQTT** | IoT telemetry & HMAC commands | `MQTT_ENABLED`, `MQTT_BROKER_URL`, `MQTT_USERNAME`, `MQTT_PASSWORD`, `MQTT_COMMAND_SECRET`, `MQTT_PROTOCOL_VERSION` | **`22/22` real Mosquitto `2.1.4` tests PASSED** (`docs/results/mqtt-integration-2026-12-22.txt`; no local TLS) |
 | **ChirpStack LoRaWAN** | Uplink webhook (`fCnt` replay guard) | `LORAWAN_WEBHOOK_SECRET`, `LORAWAN_ALLOW_UNAUTHENTICATED` | DB-backed replay protection verified |
 | **Twilio SMS / WhatsApp** | Alert notifications | `NOTIFICATION_PROVIDER`, `TWILIO_*` | `MockNotificationProvider` tested; live DLT/credentials pending |
 | **Tesseract.js** | Soil Health Card OCR | `TESSERACT_LANGS` | Editable UI present; real Gujarat card eval pending |
@@ -593,7 +617,7 @@ flowchart LR
   - `node server/src/tests/aiProviderTest.mjs`: `PASS` with live Ollama `qwen2.5:3b` (`437 ms` response, `49 ms` health latency; `docs/results/ollama-d2-2026-12-22.txt`).
   - `node server/src/tests/domainClassifier.eval.mjs`: `30/30` domain classification passed (**classifier accuracy only, NOT language generation quality**).
   - `node server/src/tests/langEval.mjs`: `PASS` with live Ollama `qwen2.5:3b` (`30/30` chat script checks EN/HI/GU, `fallbackRate: 0`; structured `FarmerAlertAgent` JSON check: `gu` fell back, `validFields: false` on EN/HI/GU; `docs/results/langEval-qwen2.5-3b-2026-12-22.json`). `qwen2.5:7b` skipped (`4.7 GB` free RAM < `10 GB`).
-  - `server/src/tests/mqttIntegration.test.mjs`: skips gracefully when MQTT broker is unreachable (`mosquitto`/`docker` not installed locally).
+  - `server/src/tests/mqttIntegration.test.mjs`: **`PASS` (`22/22` live against Eclipse Mosquitto `2.1.4`, `docs/results/mqtt-integration-2026-12-22.txt`)**; skips gracefully if Mosquitto binary is unavailable.
   - `client/e2e/smoke.spec.mjs`: **`PASS` (`4/4` in `5.8s`)** via Playwright `1.66.1` Chromium (`docs/results/playwright-2026-12-22.txt`; fixed `E2E-A01` consent checkbox & `E2E-A02` `exact: true` locator).
 - **Load Test (`k6 v2.4.0` — `perf/k6-readings.js`, single local machine):** **`PASS` (`150/150` checks `100%`, `9.86 req/s`, `avg=6.63ms`, `p95=16.79ms`, `0.00%` error rate; `5` VUs, `15s`)** — *not production sizing* (`docs/PERFORMANCE.md`, `docs/results/k6-2026-12-22.txt`).
 - **Encrypted Backup & Restore Verification (`2026-12-22`):** `backup-db.mjs` (`AES-256-GCM`) → `restore-db.mjs` into separate temp DB passed with **`26/26` tables and `0` row-count differences** (temp DB dropped & throwaway dump deleted).
@@ -798,7 +822,7 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 - `aiProviderTest.mjs` (live Ollama `qwen2.5:3b`): **`PASS` (`437 ms` response, `49 ms` health latency)**.
 - Playwright (`client/e2e/smoke.spec.mjs`, Chromium `1.66.1`): **`PASS` (`4/4` in `5.8s`; `docs/results/playwright-2026-12-22.txt`)**.
 - `k6 v2.4.0` (`perf/k6-readings.js`, 5 VUs / 15s, single local machine): **`PASS` (`150/150` checks `100%`, `9.86 req/s`, `p95=16.79ms`, `0.00%` error rate; `docs/results/k6-2026-12-22.txt`)**.
-- `mqttIntegration.test.mjs`: `SKIPPED` (MQTT broker unreachable at `mqtt://localhost:1883`; `mosquitto`/`docker` not installed locally).
+- `mqttIntegration.test.mjs`: **`PASS` (`22/22` live against Eclipse Mosquitto `2.1.4`; `docs/results/mqtt-integration-2026-12-22.txt`)**.
 - `docker compose config`: `NOT RUN` (`docker` not installed locally).
 - `arduino-cli` (`v1.6.1`, `esp32:esp32@4.0.0`): **`PASS` (`COMPILE_EXIT=0` after `FW-A01` fix — flash `1095289 B` `83%`, RAM `52160 B` `15%`; `docs/results/firmware-compile-2026-12-22.txt`)**. *Label stays `TEMPLATE — NOT HIL TESTED`.*
 

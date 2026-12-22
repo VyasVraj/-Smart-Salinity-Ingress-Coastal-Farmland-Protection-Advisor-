@@ -34,6 +34,12 @@ export const config = {
     username: process.env.MQTT_USERNAME || '',
     password: process.env.MQTT_PASSWORD || '',
     topicPrefix: process.env.MQTT_TOPIC_PREFIX || 'salinity-shield/devices',
+    clientId: process.env.MQTT_CLIENT_ID || `salinity-shield-backend-${process.pid}`,
+    keepalive: parseInt(process.env.MQTT_KEEPALIVE || '30', 10),
+    reconnectPeriod: parseInt(process.env.MQTT_RECONNECT_PERIOD || '5000', 10),
+    connectTimeout: parseInt(process.env.MQTT_CONNECT_TIMEOUT || '10000', 10),
+    tlsEnabled: process.env.MQTT_TLS_ENABLED === 'true',
+    protocolVersion: parseInt(process.env.MQTT_PROTOCOL_VERSION || '5', 10),
   },
 
   database: {
