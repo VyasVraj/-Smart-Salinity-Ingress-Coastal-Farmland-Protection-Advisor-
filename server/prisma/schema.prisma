@@ -489,9 +489,11 @@ model MlModelArtifact {
   name        String
   version     String
   status      String   @default("CANDIDATE_NOT_DEPLOYED")
-  labelSource String
-  circular    Boolean  @default(false)
-  metrics     Json     @default("{}")
+  labelSource      String
+  circular         Boolean  @default(false)
+  trainingDataHash String?
+  realSampleCount  Int?     @default(0)
+  metrics          Json     @default("{}")
   artifact    Json     @default("{}")
   trainedAt   DateTime @default(now())
   createdAt   DateTime @default(now())

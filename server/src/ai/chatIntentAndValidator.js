@@ -214,10 +214,49 @@ const RELEVANCE_KEYWORDS = {
 }
 
 /**
- * Validates LLM chat response for degeneration, truncation, script fidelity,
- * Gujarati perspective (avoiding first-person `મારો`/`આપણને` mirroring), and intent relevance.
+ * Deterministic Truth Principle Guardrail:
+ * Blocks LLM responses that emit raw actuator commands, invented INR amounts,
+ * or risk scores / yield-loss percentages that contradict or fabricate verified engine outputs.
  */
-export function validateChatResponse({ answer, language = 'en', intent = 'GENERAL_FARM_QUERY', doneReason = null }) {
+export function checkDeterministicTruthViolation(text, verifiedContext = null) {
+  const violations = []
+  const s = String(text || '')
+
+  if (/\b(PUMP_ON|PUMP_OFF|VALVE_OPEN|VALVE_CLOSE|FLUSH_START|SOLENOID_ON|SOLENOID_OFF|ACTUATOR_TRIGGER)\b/.test(s)) {
+    violations.push('RAW_ACTUATOR_COMMAND')
+  }
+  if (/(?:₹|\bINR\b|\bRs\.?)\s*\d[\d,]*(?:\.\d+)?/i.test(s)) {
+    violations.push('FABRICATED_INR_AMOUNT')
+  }
+
+  if (verifiedContext !== null && verifiedContext !== undefined) {
+    const scoreMatch = s.match(/(?:risk\s*score|જોખમ\s*સ્કોર|जोखिम\s*स्कोर)\s*(?:is|છે|है|:|=)?\s*(\d{1,3})\s*(?:\/\s*100|%)/i)
+    if (scoreMatch) {
+      const claimed = Number(scoreMatch[1])
+      const actual = verifiedContext.latestRisk?.riskScore
+      if (actual == null || Math.abs(claimed - Number(actual)) > 1) {
+        violations.push(`FABRICATED_RISK_SCORE(${claimed})`)
+      }
+    }
+    const yieldMatch = s.match(/(?:yield\s*loss|ઉત્પાદન\s*નુકસાન|उपज\s*नुकसान)\s*(?:is|છે|है|:|=|~)?\s*(\d{1,3}(?:\.\d+)?)\s*%/i)
+    if (yieldMatch) {
+      const claimed = Number(yieldMatch[1])
+      const actual = verifiedContext.yieldLoss?.estimatedYieldLossPercent
+      if (actual == null || Math.abs(claimed - Number(actual)) > 0.5) {
+        violations.push(`FABRICATED_YIELD_LOSS(${claimed}%)`)
+      }
+    }
+  }
+
+  return { ok: violations.length === 0, violations }
+}
+
+/**
+ * Validates LLM chat response for degeneration, truncation, script fidelity,
+ * Gujarati perspective (avoiding first-person `મારો`/`આપણને` mirroring), intent relevance,
+ * and Deterministic Truth Principle compliance.
+ */
+export function validateChatResponse({ answer, language = 'en', intent = 'GENERAL_FARM_QUERY', doneReason = null, verifiedContext = null }) {
   const failureReasons = []
   const text = String(answer || '').trim()
 
@@ -347,6 +386,12 @@ export function validateChatResponse({ answer, language = 'en', intent = 'GENERA
   if (relPatterns && !relPatterns.some(p => p.test(text))) {
     isRelevant = false
     failureReasons.push(`OFF_TOPIC_FOR_INTENT(${intent})`)
+  }
+
+  // 8. Deterministic Truth Principle guardrail
+  const truthCheck = checkDeterministicTruthViolation(text, verifiedContext)
+  if (!truthCheck.ok) {
+    failureReasons.push(`DETERMINISTIC_TRUTH_VIOLATION:${truthCheck.violations.join('|')}`)
   }
 
   const isDegenerate = hasConsecutiveLoop || hasPhraseRepeat || lowDiversity || failureReasons.includes('EMPTY_OR_TOO_SHORT')

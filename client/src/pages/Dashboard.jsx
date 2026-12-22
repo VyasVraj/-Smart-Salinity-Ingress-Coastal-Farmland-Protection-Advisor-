@@ -219,14 +219,16 @@ function FarmHealthPanel({ farms }) {
 
       <div className="grid grid-cols-1 sm:grid-cols-[auto_1fr_140px] gap-3.5 items-center">
         {/* Health score */}
-        <div style={{ display: 'flex', alignItems: 'flex-end', gap: '0.5rem' }}>
-          <div style={{ fontSize: '1.75rem', fontWeight: 900, color: riskColor(overallLevel), lineHeight: 1, fontFamily: 'monospace' }}>
-            {healthScore}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.2rem' }}>
+            <span style={{ fontSize: '1.75rem', fontWeight: 900, color: riskColor(overallLevel), lineHeight: 1, fontFamily: 'monospace' }}>
+              {healthScore}
+            </span>
+            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', fontFamily: 'monospace' }}>
+              /100
+            </span>
           </div>
-          <div style={{ marginBottom: 2 }}>
-            <div style={{ fontSize: '0.5625rem', color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>/100</div>
-            <RiskBadge level={overallLevel} />
-          </div>
+          <RiskBadge level={overallLevel} />
         </div>
 
         {/* Distribution bar */}

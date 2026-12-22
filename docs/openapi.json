@@ -32,6 +32,7 @@
           "Auth"
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -44,7 +45,8 @@
                   },
                   "email": {
                     "type": "string",
-                    "format": "email"
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
                   },
                   "password": {
                     "type": "string",
@@ -52,13 +54,13 @@
                     "maxLength": 128
                   },
                   "preferredLanguage": {
+                    "default": "en",
                     "type": "string",
                     "enum": [
                       "en",
                       "hi",
                       "gu"
-                    ],
-                    "default": "en"
+                    ]
                   },
                   "consent": {
                     "type": "boolean",
@@ -67,22 +69,23 @@
                     ]
                   },
                   "consentVersion": {
+                    "default": "2026-12-20-draft",
                     "type": "string",
-                    "maxLength": 40,
-                    "default": "2026-12-20-draft"
+                    "maxLength": 40
                   }
                 },
                 "required": [
                   "name",
                   "email",
                   "password",
-                  "consent"
+                  "preferredLanguage",
+                  "consent",
+                  "consentVersion"
                 ],
                 "additionalProperties": false
               }
             }
-          },
-          "required": true
+          }
         },
         "security": [
           {
@@ -105,6 +108,7 @@
           "Auth"
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -112,7 +116,8 @@
                 "properties": {
                   "email": {
                     "type": "string",
-                    "format": "email"
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
                   },
                   "password": {
                     "type": "string",
@@ -126,8 +131,7 @@
                 "additionalProperties": false
               }
             }
-          },
-          "required": true
+          }
         },
         "security": [
           {
@@ -326,6 +330,7 @@
           "Farms & Alerts"
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -399,8 +404,7 @@
                 "additionalProperties": false
               }
             }
-          },
-          "required": true
+          }
         },
         "security": [
           {
@@ -709,6 +713,7 @@
           "Readings"
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -754,13 +759,13 @@
                     "maximum": 50
                   },
                   "source": {
+                    "default": "MANUAL",
                     "type": "string",
                     "enum": [
                       "MANUAL",
                       "SENSOR",
                       "SIMULATOR"
-                    ],
-                    "default": "MANUAL"
+                    ]
                   },
                   "qualityStatus": {
                     "type": "string",
@@ -808,13 +813,13 @@
                   "tds",
                   "soilPH",
                   "moisture",
-                  "waterLevel"
+                  "waterLevel",
+                  "source"
                 ],
                 "additionalProperties": false
               }
             }
-          },
-          "required": true
+          }
         },
         "security": [
           {
@@ -895,6 +900,7 @@
           "AI Chat"
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -910,24 +916,24 @@
                     "maxLength": 1000
                   },
                   "language": {
+                    "default": "en",
                     "type": "string",
                     "enum": [
                       "en",
                       "hi",
                       "gu"
-                    ],
-                    "default": "en"
+                    ]
                   }
                 },
                 "required": [
                   "farmId",
-                  "question"
+                  "question",
+                  "language"
                 ],
                 "additionalProperties": false
               }
             }
-          },
-          "required": true
+          }
         },
         "security": [
           {
@@ -1184,6 +1190,7 @@
           "IoT"
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -1205,10 +1212,10 @@
                     "maxLength": 100
                   },
                   "sensorType": {
+                    "default": "SOIL_GW_EC_TDS",
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 60,
-                    "default": "SOIL_GW_EC_TDS"
+                    "maxLength": 60
                   },
                   "calibrationMeta": {
                     "type": "string",
@@ -1218,13 +1225,13 @@
                 "required": [
                   "deviceId",
                   "farmId",
-                  "name"
+                  "name",
+                  "sensorType"
                 ],
                 "additionalProperties": false
               }
             }
-          },
-          "required": true
+          }
         },
         "security": [
           {
@@ -1482,6 +1489,7 @@
           "IoT"
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -1511,22 +1519,22 @@
                     "maximum": 50000
                   },
                   "soilPH": {
+                    "default": 7,
                     "type": "number",
                     "minimum": 3,
-                    "maximum": 11,
-                    "default": 7
+                    "maximum": 11
                   },
                   "moisture": {
+                    "default": 40,
                     "type": "number",
                     "minimum": 0,
-                    "maximum": 100,
-                    "default": 40
+                    "maximum": 100
                   },
                   "waterLevel": {
+                    "default": 5,
                     "type": "number",
                     "minimum": 0,
-                    "maximum": 50,
-                    "default": 5
+                    "maximum": 50
                   },
                   "batteryLevel": {
                     "type": "number",
@@ -1543,13 +1551,15 @@
                   "deviceId",
                   "soilEC",
                   "groundwaterEC",
-                  "tds"
+                  "tds",
+                  "soilPH",
+                  "moisture",
+                  "waterLevel"
                 ],
                 "additionalProperties": false
               }
             }
-          },
-          "required": true
+          }
         },
         "security": [
           {
@@ -2315,6 +2325,26 @@
       }
     },
     "/api/validation": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/validation/export": {
       "get": {
         "tags": [
           "System"

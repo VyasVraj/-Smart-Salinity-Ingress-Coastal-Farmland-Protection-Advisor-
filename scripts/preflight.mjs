@@ -94,6 +94,43 @@ const jwtEval = evaluateJwtSecret(jwtToCheck, effectiveNodeEnv)
 console.log(`[${jwtEval.status}] ${jwtEval.detail} (NODE_ENV=${effectiveNodeEnv})`)
 if (jwtEval.status === 'FAIL') failed = true
 
+function isPlaceholderVal(val) {
+  const lower = String(val || '').trim().toLowerCase()
+  return KNOWN_PLACEHOLDERS.some(p => lower.includes(p.toLowerCase())) || lower.includes('your-secret-here')
+}
+
+if (effectiveNodeEnv === 'production') {
+  const mqttCmdSecret = process.env.MQTT_COMMAND_SECRET || ''
+  if (!mqttCmdSecret || isPlaceholderVal(mqttCmdSecret)) {
+    console.log('[FAIL] MQTT_COMMAND_SECRET is missing or placeholder in production')
+    failed = true
+  } else {
+    console.log(`[PASS] MQTT_COMMAND_SECRET configured (length=${mqttCmdSecret.length})`)
+  }
+
+  if (process.env.MQTT_ENABLED === 'true' && process.env.MQTT_TLS_ENABLED !== 'true') {
+    console.log('[FAIL] MQTT_TLS_ENABLED=true is required when MQTT_ENABLED=true in production')
+    failed = true
+  }
+
+  if ((process.env.AI_PROVIDER || 'ollama') === 'ollama' && !process.env.OLLAMA_BASE_URL) {
+    console.log('[FAIL] OLLAMA_BASE_URL must be set in production when AI_PROVIDER=ollama')
+    failed = true
+  }
+}
+
+if ((process.env.NOTIFICATION_PROVIDER || 'mock').toLowerCase() === 'twilio') {
+  for (const key of ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM_NUMBER']) {
+    const val = process.env[key] || ''
+    if (!val || isPlaceholderVal(val)) {
+      console.log(`[FAIL] ${key} is missing or placeholder while NOTIFICATION_PROVIDER=twilio`)
+      failed = true
+    } else {
+      console.log(`[PASS] ${key} configured`)
+    }
+  }
+}
+
 try {
   execFileSync(process.execPath, [path.join(root, 'scripts/check-doc-counts.mjs')], { stdio: 'pipe' })
   console.log('[PASS] scripts/check-doc-counts.mjs')

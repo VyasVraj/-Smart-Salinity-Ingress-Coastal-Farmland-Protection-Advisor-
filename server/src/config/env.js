@@ -39,7 +39,17 @@ export const config = {
     reconnectPeriod: parseInt(process.env.MQTT_RECONNECT_PERIOD || '5000', 10),
     connectTimeout: parseInt(process.env.MQTT_CONNECT_TIMEOUT || '10000', 10),
     tlsEnabled: process.env.MQTT_TLS_ENABLED === 'true',
+    caCertPath: process.env.MQTT_CA_CERT_PATH || '',
+    clientCertPath: process.env.MQTT_CLIENT_CERT_PATH || '',
+    clientKeyPath: process.env.MQTT_CLIENT_KEY_PATH || '',
     protocolVersion: parseInt(process.env.MQTT_PROTOCOL_VERSION || '5', 10),
+  },
+
+  notifications: {
+    provider: (process.env.NOTIFICATION_PROVIDER || 'mock').toLowerCase().trim(),
+    twilioAccountSid: process.env.TWILIO_ACCOUNT_SID || '',
+    twilioAuthToken: process.env.TWILIO_AUTH_TOKEN || '',
+    twilioFromNumber: process.env.TWILIO_FROM_NUMBER || '',
   },
 
   database: {

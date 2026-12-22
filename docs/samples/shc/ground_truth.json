@@ -1,0 +1,52 @@
+[
+  {
+    "file": "shc_sample_1.png",
+    "expected": {
+      "soilPH": 7.8,
+      "soilEC": 4.5,
+      "nitrogen": 210,
+      "phosphorus": 18,
+      "potassium": 195
+    }
+  },
+  {
+    "file": "shc_sample_2.png",
+    "expected": {
+      "soilPH": 8.6,
+      "soilEC": 6.2,
+      "nitrogen": 175,
+      "phosphorus": 14,
+      "potassium": 220
+    }
+  },
+  {
+    "file": "shc_sample_3.png",
+    "expected": {
+      "soilPH": 7.2,
+      "soilEC": 1.6,
+      "nitrogen": 260,
+      "phosphorus": 24,
+      "potassium": 245
+    }
+  },
+  {
+    "file": "shc_sample_4.png",
+    "expected": {
+      "soilPH": 8.1,
+      "soilEC": 5.4,
+      "nitrogen": 190,
+      "phosphorus": 16,
+      "potassium": 205
+    }
+  },
+  {
+    "file": "shc_sample_5.png",
+    "expected": {
+      "soilPH": 7.5,
+      "soilEC": 3.1,
+      "nitrogen": 235,
+      "phosphorus": 21,
+      "potassium": 230
+    }
+  }
+]

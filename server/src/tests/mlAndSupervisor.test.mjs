@@ -8,6 +8,7 @@ import {
   buildFutureRiskLabels,
   preprocessDataset,
   trainBaselineModels,
+  assertModelDeployable,
   predictWithModel,
   evaluateRegression,
   evaluateClassification,
@@ -156,6 +157,28 @@ test('ML Honesty: circular RISK_ENGINE labels blocked by default, flagged evalua
   assertEqual(def.trained, true)
   assertEqual(def.labelSource, 'FUTURE_OUTCOME')
   assertEqual(def.circular, false)
+})
+
+test('ML Deployment Guardrail: blocks circular & synthetic-only artifacts; allows real SENSOR/LAB artifact with hash', () => {
+  const base = Date.parse('2026-12-01T00:00:00Z')
+  const syntheticOnly = Array.from({ length: 6 }, (_, i) => ({
+    timestamp: new Date(base + i * 86400000).toISOString(),
+    soilEC: 2 + i * 0.4,
+    groundwaterEC: 1 + i * 0.2,
+    tds: 900 + i * 100,
+    source: 'SIMULATOR',
+  }))
+  const synRes = trainBaselineModels(syntheticOnly)
+  assertEqual(synRes.artifact.realSampleCount, 0)
+  assert(typeof synRes.artifact.trainingDataHash === 'string' && synRes.artifact.trainingDataHash.length === 64)
+  let threw = false
+  try { assertModelDeployable(synRes.artifact) } catch { threw = true }
+  assert(threw, 'Synthetic-only artifact must not be deployable')
+
+  const realRows = syntheticOnly.map(r => ({ ...r, source: 'SENSOR' }))
+  const realRes = trainBaselineModels(realRows)
+  assertEqual(realRes.artifact.realSampleCount, 6)
+  assertModelDeployable(realRes.artifact)
 })
 
 console.log(`\n📊 ML & Supervisor Results: ${passed} passed, ${failed} failed`)

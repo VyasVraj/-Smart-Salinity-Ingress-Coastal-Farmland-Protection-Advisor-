@@ -7,6 +7,7 @@
  */
 
 import crypto from 'node:crypto'
+import fs from 'node:fs'
 import prisma from '../db/client.js'
 import { config } from '../config/env.js'
 import { ingestDeviceTelemetry } from './iotService.js'
@@ -154,7 +155,21 @@ export async function startMqttAdapter(io, overrides = {}) {
     return null
   }
 
-  const brokerUrl = overrides.brokerUrl || config.mqtt.brokerUrl
+  const tlsEnabled = overrides.tlsEnabled ?? config.mqtt.tlsEnabled
+  let brokerUrl = overrides.brokerUrl || config.mqtt.brokerUrl
+  if (tlsEnabled && brokerUrl.startsWith('mqtt://')) {
+    brokerUrl = `mqtts://${brokerUrl.slice('mqtt://'.length)}`
+  }
+  const caCertPath = overrides.caCertPath ?? config.mqtt.caCertPath
+  const clientCertPath = overrides.clientCertPath ?? config.mqtt.clientCertPath
+  const clientKeyPath = overrides.clientKeyPath ?? config.mqtt.clientKeyPath
+  const tlsOpts = {}
+  if (tlsEnabled || brokerUrl.startsWith('mqtts://')) {
+    if (caCertPath && fs.existsSync(caCertPath)) tlsOpts.ca = fs.readFileSync(caCertPath)
+    if (clientCertPath && fs.existsSync(clientCertPath)) tlsOpts.cert = fs.readFileSync(clientCertPath)
+    if (clientKeyPath && fs.existsSync(clientKeyPath)) tlsOpts.key = fs.readFileSync(clientKeyPath)
+  }
+
   const topicPrefix = overrides.topicPrefix || config.mqtt.topicPrefix
   const connectFn = mqttMod.default?.connect || mqttMod.connect
   const client = connectFn(brokerUrl, {
@@ -167,6 +182,7 @@ export async function startMqttAdapter(io, overrides = {}) {
     protocolVersion: overrides.protocolVersion ?? config.mqtt.protocolVersion,
     clean: true,
     rejectUnauthorized: process.env.NODE_ENV === 'production',
+    ...tlsOpts,
   })
 
   const topicFilter = `${topicPrefix}/+/telemetry`

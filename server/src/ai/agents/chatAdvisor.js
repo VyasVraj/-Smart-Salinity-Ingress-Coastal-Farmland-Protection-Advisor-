@@ -49,17 +49,22 @@ async function getInstalledOllamaModels() {
 }
 
 async function resolveChatModelForLanguage(lang) {
-  if (aiConfig.provider !== 'ollama') return undefined
-  if (lang === 'gu') {
-    const preferred = process.env.OLLAMA_GUJARATI_MODEL || 'qwen2.5:7b'
-    if (preferred !== aiConfig.ollama.model) {
-      const installed = await getInstalledOllamaModels()
-      if (installed.some(m => m === preferred || m.startsWith(`${preferred}:`))) {
-        return preferred
-      }
+  if (aiConfig.provider !== 'ollama') return { model: undefined, indicFallbackOnly: false }
+  if (lang === 'gu' || lang === 'hi') {
+    const preferred = process.env.OLLAMA_INDIC_MODEL || process.env.OLLAMA_GUJARATI_MODEL || 'qwen2.5:7b'
+    if (aiConfig.ollama.model === preferred || aiConfig.ollama.model.startsWith(`${preferred}:`)) {
+      return { model: preferred, indicFallbackOnly: false }
+    }
+    const installed = await getInstalledOllamaModels()
+    if (installed.some(m => m === preferred || m.startsWith(`${preferred}:`))) {
+      return { model: preferred, indicFallbackOnly: false }
+    }
+    if (installed.length > 0) {
+      console.warn(`[ChatAdvisor] Preferred ${lang} model "${preferred}" is not available in Ollama; using enhanced deterministic fallback.`)
+      return { model: undefined, indicFallbackOnly: true }
     }
   }
-  return undefined
+  return { model: undefined, indicFallbackOnly: false }
 }
 
 function getPerspectiveRules(lang) {
@@ -174,7 +179,25 @@ ${ctx.advisorySummary ? `RECENT ADVISORIES:\n${ctx.advisorySummary}` : ''}`
     .slice(-6)
     .map(m => ({ role: m.role, content: m.content.trim().slice(0, 800) }))
 
-  const targetModel = await resolveChatModelForLanguage(lang)
+  const { model: targetModel, indicFallbackOnly } = await resolveChatModelForLanguage(lang)
+  if (indicFallbackOnly) {
+    const fallbackAnswer = buildDeterministicChatFallback({ lang, intent, ctx })
+    return {
+      answer: fallbackAnswer,
+      isDemo: true,
+      isFallback: true,
+      fallbackReason: `INDIC_7B_UNAVAILABLE(${lang})`,
+      provider: 'ollama',
+      model: aiConfig.ollama.model,
+      classification: classification.category,
+      topic: classification.topic,
+      intent,
+      validation: { isValid: false, failureReasons: [`INDIC_7B_UNAVAILABLE(${lang})`] },
+      latencyMs: 0,
+      sources,
+    }
+  }
+
   const numPredict = lang === 'gu' || lang === 'hi' ? 650 : 500
   const messages = [
     { role: 'system', content: systemPrompt },
@@ -194,7 +217,7 @@ ${ctx.advisorySummary ? `RECENT ADVISORIES:\n${ctx.advisorySummary}` : ''}`
   })
 
   let validation = result.success
-    ? validateChatResponse({ answer: result.text, language: lang, intent, doneReason: result.doneReason })
+    ? validateChatResponse({ answer: result.text, language: lang, intent, doneReason: result.doneReason, verifiedContext: ctx })
     : { isValid: false, failureReasons: [result.errorType || 'PROVIDER_UNAVAILABLE'] }
 
   // Bounded 1x regeneration if LLM succeeded but produced degenerate/off-topic/invalid output
@@ -219,7 +242,7 @@ ${ctx.advisorySummary ? `RECENT ADVISORIES:\n${ctx.advisorySummary}` : ''}`
       },
     })
     if (retry.success) {
-      const retryVal = validateChatResponse({ answer: retry.text, language: lang, intent, doneReason: retry.doneReason })
+      const retryVal = validateChatResponse({ answer: retry.text, language: lang, intent, doneReason: retry.doneReason, verifiedContext: ctx })
       if (retryVal.isValid) {
         result = retry
         validation = retryVal

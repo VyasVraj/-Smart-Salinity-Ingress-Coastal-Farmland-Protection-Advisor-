@@ -161,6 +161,35 @@ export async function v2Routes(fastify) {
     return { items }
   })
 
+  // GET /api/validation/export?format=csv|json
+  fastify.get('/api/validation/export', { preHandler: authenticate() }, async (req, reply) => {
+    const format = String(req.query?.format || 'json').toLowerCase()
+    const items = await prisma.standardsValidation.findMany({ orderBy: { createdAt: 'asc' } })
+    if (format === 'csv') {
+      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
+      const header = ['id', 'standardKey', 'parameter', 'status', 'reviewerName', 'reviewerOrg', 'notes', 'reviewedAt'].join(',')
+      const rows = items.map(it => [
+        esc(it.id),
+        esc(it.standardKey),
+        esc(it.parameter),
+        esc(it.status),
+        esc(it.reviewerName),
+        esc(it.reviewerOrg),
+        esc(it.notes),
+        esc(it.reviewedAt ? it.reviewedAt.toISOString() : ''),
+      ].join(','))
+      reply.header('Content-Type', 'text/csv; charset=utf-8')
+      reply.header('Content-Disposition', 'attachment; filename="agronomist-validation-packet.csv"')
+      return reply.send([header, ...rows].join('\n'))
+    }
+    return {
+      exportedAt: new Date().toISOString(),
+      total: items.length,
+      pending: items.filter(i => i.status === 'PENDING').length,
+      items,
+    }
+  })
+
   // PUT /api/validation/:id (AGRONOMIST or ADMIN)
   fastify.put('/api/validation/:id', { preHandler: [authenticate(), requireRole('AGRONOMIST', 'ADMIN')] }, async (req, reply) => {
     const parsed = validationUpdateSchema.safeParse(req.body || {})

@@ -14,6 +14,8 @@
  * remain CANDIDATE_NOT_DEPLOYED until validated on real labeled field datasets.
  */
 
+import crypto from 'node:crypto'
+
 const modelRegistryStore = new Map()
 const inferenceAuditLog = []
 
@@ -163,13 +165,14 @@ export function trainBaselineModels(trainRows = [], {
   allowCircularRiskEngineLabels = false,
   horizonDays = 7,
 } = {}) {
-  if (labelSource === 'RISK_ENGINE' && !allowCircularRiskEngineLabels) {
+  const allowSynthetic = allowCircularRiskEngineLabels || process.env.ALLOW_SYNTHETIC_TRAINING === 'true'
+  if (labelSource === 'RISK_ENGINE' && !allowSynthetic) {
     return {
       trained: false,
       labelSource: 'RISK_ENGINE',
       circular: true,
       evaluationValid: false,
-      reason: 'Labels were derived from the deterministic engine; circular training requires allowCircularRiskEngineLabels: true.',
+      reason: 'Labels were derived from the deterministic engine; circular training requires allowCircularRiskEngineLabels: true or ALLOW_SYNTHETIC_TRAINING=true.',
     }
   }
   if (trainRows.length < 4) {
@@ -218,6 +221,9 @@ export function trainBaselineModels(trainRows = [], {
   const highCut = Math.max(4.0, sortedSoil[Math.floor(sortedSoil.length * 0.65)] || 4.0)
   const critCut = Math.max(8.0, sortedSoil[Math.floor(sortedSoil.length * 0.85)] || 8.0)
 
+  const trainingDataHash = crypto.createHash('sha256').update(JSON.stringify(trainRows)).digest('hex')
+  const realSampleCount = trainRows.filter(r => r.source === 'SENSOR' || r.source === 'LAB').length
+
   const artifact = {
     modelId: `salinity-baseline-${modelVersion}`,
     modelVersion,
@@ -225,6 +231,8 @@ export function trainBaselineModels(trainRows = [], {
     algorithm: 'OLS_NEXT_STEP_REGRESSOR + QUANTILE_RISK_CLASSIFIER',
     trainedAt: new Date().toISOString(),
     trainingRowsCount: trainRows.length,
+    trainingDataHash,
+    realSampleCount,
     activationStatus: 'CANDIDATE_NOT_DEPLOYED',
     labelSource,
     circular: isCircular,
@@ -344,19 +352,41 @@ export function getInferenceAuditLog() {
 }
 
 /**
+ * Guardrail: prevents deploying any ML artifact trained on circular/synthetic-only data
+ * or without a recorded dataset hash and real field/lab samples.
+ */
+export function assertModelDeployable(artifact) {
+  if (!artifact || artifact.circular || artifact.labelSource === 'RISK_ENGINE') {
+    throw new Error('Cannot deploy circular/RISK_ENGINE-labeled model artifact.')
+  }
+  if (!artifact.trainingDataHash) {
+    throw new Error('Cannot deploy model artifact without trainingDataHash.')
+  }
+  if (!(artifact.realSampleCount > 0)) {
+    throw new Error('Cannot deploy synthetic-only model artifact (realSampleCount must be > 0).')
+  }
+}
+
+/**
  * Persist a model artifact to PostgreSQL (MlModelArtifact).
  * Falls back gracefully when called in pure unit tests without a DB client.
  */
 export async function persistModelArtifact(prismaClient, artifact, metrics = {}) {
   if (!prismaClient?.mlModelArtifact || !artifact?.modelId) return null
+  const nextStatus = artifact.activationStatus || 'CANDIDATE_NOT_DEPLOYED'
+  if (nextStatus === 'DEPLOYED') {
+    assertModelDeployable(artifact)
+  }
   return prismaClient.mlModelArtifact.upsert({
     where: { modelId: artifact.modelId },
     update: {
       name: artifact.algorithm || artifact.modelId,
       version: artifact.modelVersion || '1.0.0',
-      status: artifact.activationStatus || 'CANDIDATE_NOT_DEPLOYED',
+      status: nextStatus,
       labelSource: artifact.labelSource || 'FUTURE_OUTCOME',
       circular: Boolean(artifact.circular),
+      trainingDataHash: artifact.trainingDataHash || null,
+      realSampleCount: artifact.realSampleCount ?? 0,
       metrics,
       artifact,
       trainedAt: artifact.trainedAt ? new Date(artifact.trainedAt) : new Date(),
@@ -365,9 +395,11 @@ export async function persistModelArtifact(prismaClient, artifact, metrics = {})
       modelId: artifact.modelId,
       name: artifact.algorithm || artifact.modelId,
       version: artifact.modelVersion || '1.0.0',
-      status: artifact.activationStatus || 'CANDIDATE_NOT_DEPLOYED',
+      status: nextStatus,
       labelSource: artifact.labelSource || 'FUTURE_OUTCOME',
       circular: Boolean(artifact.circular),
+      trainingDataHash: artifact.trainingDataHash || null,
+      realSampleCount: artifact.realSampleCount ?? 0,
       metrics,
       artifact,
       trainedAt: artifact.trainedAt ? new Date(artifact.trainedAt) : new Date(),

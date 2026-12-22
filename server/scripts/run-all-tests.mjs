@@ -17,6 +17,7 @@ export const SUITES = [
   'insightService.test.mjs',
   'chatAdvisorDomain.test.mjs',
   'gujaratiChatRegression.test.mjs',
+  'ragE2E.test.mjs',
   'automation.test.mjs',
   'fullAutomation.test.mjs',
   'mlAndSupervisor.test.mjs',

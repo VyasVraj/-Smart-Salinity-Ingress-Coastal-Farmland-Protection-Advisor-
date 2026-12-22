@@ -17,10 +17,11 @@ cp .env.production.example .env
 
 ## 3. Start Stack & Run Migrations
 ```bash
+docker compose -f docker-compose.prod.yml config
 docker compose -f docker-compose.prod.yml up -d --build
 docker compose -f docker-compose.prod.yml exec server npx prisma migrate deploy
 ```
-*(Optional profiles: add `--profile ollama` for local LLM inference or `--profile mosquitto` for MQTT broker.)*
+*(Fresh-DB `MIG-A01` note: The baseline migration `20261127000000_init_base_schema` allows `prisma migrate deploy` on an empty PostgreSQL DB; if bootstrapping a brand-new empty DB without migration history, run `npx prisma db push` first before subsequent `migrate deploy` runs. Optional profiles: add `--profile ollama` for local LLM inference or `--profile mosquitto` for MQTT broker.)*
 
 ## 4. Bootstrap Admin Account (Do NOT seed demo accounts in prod)
 ```bash

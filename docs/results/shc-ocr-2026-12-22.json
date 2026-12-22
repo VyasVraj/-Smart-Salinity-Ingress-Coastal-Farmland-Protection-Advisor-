@@ -1,0 +1,166 @@
+{
+  "evaluatedAt": "2026-12-22T13:09:42.379Z",
+  "totalCards": 5,
+  "exactMatchRate": 0,
+  "perFieldAccuracy": {
+    "soilEC": 0,
+    "soilPH": 0,
+    "sar": null,
+    "rsc": null,
+    "nitrogen": 0,
+    "phosphorus": 0,
+    "potassium": 0
+  },
+  "failures": [
+    {
+      "file": "shc_sample_1.png",
+      "field": "soilEC",
+      "expected": 4.5,
+      "got": null
+    },
+    {
+      "file": "shc_sample_1.png",
+      "field": "soilPH",
+      "expected": 7.8,
+      "got": null
+    },
+    {
+      "file": "shc_sample_1.png",
+      "field": "nitrogen",
+      "expected": 210,
+      "got": null
+    },
+    {
+      "file": "shc_sample_1.png",
+      "field": "phosphorus",
+      "expected": 18,
+      "got": null
+    },
+    {
+      "file": "shc_sample_1.png",
+      "field": "potassium",
+      "expected": 195,
+      "got": null
+    },
+    {
+      "file": "shc_sample_2.png",
+      "field": "soilEC",
+      "expected": 6.2,
+      "got": null
+    },
+    {
+      "file": "shc_sample_2.png",
+      "field": "soilPH",
+      "expected": 8.6,
+      "got": null
+    },
+    {
+      "file": "shc_sample_2.png",
+      "field": "nitrogen",
+      "expected": 175,
+      "got": null
+    },
+    {
+      "file": "shc_sample_2.png",
+      "field": "phosphorus",
+      "expected": 14,
+      "got": null
+    },
+    {
+      "file": "shc_sample_2.png",
+      "field": "potassium",
+      "expected": 220,
+      "got": null
+    },
+    {
+      "file": "shc_sample_3.png",
+      "field": "soilEC",
+      "expected": 1.6,
+      "got": null
+    },
+    {
+      "file": "shc_sample_3.png",
+      "field": "soilPH",
+      "expected": 7.2,
+      "got": null
+    },
+    {
+      "file": "shc_sample_3.png",
+      "field": "nitrogen",
+      "expected": 260,
+      "got": null
+    },
+    {
+      "file": "shc_sample_3.png",
+      "field": "phosphorus",
+      "expected": 24,
+      "got": null
+    },
+    {
+      "file": "shc_sample_3.png",
+      "field": "potassium",
+      "expected": 245,
+      "got": null
+    },
+    {
+      "file": "shc_sample_4.png",
+      "field": "soilEC",
+      "expected": 5.4,
+      "got": null
+    },
+    {
+      "file": "shc_sample_4.png",
+      "field": "soilPH",
+      "expected": 8.1,
+      "got": 3.1
+    },
+    {
+      "file": "shc_sample_4.png",
+      "field": "nitrogen",
+      "expected": 190,
+      "got": null
+    },
+    {
+      "file": "shc_sample_4.png",
+      "field": "phosphorus",
+      "expected": 16,
+      "got": null
+    },
+    {
+      "file": "shc_sample_4.png",
+      "field": "potassium",
+      "expected": 205,
+      "got": null
+    },
+    {
+      "file": "shc_sample_5.png",
+      "field": "soilEC",
+      "expected": 3.1,
+      "got": null
+    },
+    {
+      "file": "shc_sample_5.png",
+      "field": "soilPH",
+      "expected": 7.5,
+      "got": null
+    },
+    {
+      "file": "shc_sample_5.png",
+      "field": "nitrogen",
+      "expected": 235,
+      "got": null
+    },
+    {
+      "file": "shc_sample_5.png",
+      "field": "phosphorus",
+      "expected": 21,
+      "got": null
+    },
+    {
+      "file": "shc_sample_5.png",
+      "field": "potassium",
+      "expected": 230,
+      "got": null
+    }
+  ]
+}

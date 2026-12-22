@@ -1,4 +1,4 @@
-import client from 'prom-client'
+import client from '@prometheus-io/client'
 import { extractTokenFromRequest, verifyTokenWithDb } from '../auth/authService.js'
 
 export const metricsRegistry = new client.Registry()

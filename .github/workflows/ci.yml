@@ -2,7 +2,7 @@ name: Salinity Shield AI CI
 
 on:
   push:
-    branches: [main, 'migration/**']
+    branches: [main, 'migration/**', 'feat/**', 'fix/**']
   pull_request:
     branches: [main]
 
@@ -50,7 +50,7 @@ jobs:
       - working-directory: client
         run: npm ci
       - working-directory: server
-        run: npx prisma migrate deploy && npx prisma generate && node prisma/seed.js
+        run: npx prisma migrate deploy && npx prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --exit-code && npx prisma generate && node prisma/seed.js
       - working-directory: server
         run: npm run test:all
 

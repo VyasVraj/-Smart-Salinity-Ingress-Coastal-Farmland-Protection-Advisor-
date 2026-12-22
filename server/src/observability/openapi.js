@@ -1,4 +1,4 @@
-import { zodToJsonSchema } from 'zod-to-json-schema'
+import { z } from 'zod'
 import {
   readingSchema,
   farmSchema,
@@ -10,13 +10,13 @@ import {
 } from '../validation/schemas.js'
 
 const BODY_SCHEMAS = {
-  'POST /api/readings': zodToJsonSchema(readingSchema, { target: 'jsonSchema7' }),
-  'POST /api/farms': zodToJsonSchema(farmSchema, { target: 'jsonSchema7' }),
-  'POST /api/chat': zodToJsonSchema(chatSchema, { target: 'jsonSchema7' }),
-  'POST /api/auth/register': zodToJsonSchema(registerSchema, { target: 'jsonSchema7' }),
-  'POST /api/auth/login': zodToJsonSchema(loginSchema, { target: 'jsonSchema7' }),
-  'POST /api/iot/devices': zodToJsonSchema(iotDeviceSchema, { target: 'jsonSchema7' }),
-  'POST /api/iot/telemetry': zodToJsonSchema(iotTelemetrySchema, { target: 'jsonSchema7' }),
+  'POST /api/readings': z.toJSONSchema(readingSchema, { target: 'draft-7' }),
+  'POST /api/farms': z.toJSONSchema(farmSchema, { target: 'draft-7' }),
+  'POST /api/chat': z.toJSONSchema(chatSchema, { target: 'draft-7' }),
+  'POST /api/auth/register': z.toJSONSchema(registerSchema, { target: 'draft-7' }),
+  'POST /api/auth/login': z.toJSONSchema(loginSchema, { target: 'draft-7' }),
+  'POST /api/iot/devices': z.toJSONSchema(iotDeviceSchema, { target: 'draft-7' }),
+  'POST /api/iot/telemetry': z.toJSONSchema(iotTelemetrySchema, { target: 'draft-7' }),
 }
 
 function inferTag(url) {

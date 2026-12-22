@@ -13,3 +13,4 @@ mosquitto/data/
 mosquitto/config/password.txt
 .DS_Store
 Thumbs.db
+*.traineddata

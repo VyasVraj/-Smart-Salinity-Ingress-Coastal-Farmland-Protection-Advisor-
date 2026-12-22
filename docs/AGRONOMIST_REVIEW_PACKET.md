@@ -23,7 +23,11 @@
 4. Confirm whether the `+10` shallow water-table (`<= 1.5 m`) and `+5` fine-texture risk-score penalties reflect coastal Gujarat extension guidance.
 5. Approve paired lab-sample collection protocol (`docs/templates/lab_samples_template.csv`, minimum 10 ECe/ECa pairs for site calibration).
 
-## 3. Recording Expert Sign-Off in the Platform
+## 3. Exporting & Recording Expert Sign-Off in the Platform
+Export the current rows in JSON or CSV:
+- `GET /api/validation/export?format=json` or `GET /api/validation/export?format=csv`
+- CLI: `node server/scripts/export-agronomist-validation.mjs [--csv] [--apply <reviewed.json>]`
+
 Authenticated `AGRONOMIST` or `ADMIN` users can record review status via:
 ```http
 PUT /api/validation/:id

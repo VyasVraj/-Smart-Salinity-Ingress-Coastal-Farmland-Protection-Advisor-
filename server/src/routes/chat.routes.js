@@ -173,6 +173,18 @@ export async function chatRoutes(fastify) {
       ],
     })
 
+    // Log audit event if Deterministic Truth guardrail blocked an invalid LLM output
+    if (result.validation?.failureReasons?.some(r => r.startsWith('DETERMINISTIC_TRUTH_VIOLATION'))) {
+      await prisma.auditLog.create({
+        data: {
+          userId,
+          farmId,
+          action: 'AI_DETERMINISTIC_TRUTH_BLOCKED',
+          detail: { language, intent: result.intent, reasons: result.validation.failureReasons },
+        },
+      }).catch(() => {})
+    }
+
     // Also store in Advisory for audit/timeline visibility
     await prisma.advisory.create({
       data: {
@@ -198,6 +210,7 @@ export async function chatRoutes(fastify) {
       fallbackReason: result.fallbackReason || null,
       language,
       intent: result.intent || null,
+      sources: result.sources || [],
       provider: result.provider,
       model: result.model,
       classification: result.classification,
