@@ -70,11 +70,26 @@ function buildSuggestedQuestion(category, farm, lang) {
   return `Why is ${name} at ${category === 'PREVENTIVE_HEALTH' ? 'its current' : 'high'} salinity risk and what should I do first?`
 }
 
+const RISK_LABELS = {
+  en: { LOW: 'LOW', MEDIUM: 'MEDIUM', HIGH: 'HIGH', CRITICAL: 'CRITICAL', UNKNOWN: 'UNKNOWN' },
+  hi: { LOW: 'कम', MEDIUM: 'मध्यम', HIGH: 'उच्च', CRITICAL: 'गंभीर', UNKNOWN: 'अज्ञात' },
+  gu: { LOW: 'ઓછું', MEDIUM: 'મધ્યમ', HIGH: 'ઊંચું', CRITICAL: 'ગંભીર', UNKNOWN: 'અજ્ઞાત' },
+}
+
+const QUALITY_LABELS = {
+  en: { VALID: 'VALID', SUSPECT: 'SUSPECT', INVALID: 'INVALID', STALE: 'STALE' },
+  hi: { VALID: 'मान्य', SUSPECT: 'संदिग्ध', INVALID: 'अमान्य', STALE: 'पुराना' },
+  gu: { VALID: 'માન્ય', SUSPECT: 'શંકાસ્પદ', INVALID: 'અમાન્ય', STALE: 'જૂનો' },
+}
+
 function buildDeterministicInsight({ category, lang, farm, latestReading, latestRisk, ecDeltaPct, isStale }) {
-  const soilStr = formatNum(latestReading?.soilEC, 'dS/m') || 'Unavailable'
-  const gwStr = formatNum(latestReading?.groundwaterEC, 'dS/m') || 'Unavailable'
-  const scoreStr = latestRisk?.riskScore != null ? `${latestRisk.riskScore}/100` : 'Unavailable'
-  const levelStr = latestRisk?.riskLevel || 'UNKNOWN'
+  const soilStr = formatNum(latestReading?.soilEC, 'dS/m') || (lang === 'hi' ? 'उपलब्ध नहीं' : lang === 'gu' ? 'ઉપલબ્ધ નથી' : 'Unavailable')
+  const gwStr = formatNum(latestReading?.groundwaterEC, 'dS/m') || (lang === 'hi' ? 'उपलब्ध नहीं' : lang === 'gu' ? 'ઉપલબ્ધ નથી' : 'Unavailable')
+  const scoreStr = latestRisk?.riskScore != null ? `${latestRisk.riskScore}/100` : (lang === 'hi' ? 'उपलब्ध नहीं' : lang === 'gu' ? 'ઉપલબ્ધ નથી' : 'Unavailable')
+  const rawLevel = latestRisk?.riskLevel || 'UNKNOWN'
+  const levelStr = (RISK_LABELS[lang] || RISK_LABELS.en)[rawLevel] || rawLevel
+  const rawQuality = latestReading?.qualityStatus || 'STALE'
+  const qualityStr = (QUALITY_LABELS[lang] || QUALITY_LABELS.en)[rawQuality] || rawQuality
   const cropStr = farm.currentCrop || (lang === 'hi' ? 'वर्तमान फसल' : lang === 'gu' ? 'વર્તમાન પાક' : 'current crop')
   const changeStr = ecDeltaPct != null ? `${ecDeltaPct > 0 ? '+' : ''}${ecDeltaPct.toFixed(1)}%` : null
 
@@ -102,7 +117,7 @@ function buildDeterministicInsight({ category, lang, farm, latestReading, latest
     if (category === 'SENSOR_INTELLIGENCE') {
       return {
         title: isStale ? 'सेंसर डेटा पुराना है (>24 घंटे)' : 'सेंसर डेटा गुणवत्ता जांच आवश्यक',
-        whatHappened: `${farm.farmName} की अंतिम रीडिंग (${soilStr} मिट्टी EC) पुरानी या अमान्य स्थिति (${latestReading?.qualityStatus || 'STALE'}) में है।`,
+        whatHappened: `${farm.farmName} की अंतिम रीडिंग (${soilStr} मिट्टी EC) पुरानी या अमान्य स्थिति (${qualityStr}) में है।`,
         whyItMatters: 'पुराने डेटा के आधार पर सिंचाई या फसल निर्णय लेने से लवणता तनाव बढ़ सकता है।',
         actions: [
           'खेत के सेंसर की बैटरी और कनेक्शन जांचें।',
@@ -137,7 +152,7 @@ function buildDeterministicInsight({ category, lang, farm, latestReading, latest
     if (category === 'SENSOR_INTELLIGENCE') {
       return {
         title: isStale ? 'સેન્સર ડેટા જૂનો છે (>24 કલાક)' : 'સેન્સર ડેટા ગુણવત્તા તપાસ જરૂરી',
-        whatHappened: `${farm.farmName} નું છેલ્લું રીડિંગ (${soilStr} માટી EC) જૂનું અથવા શંકાસ્પદ (${latestReading?.qualityStatus || 'STALE'}) છે.`,
+        whatHappened: `${farm.farmName} નું છેલ્લું રીડિંગ (${soilStr} માટી EC) જૂનું અથવા શંકાસ્પદ (${qualityStr}) છે.`,
         whyItMatters: 'જૂના ડેટા પર આધારિત સિંચાઈ અથવા પાક નિર્ણયથી ખારાશનું જોખમ વધી શકે છે.',
         actions: [
           'સેન્સરની બેટરી અને નેટવર્ક કનેક્શન તપાસો.',

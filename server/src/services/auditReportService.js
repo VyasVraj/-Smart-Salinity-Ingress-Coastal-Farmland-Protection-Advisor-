@@ -2,7 +2,7 @@ import crypto from 'crypto'
 import PDFDocument from 'pdfkit'
 
 /**
- * Generates a tamper-evident PMFBY / Season Salinity Audit PDF buffer
+ * Generates a tamper-evident Salinity Evidence Report PDF buffer
  * with SHA-256 verification digest over underlying telemetry & interventions.
  */
 export function generateAuditPdf({
