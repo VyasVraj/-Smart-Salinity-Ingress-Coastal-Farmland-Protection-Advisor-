@@ -66,7 +66,7 @@ export async function checkAndBroadcastPlumeAlerts(farm, reading, riskResult, io
 
 const HISTORY_WINDOW = 10
 
-export async function processReading(data, io) {
+export async function processReading(data, io, { requestId = null } = {}) {
   const farm = await prisma.farm.findUnique({
     where: { id: data.farmId },
     include: { user: { select: { preferredLanguage: true } } },
@@ -135,6 +135,7 @@ export async function processReading(data, io) {
   readingsIngestedCounter.inc({ source: reading.source || 'MANUAL', quality: reading.qualityStatus || 'VALID' })
 
   emitToFarm(io, farm.id, 'reading:received', {
+    requestId,
     readingId: reading.id,
     farmId: farm.id,
     farmName: farm.farmName,
@@ -193,6 +194,7 @@ export async function processReading(data, io) {
   })
 
   emitToFarm(io, farm.id, 'risk:assessed', {
+    requestId,
     farmId: farm.id,
     farmName: farm.farmName,
     riskLevel: riskResult.riskLevel,

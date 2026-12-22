@@ -117,6 +117,13 @@ if (effectiveNodeEnv === 'production') {
     console.log('[FAIL] OLLAMA_BASE_URL must be set in production when AI_PROVIDER=ollama')
     failed = true
   }
+
+  if (!process.env.REDIS_URL && process.env.ALLOW_IN_MEMORY_RATE_LIMIT !== 'true') {
+    console.log('[FAIL] REDIS_URL must be set in production for multi-instance rate limiting')
+    failed = true
+  } else if (process.env.REDIS_URL) {
+    console.log('[PASS] REDIS_URL configured for distributed rate limiting')
+  }
 }
 
 if ((process.env.NOTIFICATION_PROVIDER || 'mock').toLowerCase() === 'twilio') {

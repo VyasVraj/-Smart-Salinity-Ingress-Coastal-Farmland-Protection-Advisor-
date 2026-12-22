@@ -118,10 +118,11 @@ function buildPopupHTML(farm) {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export default function LeafletRiskMap({ farms, selectedFarm, onFarmSelect, onViewDetails, style, showPopup = true }) {
+export default function LeafletRiskMap({ farms, selectedFarm, onFarmSelect, onViewDetails, style, showPopup = true, wmsUrl = '', wmsLayer = 'NONE' }) {
   const containerRef = useRef(null)   // DOM node for the map
   const mapRef       = useRef(null)   // L.Map instance
   const markersRef   = useRef({})     // { [farmId]: L.Marker }
+  const wmsLayerRef  = useRef(null)   // L.TileLayer.WMS instance
 
   // ── Initialise map once ──────────────────────────────────────────────────────
   useEffect(() => {
@@ -272,6 +273,25 @@ export default function LeafletRiskMap({ farms, selectedFarm, onFarmSelect, onVi
     map.setView([selectedFarm.latitude, selectedFarm.longitude], Math.max(map.getZoom(), 12))
     if (showPopup) marker.openPopup()
   }, [selectedFarm, showPopup])
+
+  // ── Toggle Sentinel-2 WMS layer when wmsUrl & wmsLayer are provided ──────────
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    if (wmsLayerRef.current) {
+      map.removeLayer(wmsLayerRef.current)
+      wmsLayerRef.current = null
+    }
+    if (wmsUrl && wmsLayer && wmsLayer !== 'NONE') {
+      wmsLayerRef.current = L.tileLayer.wms(wmsUrl, {
+        layers: wmsLayer,
+        format: 'image/png',
+        transparent: true,
+        opacity: 0.65,
+        attribution: 'Copernicus Sentinel-2 WMS',
+      }).addTo(map)
+    }
+  }, [wmsUrl, wmsLayer])
 
   return (
     <div

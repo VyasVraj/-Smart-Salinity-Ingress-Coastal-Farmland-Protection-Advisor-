@@ -26,6 +26,12 @@ async function getRedisClient() {
   }
 }
 
+export function assertRedisRateLimiterReady() {
+  if (process.env.NODE_ENV === 'production' && !process.env.REDIS_URL && process.env.ALLOW_IN_MEMORY_RATE_LIMIT !== 'true') {
+    throw new Error('REDIS_URL must be configured in production for multi-instance rate limiting (or set ALLOW_IN_MEMORY_RATE_LIMIT=true for single-instance mode).')
+  }
+}
+
 export function rateLimit({ windowMs = 60_000, max = 30, keyPrefix = 'global' } = {}) {
   return async (req, reply) => {
     const ip = req.ip || req.socket?.remoteAddress || 'unknown'

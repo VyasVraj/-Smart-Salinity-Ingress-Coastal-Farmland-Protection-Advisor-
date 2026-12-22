@@ -120,6 +120,15 @@ fastify.addHook('onSend', async (req, reply) => {
 
 fastify.decorate('io', null)
 
+fastify.setErrorHandler((err, req, reply) => {
+  req.log?.error?.(err)
+  const status = err.statusCode && Number.isInteger(err.statusCode) ? err.statusCode : 500
+  return reply.code(status).send({
+    error: err.message || 'Internal Server Error',
+    requestId: req.id,
+  })
+})
+
 await fastify.register(authRoutes)
 await fastify.register(farmRoutes)
 await fastify.register(readingRoutes)

@@ -60,8 +60,9 @@ export async function readingRoutes(fastify) {
         }
       }
 
-      const result = await processReading(payload, fastify.io)
+      const result = await processReading(payload, fastify.io, { requestId: req.id })
       return reply.code(201).send({
+        requestId: req.id,
         reading: result.reading,
         riskAssessment: result.riskAssessment,
         message: result.reading?.qualityStatus === 'INVALID'
@@ -72,6 +73,7 @@ export async function readingRoutes(fastify) {
       fastify.log.error(err)
       return reply.code(err.message.includes('not found') ? 404 : 500).send({
         error: err.message,
+        requestId: req.id,
       })
     }
   })

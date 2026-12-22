@@ -234,7 +234,7 @@ export default function HeatmapPage() {
                   : `Zonal ${satLayer} Overlay (Offline Demo)`}
               </div>
             )}
-            {satLayer !== 'NONE' && (
+            {satLayer !== 'NONE' && !sentinelUrl && (
               <div style={{
                 position: 'absolute', inset: 0, zIndex: 400, pointerEvents: 'none',
                 background: satLayer === 'NDSI'
@@ -251,6 +251,8 @@ export default function HeatmapPage() {
                 onFarmSelect={setSelectedFarm}
                 onViewDetails={(farmId) => navigate(`/farms/${farmId}`)}
                 showPopup={false}
+                wmsUrl={sentinelUrl}
+                wmsLayer={satLayer}
                 style={{ height: '100%', minHeight: 380, borderRadius: 10 }}
               />
             )}

@@ -40,3 +40,7 @@ Expected: `6/6 passed` (`/api/health` returns `{ status: "ok", time }` with no i
 
 ## 6. Daily Encrypted Backups
 Schedule `server/scripts/backup-db.mjs` via cron (`scripts/backup-cron.example`) with `BACKUP_ENCRYPTION_KEY` and `BACKUP_UPLOAD_COMMAND`.
+
+## 7. Optional Production Integrations
+- **Sentinel-2 Satellite WMS (`VITE_SENTINEL_WMS_URL`):** Set your Copernicus Data Space Ecosystem / Sentinel Hub WMS URL in `client/.env` before building the client (`https://sh.dataspace.copernicus.eu/ogc/wms/<INSTANCE_ID>`) with `NDSI` and `NDVI` layer names. When unset, `HeatmapPage` uses the offline simulated overlay.
+- **Multi-Instance Redis Rate Limiter (`REDIS_URL`):** Required in `NODE_ENV=production` for shared rate-limiting across worker processes.
