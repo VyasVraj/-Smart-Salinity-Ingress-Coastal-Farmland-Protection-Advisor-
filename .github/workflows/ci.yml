@@ -47,8 +47,10 @@ jobs:
           cache-dependency-path: server/package-lock.json
       - working-directory: server
         run: npm ci
+      - working-directory: client
+        run: npm ci
       - working-directory: server
-        run: npx prisma migrate deploy && npx prisma generate
+        run: npx prisma migrate deploy && npx prisma generate && node prisma/seed.js
       - working-directory: server
         run: npm run test:all
 
