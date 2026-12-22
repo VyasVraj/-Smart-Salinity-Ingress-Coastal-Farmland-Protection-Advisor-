@@ -92,7 +92,11 @@ const structuredChecks = []
 for (const lang of ['en', 'hi', 'gu']) {
   const res = await runFarmerAlertAgent({ farm: sampleFarm, reading: sampleReading, riskResult: sampleRisk }, lang)
   const out = res?.output || {}
-  const validFields = Boolean(out.alertTitle && out.situationExplained && Array.isArray(out.topActions))
+  const validFields = Boolean(
+    typeof out.alertTitle === 'string' && out.alertTitle.trim() &&
+    typeof out.situationExplained === 'string' && out.situationExplained.trim() &&
+    Array.isArray(out.topThreeActions) && out.topThreeActions.length > 0
+  )
   structuredChecks.push({ lang, isFallback: res.isFallback, validFields })
 }
 

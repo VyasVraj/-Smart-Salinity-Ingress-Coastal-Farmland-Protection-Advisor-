@@ -1,5 +1,5 @@
 {
-  "evaluatedAt": "2026-12-22T06:10:37.490Z",
+  "evaluatedAt": "2026-12-22T08:34:44.384Z",
   "model": "qwen2.5:3b",
   "totalPrompts": 30,
   "scriptPassCount": 30,
@@ -8,17 +8,17 @@
     {
       "lang": "en",
       "isFallback": false,
-      "validFields": false
+      "validFields": true
     },
     {
       "lang": "hi",
       "isFallback": false,
-      "validFields": false
+      "validFields": true
     },
     {
       "lang": "gu",
       "isFallback": true,
-      "validFields": false
+      "validFields": true
     }
   ],
   "results": [
@@ -27,63 +27,63 @@
       "lang": "en",
       "isFallback": false,
       "scriptOk": true,
-      "len": 1727
+      "len": 1009
     },
     {
       "id": "en-02",
       "lang": "en",
       "isFallback": false,
       "scriptOk": true,
-      "len": 1027
+      "len": 1145
     },
     {
       "id": "en-03",
       "lang": "en",
       "isFallback": false,
       "scriptOk": true,
-      "len": 995
+      "len": 1229
     },
     {
       "id": "en-04",
       "lang": "en",
       "isFallback": false,
       "scriptOk": true,
-      "len": 835
+      "len": 1055
     },
     {
       "id": "en-05",
       "lang": "en",
       "isFallback": false,
       "scriptOk": true,
-      "len": 953
+      "len": 2426
     },
     {
       "id": "en-06",
       "lang": "en",
       "isFallback": false,
       "scriptOk": true,
-      "len": 399
+      "len": 398
     },
     {
       "id": "en-07",
       "lang": "en",
       "isFallback": false,
       "scriptOk": true,
-      "len": 594
+      "len": 944
     },
     {
       "id": "en-08",
       "lang": "en",
       "isFallback": false,
       "scriptOk": true,
-      "len": 2461
+      "len": 2371
     },
     {
       "id": "en-09",
       "lang": "en",
       "isFallback": false,
       "scriptOk": true,
-      "len": 1297
+      "len": 900
     },
     {
       "id": "en-10",
@@ -97,63 +97,63 @@
       "lang": "hi",
       "isFallback": false,
       "scriptOk": true,
-      "len": 629
+      "len": 612
     },
     {
       "id": "hi-02",
       "lang": "hi",
       "isFallback": false,
       "scriptOk": true,
-      "len": 504
+      "len": 633
     },
     {
       "id": "hi-03",
       "lang": "hi",
       "isFallback": false,
       "scriptOk": true,
-      "len": 638
+      "len": 643
     },
     {
       "id": "hi-04",
       "lang": "hi",
       "isFallback": false,
       "scriptOk": true,
-      "len": 436
+      "len": 228
     },
     {
       "id": "hi-05",
       "lang": "hi",
       "isFallback": false,
       "scriptOk": true,
-      "len": 634
+      "len": 641
     },
     {
       "id": "hi-06",
       "lang": "hi",
       "isFallback": false,
       "scriptOk": true,
-      "len": 630
+      "len": 651
     },
     {
       "id": "hi-07",
       "lang": "hi",
       "isFallback": false,
       "scriptOk": true,
-      "len": 639
+      "len": 637
     },
     {
       "id": "hi-08",
       "lang": "hi",
       "isFallback": false,
       "scriptOk": true,
-      "len": 660
+      "len": 618
     },
     {
       "id": "hi-09",
       "lang": "hi",
       "isFallback": false,
       "scriptOk": true,
-      "len": 674
+      "len": 679
     },
     {
       "id": "hi-10",
@@ -167,63 +167,63 @@
       "lang": "gu",
       "isFallback": false,
       "scriptOk": true,
-      "len": 411
+      "len": 435
     },
     {
       "id": "gu-02",
       "lang": "gu",
       "isFallback": false,
       "scriptOk": true,
-      "len": 395
+      "len": 397
     },
     {
       "id": "gu-03",
       "lang": "gu",
       "isFallback": false,
       "scriptOk": true,
-      "len": 399
+      "len": 407
     },
     {
       "id": "gu-04",
       "lang": "gu",
       "isFallback": false,
       "scriptOk": true,
-      "len": 341
+      "len": 320
     },
     {
       "id": "gu-05",
       "lang": "gu",
       "isFallback": false,
       "scriptOk": true,
-      "len": 408
+      "len": 433
     },
     {
       "id": "gu-06",
       "lang": "gu",
       "isFallback": false,
       "scriptOk": true,
-      "len": 405
+      "len": 116
     },
     {
       "id": "gu-07",
       "lang": "gu",
       "isFallback": false,
       "scriptOk": true,
-      "len": 402
+      "len": 350
     },
     {
       "id": "gu-08",
       "lang": "gu",
       "isFallback": false,
       "scriptOk": true,
-      "len": 414
+      "len": 397
     },
     {
       "id": "gu-09",
       "lang": "gu",
       "isFallback": false,
       "scriptOk": true,
-      "len": 418
+      "len": 403
     },
     {
       "id": "gu-10",
