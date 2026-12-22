@@ -910,3 +910,31 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 | **SHC** | Soil Health Card OCR scanner (`tesseract.js`, `shcScannerService.js`). |
 | **SSD** | Sub-Surface Drainage gate/sump pump (`EVACUATE` policy stage). |
 | **TDS** | Total Dissolved Solids (`ppm`). |
+
+
+---
+
+# VPS DEPLOYMENT AND PRODUCTION SMOKE TEST REPORT (`2026-12-22`)
+
+> **Deployment Status:** **`NOT DEPLOYED`** — No VPS host, domain, SSH key, or credentials exist on this machine (`~/.ssh` absent; `docker` not installed locally). No remote deployment was simulated.
+
+## 1. Deployment Readiness & Fixes Applied
+- **Fixed `DEPLOY-A01` (`docker-compose.prod.yml`):** Added read-only mounts for `./mosquitto/config/acl`, `./mosquitto/config/password.txt`, and persistent volume `mosquitto_data_prod` to the `mosquitto` service profile.
+- **Fixed `DEPLOY-A02` (`docker-compose.prod.yml`):** Forwarded `MQTT_ENABLED`, `MQTT_BROKER_URL`, `MQTT_USERNAME`, `MQTT_PASSWORD`, and `MQTT_PROTOCOL_VERSION` to the `server` service.
+- **Known fresh-DB blocker (`MIG-A01`):** `prisma migrate deploy` fails on a brand-new empty PostgreSQL DB (`42P01: relation "SalinityReading" does not exist`) because there is no initial base migration. On a fresh VPS DB, run `npx prisma db push` (or add a baseline `init` migration) before subsequent `migrate deploy` runs.
+
+## 2. Local Production-Mode `smoke-test.mjs` Verification
+- **Command:** `NODE_ENV=production REQUIRE_AUTH=true PORT=5001 node scripts/smoke-test.mjs http://127.0.0.1:5001`
+- **Evidence:** `docs/results/smoke-test-local-2026-12-22.txt`
+- **Result:** **`6/6 passed` (`SMOKE_EXIT=0`)**
+
+| Check | Endpoint | Status | Result |
+|---|---|---|---|
+| Public health minimal (no internals leaked) | `/api/health` | `HTTP 200` | `PASS` |
+| Public sensor registry | `/api/iot/sensor-registry` | `HTTP 200` | `PASS` |
+| Public what-if scenarios | `/api/what-if/scenarios` | `HTTP 200` | `PASS` |
+| Protected AI health rejects anon | `/api/ai/health` | `HTTP 401` | `PASS` |
+| Protected farms list rejects anon | `/api/farms` | `HTTP 401` | `PASS` |
+| Protected metrics rejects anon | `/api/metrics` | `HTTP 401` | `PASS` |
+
+*(Remote VPS smoke test, Caddy TLS/HTTPS certificate validation, and `docker compose -f docker-compose.prod.yml config` remain **NOT RUN** until a VPS with Docker is provided.)*

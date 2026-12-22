@@ -26,6 +26,11 @@ services:
       REQUIRE_AUTH: "true"
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-salinity_shield}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      MQTT_ENABLED: ${MQTT_ENABLED:-false}
+      MQTT_BROKER_URL: ${MQTT_BROKER_URL:-mqtt://mosquitto:1883}
+      MQTT_USERNAME: ${MQTT_USERNAME:-}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-}
+      MQTT_PROTOCOL_VERSION: ${MQTT_PROTOCOL_VERSION:-5}
       MQTT_COMMAND_SECRET: ${MQTT_COMMAND_SECRET:?Set MQTT_COMMAND_SECRET}
       LORAWAN_WEBHOOK_SECRET: ${LORAWAN_WEBHOOK_SECRET:-}
       CLIENT_URL: ${CLIENT_URL:?Set CLIENT_URL}
@@ -82,9 +87,13 @@ services:
       - "1883:1883"
     volumes:
       - ./mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/config/acl:/mosquitto/config/acl:ro
+      - ./mosquitto/config/password.txt:/mosquitto/config/password.txt:ro
+      - mosquitto_data_prod:/mosquitto/data
 
 volumes:
   pgdata_prod:
   caddy_data:
   caddy_config:
   ollama_data:
+  mosquitto_data_prod:
