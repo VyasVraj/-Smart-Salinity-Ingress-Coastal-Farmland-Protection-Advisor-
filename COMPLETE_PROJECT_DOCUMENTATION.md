@@ -590,13 +590,14 @@ flowchart LR
   - `e2e/pipelineSmoke.e2e.mjs` (`1` passed)
   - `e2e/socketIsolation.e2e.mjs` (`1` passed)
 - **Remaining `4` Standalone Server Test Files (`23` total in `server/src/tests/` vs `19` in `npm run test:all`):**
-  - `node server/src/tests/aiProviderTest.mjs`: standalone AI provider smoke check (requires live/configured provider).
+  - `node server/src/tests/aiProviderTest.mjs`: `PASS` with live Ollama `qwen2.5:3b` (`437 ms` response, `49 ms` health latency; `docs/results/ollama-d2-2026-12-22.txt`).
   - `node server/src/tests/domainClassifier.eval.mjs`: `30/30` domain classification passed (**classifier accuracy only, NOT language generation quality**).
-  - `node server/src/tests/langEval.mjs`: generation-quality eval (`SKIPPED` when Ollama is offline).
-  - `server/src/tests/mqttIntegration.test.mjs`: skips gracefully when MQTT broker is unreachable.
-  - `client/e2e/smoke.spec.mjs`: 4 Playwright smoke specs (`NOT RUN LOCALLY`; wired as a non-blocking CI job).
+  - `node server/src/tests/langEval.mjs`: `PASS` with live Ollama `qwen2.5:3b` (`30/30` chat script checks EN/HI/GU, `fallbackRate: 0`; structured `FarmerAlertAgent` JSON check: `gu` fell back, `validFields: false` on EN/HI/GU; `docs/results/langEval-qwen2.5-3b-2026-12-22.json`). `qwen2.5:7b` skipped (`4.7 GB` free RAM < `10 GB`).
+  - `server/src/tests/mqttIntegration.test.mjs`: skips gracefully when MQTT broker is unreachable (`mosquitto`/`docker` not installed locally).
+  - `client/e2e/smoke.spec.mjs`: **`PASS` (`4/4` in `5.8s`)** via Playwright `1.66.1` Chromium (`docs/results/playwright-2026-12-22.txt`; fixed `E2E-A01` consent checkbox & `E2E-A02` `exact: true` locator).
+- **Load Test (`k6 v2.4.0` — `perf/k6-readings.js`, single local machine):** **`PASS` (`150/150` checks `100%`, `9.86 req/s`, `avg=6.63ms`, `p95=16.79ms`, `0.00%` error rate; `5` VUs, `15s`)** — *not production sizing* (`docs/PERFORMANCE.md`, `docs/results/k6-2026-12-22.txt`).
 - **Encrypted Backup & Restore Verification (`2026-12-22`):** `backup-db.mjs` (`AES-256-GCM`) → `restore-db.mjs` into separate temp DB passed with **`26/26` tables and `0` row-count differences** (temp DB dropped & throwaway dump deleted).
-- **Frontend Production Build (`cd client ; npm run build` — Run 2 of 2, `docs/results/finish-baseline-2026-12-22.txt`):** `2493 modules transformed`, built in `2.95s`, entry JS chunk `307.78 kB` (`97.69 kB` gzip), PWA precache `45` entries (`1196.16 KiB`). *Known time-varying numbers:* build time and test durations vary by machine and load.
+- **Frontend Production Build (`cd client ; npm run build` — Run 2 of 2, `docs/results/hygiene-final-2026-12-22/client-build-2.txt`):** `2493 modules transformed`, built in `3.00s`, entry JS chunk `307.78 kB` (`97.69 kB` gzip), PWA precache `45` entries (`1196.16 KiB`). *Known time-varying numbers:* build time and test durations vary by machine and load.
 
 ---
 
@@ -604,11 +605,15 @@ flowchart LR
 
 - `server/src/` — Backend source (`server.js`, `config/env.js`, `db/client.js`, `auth/authService.js`, `security/rateLimiter.js`, `validation/schemas.js`, `engine/*.js`, `pipeline/readingPipeline.js`, `ai/**`, `ml/mlPipeline.js`, `knowledge/agriKnowledgeBase.js`, `iot/*.js`, `notifications/*.js`, `services/*.js`, `routes/*.js`, `tests/**`).
 - `server/prisma/` — `schema.prisma` (`25` Prisma models), `seed.js` (`4` Gujarat farms + `StandardsValidation`), `migrations/` (`13` migrations).
+- `server/scripts/` — `backup-db.mjs`, `create-admin.mjs`, `eval-shc-ocr.mjs`, `export-openapi.mjs`, `pilot-analysis.mjs`, `restore-db.mjs`, `retention-cleanup.mjs`, `run-all-tests.mjs`.
 - `client/src/` — Frontend SPA (`App.jsx`, `main.jsx`, `index.css`, `pages/*.jsx` (`16` lazy-loaded pages), `components/**`, `context/AuthContext.jsx`, `hooks/*.js`, `i18n/{en,hi,gu}.json`, `lib/*.js`, `utils/offlineQueue.js`).
 - `firmware/` — `esp32_salinity_node/esp32_salinity_node.ino`, `README.md`, `HARDWARE_SAFETY.md`.
-- `scripts/` — `count-stats.mjs`, `check-doc-counts.mjs`, `backup-cron.example`, `backup-task.ps1` (+ `server/scripts/backup-db.mjs`, `restore-db.mjs`).
-- `docs/` — `SECURITY_UPGRADE_PLAN.md`, `AUDIT_FINDINGS.md`, `archive/` (superseded historical reports).
-- `.github/workflows/ci.yml` — Automated CI (`server`, `client`, `firmware`, `integration`, non-blocking `client-e2e`).
+- `scripts/` — `backup-cron.example`, `backup-task.ps1`, `check-doc-counts.mjs`, `count-stats.mjs`, `export-validation-packet.mjs`, `gen-secrets.mjs`, `preflight.mjs`, `smoke-test.mjs`.
+- `docs/` — `AGRONOMIST_REVIEW_PACKET.md`, `AI_MODEL_RUNBOOK.md`, `AUDIT_FINDINGS.md`, `BACKUP_RECOVERY.md`, `DEMO.md`, `DEMO_SCRIPT.md`, `DEPLOY_VPS.md`, `DOC_CLEANUP_REPORT.md`, `FAQ_JUDGES.md`, `FINAL_FIX_REPORT.md`, `FINAL_RELEASE_REPORT.md`, `FINISHING_PASS_REPORT.md`, `HYGIENE_PASS_REPORT.md`, `MODEL_LICENSES.md`, `NOTIFICATIONS.md`, `OWNER_ACTION_CHECKLIST.md`, `PERFORMANCE.md`, `PILOT_RUNBOOK.md`, `PITCH.md`, `SECURITY_UPGRADE_PLAN.md`, `openapi.json`, `results/`, `archive/`.
+- `docs/templates/` — `lab_samples_template.csv`, `outreach_email_agronomist.md`, `shc_ground_truth_template.json`.
+- `perf/` — `k6-readings.js`.
+- `.github/workflows/ci.yml` — Automated CI (`doc-counts`, `server` incl. `client npm ci` + `prisma seed`, `client`, `firmware`, `integration`, non-blocking `client-e2e`, `npm-audit`).
+- `.gitattributes` — Cross-platform LF normalization (`*.ps1`/`*.bat` CRLF, binary assets tagged).
 
 ---
 
@@ -786,33 +791,41 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 | **TOTAL (`19` suites)** | **`PASS`** | **`154`** | **`0`** | **`1`** |
 
 **Standalone & External Checks:**
-- `client` `npm run build` (Run 2 of 2): `PASS` — `2493 modules transformed`, built in `2.95s`, entry JS `307.78 kB` (`97.69 kB` gzip), PWA precache `45` entries (`1196.16 KiB`). *Build time and test durations vary by machine and load.*
+- `client` `npm run build` (Run 2 of 2): `PASS` — `2493 modules transformed`, built in `3.00s`, entry JS `307.78 kB` (`97.69 kB` gzip), PWA precache `45` entries (`1196.16 KiB`). *Build time and test durations vary by machine and load.*
 - `domainClassifier.eval.mjs`: `PASS` (`30/30` classifier accuracy only, not generation quality; `docs/results/local-checks-2026-12-21.txt`).
-- `langEval.mjs`: `SKIPPED` (Ollama offline at `http://localhost:11434`).
-- `mqttIntegration.test.mjs`: `SKIPPED` (MQTT broker unreachable at `mqtt://localhost:1883`).
-- Playwright (`client/e2e/smoke.spec.mjs`): `NOT RUN` (`@playwright/test` declared in `client/package.json` `devDependencies` as `^1.49.1` with scripts `test:e2e` and `e2e:install`, but not installed in `client/node_modules/@playwright/test`).
-- `k6` (`perf/k6-readings.js`), `arduino-cli`, `docker`: `NOT RUN` (not installed locally).
+- `langEval.mjs` (`qwen2.5:3b` live): `PASS` (`30/30` chat script checks EN/HI/GU, `fallbackRate: 0`; structured JSON `gu` fell back; `docs/results/langEval-qwen2.5-3b-2026-12-22.json`). `qwen2.5:7b` skipped (`4.7 GB` free RAM < `10 GB`).
+- `chatAdvisorDomain.test.mjs` (live Ollama `qwen2.5:3b`): **`PASS` (`33/33, 0 skipped`; `docs/results/ollama-d2-2026-12-22.txt`)**.
+- `aiProviderTest.mjs` (live Ollama `qwen2.5:3b`): **`PASS` (`437 ms` response, `49 ms` health latency)**.
+- Playwright (`client/e2e/smoke.spec.mjs`, Chromium `1.66.1`): **`PASS` (`4/4` in `5.8s`; `docs/results/playwright-2026-12-22.txt`)**.
+- `k6 v2.4.0` (`perf/k6-readings.js`, 5 VUs / 15s, single local machine): **`PASS` (`150/150` checks `100%`, `9.86 req/s`, `p95=16.79ms`, `0.00%` error rate; `docs/results/k6-2026-12-22.txt`)**.
+- `mqttIntegration.test.mjs`: `SKIPPED` (MQTT broker unreachable at `mqtt://localhost:1883`; `mosquitto`/`docker` not installed locally).
+- `docker compose config`: `NOT RUN` (`docker` not installed locally).
+- `arduino-cli` (`v1.6.1`): see `docs/HYGIENE_PASS_REPORT.md` for live compile outcome.
 
 ## 6. Bug & Issue Register (Current Status)
 
 | ID | Issue | Status | Affected Module | Evidence |
 |---|---|---|---|---|
 | **BUG-A01** | `AutonomousActionAgent` failed with undefined `findMany` during LoRaWAN uplink ingestion | `RESOLVED` | `server/src/ai/orchestrator.js:191` | `docs/results/bug-a01-stack-2026-12-21.txt`; fixed `prisma.sensorReading` → `prismaClient.salinityReading`; `phase0Failure.test.mjs` (`4/4` pass) |
-| **BUG-A02** | Async orchestrator FK teardown race (`AgentRun_readingId_fkey`) | `RESOLVED` | `server/src/ai/orchestrator.js`, `readingPipeline.js`, `persistenceHardening.test.mjs` | `waitForOrchestratorIdle()` added; 3 consecutive clean runs in `docs/results/final-2026-12-21/` (`0` FK errors) |
-| **BUG-A03** | `chatAdvisorDomain.test.mjs` printed `[PASS]` after skipping live Ollama assertion | `RESOLVED` | `server/src/tests/helpers/testReport.mjs`, `chatAdvisorDomain.test.mjs`, `server/scripts/run-all-tests.mjs` | `docs/results/doc-cleanup-baseline-2026-12-21.txt` (`32 pass, 0 fail, 1 skip`) |
-| **DOC-A01** | `docs/openapi.json` snapshot out of sync with Fastify routes | `RESOLVED` | `docs/openapi.json`, `scripts/check-doc-counts.mjs` | Regenerated (`74` paths, `83` operations) and checked automatically |
+| **BUG-A02** | Async orchestrator FK teardown race (`AgentRun_readingId_fkey`) | `RESOLVED` | `server/src/ai/orchestrator.js`, `readingPipeline.js`, `persistenceHardening.test.mjs` | `waitForOrchestratorIdle()` added; 3 consecutive clean runs in `docs/results/hygiene-final-2026-12-22/` (`0` FK errors) |
+| **BUG-A03** | `chatAdvisorDomain.test.mjs` printed `[PASS]` after skipping live Ollama assertion | `RESOLVED` | `server/src/tests/helpers/testReport.mjs`, `chatAdvisorDomain.test.mjs`, `server/scripts/run-all-tests.mjs` | Verified with live Ollama (`33/33, 0 skip`) and offline (`32/0/1 skip`) |
+| **PRIV-A01** | Missing HTTP tests for DPDP privacy consent, export & deletion | `RESOLVED` | `server/src/tests/privacyHttp.test.mjs` | `8/8` passing in `npm run test:all` (`19` suites) |
+| **CI-A01/A02** | Missing `client npm ci` & `prisma/seed.js` in CI `server` job | `RESOLVED` | `.github/workflows/ci.yml:48-54` | Fixed in commit `67e2984` |
+| **EVAL-A01** | `langEval.mjs` passed `risk` instead of `riskResult` to `runFarmerAlertAgent` | `RESOLVED` | `server/src/tests/langEval.mjs:93` | Fixed & verified (`docs/results/langEval-qwen2.5-3b-2026-12-22.json`) |
+| **E2E-A01/A02** | Playwright Test 1 missed consent checkbox; Test 4 ambiguous `EN` locator | `RESOLVED` | `client/e2e/smoke.spec.mjs:11,41` | Fixed & verified (`4/4` pass in `5.8s`; `docs/results/playwright-2026-12-22.txt`) |
+| **PW-A01** | Playwright dependency declared in `client/package.json` but not installed locally | `RESOLVED` | `client/node_modules/@playwright/test` | Installed `1.66.1` + Chromium; `4/4` smoke flows passing |
+| **DOC-A01** | `docs/openapi.json` snapshot out of sync with Fastify routes | `RESOLVED` | `docs/openapi.json`, `scripts/check-doc-counts.mjs` | Regenerated (`74` paths, `83` operations; `/audit-report.pdf` `deprecated: true`) |
 | **CFG-A01** | Weak/placeholder `JWT_SECRET` hygiene | `HARDENED` | `server/.env.example`, `scripts/gen-secrets.mjs`, `scripts/preflight.mjs` | `.env` gitignored; `preflight.mjs` exits `1` in `NODE_ENV=production` on weak/placeholder `JWT_SECRET` without printing value |
-| **DEP-A01** | `npm audit --omit=dev` advisories requiring major upgrades | `OPEN (HIGH)` | `server/package.json`, `client/package.json` | `docs/results/npm-audit-doc-cleanup-2026-12-21/` (root `0`, server `7`: 3 moderate, 4 high; client `2`: 1 moderate, 1 high) |
+| **DEP-A01** | `npm audit --omit=dev` advisories requiring major upgrades | `OPEN (HIGH)` | `server/package.json`, `client/package.json` | `docs/results/npm-audit-hygiene-2026-12-22/` (root `0`, server `7`: 3 moderate, 4 high; client `2`: 1 moderate, 1 high) |
 | **DEP-A02** | `prom-client` deprecated | `OPEN (LOW)` | `server/package.json` | Confirmed via `npm view prom-client deprecated`: `prom-client has been replaced by @prometheus-io/client` |
 | **SCI-A01** | `7` `StandardsValidation` rows remain `PENDING` expert sign-off | `OPEN (HIGH scientific)` | `StandardsValidation` table | `docs/AGRONOMIST_REVIEW_PACKET.md` (`source=POSTGRESQL_LIVE`, `7` rows) |
-| **PW-A01** | Playwright dependency declared in `client/package.json` but not installed locally | `OPEN (LOW)` | `client/node_modules/@playwright/test` | `Test-Path client/node_modules/@playwright/test` = `False`; run `cd client && npm install && npm run e2e:install && npm run test:e2e` |
 
 ## 7. Prioritized Roadmap (Remaining Work Only)
-- **Phase A (Owner Actions):** Push to GitHub and inspect first CI run; install Playwright browsers and run `npm run test:e2e`; pull Ollama `qwen2.5:3b` and `qwen2.5:7b` and run `langEval.mjs`; validate `docker compose config`, deploy VPS, and run `smoke-test.mjs`; run `k6`, `arduino-cli` firmware compile, and live Mosquitto `mqttIntegration.test.mjs`.
+- **Phase A (Owner Actions):** Push to GitHub and inspect first CI run; test Ollama `qwen2.5:7b` on a machine with ≥10 GB free RAM/VRAM; validate `docker compose config`, deploy VPS, and run `smoke-test.mjs`; run live Mosquitto `mqttIntegration.test.mjs`; schedule recurring backups + off-site copy hook.
 - **Phase B (Scientific Validation):** Obtain Gujarat agronomist sign-off on `docs/AGRONOMIST_REVIEW_PACKET.md` (`7` `StandardsValidation` rows); collect `10+` paired lab `ECe` samples; run `eval-shc-ocr.mjs` on real Soil Health Cards.
 - **Phase C (Hardware Pilot):** Order one ESP32 + EC/TDS probe and execute the 14-day pilot (`docs/PILOT_RUNBOOK.md`) plus physical relay HIL tests (`firmware/HARDWARE_SAFETY.md`).
 - **Phase D (Compliance & Messaging):** Obtain legal review of `/privacy`; configure live Twilio SMS/WhatsApp + India TRAI DLT approval.
-- **Phase E (Dependency Majors on Isolated Branch):** Upgrade `fastify@5`, `zod@4`, `react-router-dom@7`, `vite@6`, and migrate `prom-client` → `@prometheus-io/client`.
+- **Phase E (Dependency Majors on Isolated Branch):** Upgrade `fastify@5`, `zod@4`, `@fastify/swagger-ui@6`, `react-router-dom@7`, `vite@6`, and migrate `prom-client` → `@prometheus-io/client`.
 - **Phase F (Future Enhancements):** Connect live tide API (`TIDE_API_URL`), Sentinel-2 WMS (`VITE_SENTINEL_WMS_URL`), and seasonal forecasting once real field datasets exist.
 
 ## 8. Engineering Health Scores & Final Readiness Assessment

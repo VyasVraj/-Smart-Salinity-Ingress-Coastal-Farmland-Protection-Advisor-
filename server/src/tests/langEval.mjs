@@ -90,7 +90,7 @@ for (const item of cases) {
 // Structured agent JSON check for en/hi/gu
 const structuredChecks = []
 for (const lang of ['en', 'hi', 'gu']) {
-  const res = await runFarmerAlertAgent({ farm: sampleFarm, reading: sampleReading, risk: sampleRisk }, lang)
+  const res = await runFarmerAlertAgent({ farm: sampleFarm, reading: sampleReading, riskResult: sampleRisk }, lang)
   const out = res?.output || {}
   const validFields = Boolean(out.alertTitle && out.situationExplained && Array.isArray(out.topActions))
   structuredChecks.push({ lang, isFallback: res.isFallback, validFields })
