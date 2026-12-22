@@ -24,6 +24,7 @@ export const SUITES = [
   'notifications.test.mjs',
   'staleData.test.mjs',
   'privacyRetention.test.mjs',
+  'privacyHttp.test.mjs',
   'metricsAuth.test.mjs',
   'persistenceHardening.test.mjs',
   'tideProvider.test.mjs',

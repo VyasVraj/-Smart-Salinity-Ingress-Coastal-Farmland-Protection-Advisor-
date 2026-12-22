@@ -330,8 +330,8 @@ export async function automationRoutes(fastify) {
     return { scan, extracted, confidence, foundCount }
   })
 
-  // 10. GET /api/farms/:id/evidence-report.pdf (primary) + legacy alias /audit-report.pdf
-  const handleEvidencePdf = async (req, reply) => {
+  // 10. GET /api/farms/:id/evidence-report.pdf (primary) + deprecated legacy alias /audit-report.pdf
+  const handleEvidencePdf = async (req, reply, { isLegacy = false } = {}) => {
     const farm = await prisma.farm.findUnique({ where: { id: req.params.id } })
     if (!farm) return reply.code(404).send({ error: 'Farm not found' })
     if (!canAccessFarm(farm, req.user)) return reply.code(403).send({ error: 'Forbidden' })
@@ -353,6 +353,12 @@ export async function automationRoutes(fastify) {
       economics,
     })
 
+    if (isLegacy) {
+      reply
+        .header('Deprecation', 'true')
+        .header('Link', `</api/farms/${farm.id}/evidence-report.pdf>; rel="successor-version"`)
+    }
+
     reply
       .header('Content-Type', 'application/pdf')
       .header('Content-Disposition', `attachment; filename="salinity-evidence-${farm.id}.pdf"`)
@@ -360,8 +366,12 @@ export async function automationRoutes(fastify) {
       .send(buffer)
   }
 
-  fastify.get('/api/farms/:id/evidence-report.pdf', { preHandler: authenticate() }, handleEvidencePdf)
-  fastify.get('/api/farms/:id/audit-report.pdf', { preHandler: authenticate() }, handleEvidencePdf)
+  fastify.get('/api/farms/:id/evidence-report.pdf', { preHandler: authenticate() }, (req, reply) => handleEvidencePdf(req, reply, { isLegacy: false }))
+  fastify.get(
+    '/api/farms/:id/audit-report.pdf',
+    { preHandler: authenticate(), schema: { deprecated: true } },
+    (req, reply) => handleEvidencePdf(req, reply, { isLegacy: true })
+  )
 
   // 11. PUT /api/plume-alerts/:id/acknowledge
   fastify.put('/api/plume-alerts/:id/acknowledge', { preHandler: authenticate() }, async (req, reply) => {

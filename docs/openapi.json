@@ -1958,6 +1958,7 @@
         "tags": [
           "Farms & Alerts"
         ],
+        "deprecated": true,
         "security": [
           {
             "cookieAuth": []
