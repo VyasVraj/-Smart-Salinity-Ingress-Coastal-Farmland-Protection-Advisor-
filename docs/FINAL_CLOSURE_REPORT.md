@@ -1,24 +1,26 @@
 # Salinity Shield AI — Final Closure Report
 
-- **Code Commit Verified:** `92ab2b6` (`main`)
+- **Code Commit Verified:** `aa35885` (`main`)
 - **Tag:** `v1.0.0-demo`
-- **Green CI Runs:**
+- **Current Green CI Run:**
+  - `51539998644` (`aa35885`, **`8/8` jobs `success`** — `doc-counts`, `server`, `client`, `client-e2e`, `firmware`, `integration`, `npm-audit`, `docker-prod` — `https://github.com/VyasVraj/-Smart-Salinity-Ingress-Coastal-Farmland-Protection-Advisor-/actions/runs/51539998644`)
+- **Historical Green CI Runs:**
   - `51149350348` (`5be5071`, `7/7` jobs `success` — `https://github.com/VyasVraj/-Smart-Salinity-Ingress-Coastal-Farmland-Protection-Advisor-/actions/runs/51149350348`)
   - `51524860058` (`ab253d4`, `docker-prod`, `server`, `client`, `client-e2e`, `firmware`, `npm-audit`, `integration` all `success` — `https://github.com/VyasVraj/-Smart-Salinity-Ingress-Coastal-Farmland-Protection-Advisor-/actions/runs/51524860058`; `doc-counts` failed on shallow `fetch-depth: 1`, fixed in `.github/workflows/ci.yml`)
-- **Evidence Bundle:** `docs/results/final-92ab2b6/`
+- **Evidence Bundle:** `docs/results/final-92ab2b6/` (historical baseline) + `aa35885` (`2026-12-24`)
 
 ---
 
-## 1. Verified Numbers (`docs/results/final-92ab2b6/`)
-- **Server `npm run test:all` (`AI_PROVIDER=mock`):** `22/22` suites **PASS** — `186` passed, `0` failed, `2` skipped (`03-server-test-all.txt`)
+## 1. Verified Numbers (`aa35885` & `docs/results/final-92ab2b6/`)
+- **Server `npm run test:all` (`AI_PROVIDER=mock` at `aa35885`):** `23/23` suites **PASS** — `190` passed, `0` failed, `2` skipped
 - **Fresh Empty DB Migrations & Drift Diff:** `16/16` migrations applied, `0` schema drift (`DIFF_EXIT=0`), `seed.js` succeeded (`02-fresh-db-migrations.txt`)
 - **Client Production Build (`vite@6.4.6`):** `2319` modules transformed, built in `24.44s`, entry JS `331.79 kB` (`104.44 kB` gzip), `46` PWA precache entries (`04-client-build.txt`)
-- **Playwright E2E (`@playwright/test@1.66.1`):** `5/5` passed in `24.0s` (`smoke.spec.mjs` `4/4` + `demo-flow.spec.mjs` `1/1`; screenshots in `docs/results/screenshots/`) (`05-playwright-e2e.txt`)
+- **Playwright E2E (`@playwright/test@1.66.1` at `aa35885`):** `5/5` passed in `12.3s` (`smoke.spec.mjs` `4/4` + `demo-flow.spec.mjs` `1/1`; screenshots in `docs/results/screenshots/`) (`05-playwright-e2e.txt` at `f68de97`)
 - **Production-Mode Smoke Test:** Base `6/6` passed (`06-smoke-base.txt`), Full (`SMOKE_FULL=true`) `21/21` passed (`07-smoke-full.txt`)
 - **Fresh-Clone Proof (`git clone --no-hardlinks`):** `npm ci`, `gen-secrets.mjs`, `migrate deploy`, `generate`, `seed.js`, `:5011` smoke test `6/6` passed (`13-fresh-clone-proof.txt`)
 - **Live Ollama `langEval.mjs` (`qwen2.5:3b` on `2026-12-24T06:03:05.733Z`):** chat script checks `30/30` (`fallbackRate: 0.2`); structured `FarmerAlertAgent` JSON: `en`/`hi` valid, `gu` fallback (`12-langEval-3b.json`)
 - **Live Ollama `langEval.mjs` (`qwen2.5:7b` run at `2026-12-22T08:39:41.999Z`):** chat script checks `30/30` (`fallbackRate: 0`); structured `FarmerAlertAgent` JSON: `en`/`hi`/`gu` valid (`docs/results/langEval-qwen2.5-7b-2026-12-22.json`); not re-run locally (`5.03 GB` free RAM < `10 GB`)
-- **Doc-Count & Guard Checks (`scripts/check-doc-counts.mjs`):** `190/190 OK` (`11-check-doc-counts.txt`)
+- **Doc-Count & Guard Checks (`scripts/check-doc-counts.mjs` at `aa35885`):** `215/215 OK`
 - **`npm audit` (`10-npm-audit.txt`):**
   - Production (`--omit=dev`): `0` vulnerabilities across root, `server/`, and `client/`
   - Full (including `devDependencies`): root `0`, `server/` `2` moderate (`minimatch` via `nodemon`), `client/` `4` moderate (`glob`/`minimatch` via `workbox-build` -> `vite-plugin-pwa`)
@@ -29,7 +31,7 @@
 
 ## 2. New Bugs Found & Fixed During Closure
 1. **Missing `server/prisma/migrations/migration_lock.toml`:** `prisma migrate diff --from-migrations prisma/migrations ...` exited `1` (`Could not determine the connector from the migrations directory`). Added `migration_lock.toml` (`provider = "postgresql"`) and proved clean `exit 0` and dirty `exit 2`.
-2. **`DEMO-A01` — Seeded `demo@salinityshield.ai` had no `passwordHash`:** `server/prisma/seed.js` created `demo@salinityshield.ai` without `passwordHash`, causing `/login` to fail with `401` when `REQUIRE_AUTH=true`. Fixed in `server/prisma/seed.js` (`DemoFarmer123!` / `DEMO_PASSWORD` + consent fields) and verified via `client/e2e/demo-flow.spec.mjs`.
+2. **`DEMO-A01` — Seeded `demo@salinityshield.ai` had no `passwordHash`:** `server/prisma/seed.js` created `demo@salinityshield.ai` without `passwordHash`, causing `/login` to fail with `401` when `REQUIRE_AUTH=true`. Fixed in `server/prisma/seed.js` (`DEMO_PASSWORD` + consent fields) and verified via `client/e2e/demo-flow.spec.mjs`.
 
 ---
 
