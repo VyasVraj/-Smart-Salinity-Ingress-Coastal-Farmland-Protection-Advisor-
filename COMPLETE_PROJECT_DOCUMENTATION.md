@@ -1,6 +1,6 @@
 # SALINITY SHIELD AI — COMPLETE PROJECT DOCUMENTATION
 
-> **Single Canonical Master Project Encyclopedia** — Updated `2026-12-24` (`main` branch, **Verified at commit: `e5e633b`**).  
+> **Single Canonical Master Project Encyclopedia** — Updated `2026-12-24` (`main` branch, **Verified at commit: `92ab2b6`**).  
 > **Project:** Salinity Shield AI — Smart Salinity Ingress & Coastal Farmland Protection Advisor  
 > **Target Classification:** **FUNDING / SHOWCASE-READY SOFTWARE PROTOTYPE WITH HARDWARE-READY ARCHITECTURE**  
 > **Verification Principle:** Counts, routes, models, and event inventories are generated from the repository by `scripts/count-stats.mjs` plus manual review; see [AUDIT_FINDINGS.md](./docs/AUDIT_FINDINGS.md). Historical snapshots are explicitly archived under `docs/archive/`.
@@ -245,7 +245,7 @@ flowchart LR
 ### 6.1.1 LLM Inventory & Active Configuration (`aiConfig.js`, `providerFactory.js`)
 | LLM / Provider | Model Identifier | Local / Cloud | Config Keys & Defaults | Source Files | Status |
 |---|---|---|---|---|---|
-| **Qwen 2.5 3B** | `qwen2.5:3b` (default) | Local (Ollama) | `AI_PROVIDER=ollama`, `OLLAMA_BASE_URL=http://localhost:11434`, `OLLAMA_MODEL=qwen2.5:3b`, `AI_REQUEST_TIMEOUT_MS=60000`, `AI_MAX_RETRIES=2`, `AI_MAX_CONCURRENT=2`, `AI_ENABLE_FALLBACK=true` | `aiConfig.js`, `OllamaProvider.js`, `providerFactory.js` | `VERIFIED (2026-12-22)` — chat script checks `30/30`; structured `FarmerAlertAgent` JSON: `en`/`hi` valid, `gu` fallback (`docs/results/langEval-qwen2.5-3b-2026-12-22.json`) |
+| **Qwen 2.5 3B** | `qwen2.5:3b` (default) | Local (Ollama) | `AI_PROVIDER=ollama`, `OLLAMA_BASE_URL=http://localhost:11434`, `OLLAMA_MODEL=qwen2.5:3b`, `AI_REQUEST_TIMEOUT_MS=60000`, `AI_MAX_RETRIES=2`, `AI_MAX_CONCURRENT=2`, `AI_ENABLE_FALLBACK=true` | `aiConfig.js`, `OllamaProvider.js`, `providerFactory.js` | `VERIFIED (2026-12-24, commit 92ab2b6)` — chat script checks `30/30` (`fallbackRate: 0.2`); structured `FarmerAlertAgent` JSON: `en`/`hi` valid, `gu` fallback (`docs/results/final-92ab2b6/12-langEval-3b.json`) |
 | **Qwen 2.5 7B** | `qwen2.5:7b` (recommended option) | Local (Ollama) | Set `OLLAMA_MODEL=qwen2.5:7b` | `server/.env.example`, `docs/AI_MODEL_RUNBOOK.md` | `VERIFIED (2026-12-22)` — chat script checks `30/30`; structured `FarmerAlertAgent` JSON: `en`/`hi`/`gu` valid (`docs/results/langEval-qwen2.5-7b-2026-12-22.json`) |
 | **MockAIProvider** | `mock` | In-process (tests) | `AI_PROVIDER=mock` or `AI_FALLBACK_PROVIDER=mock` | `MockAIProvider.js`, `providerFactory.js` | `IMPLEMENTED AND TESTED` (automated CI & unit test suites) |
 | **IBM Granite (`watsonx.ai`)** | Legacy reference only | Removed | `graniteExplanation` deprecated alias in `analytics.routes.js` (target removal `v2.1` / `2027-03-01`) | `analytics.routes.js` | `DEPRECATED` (no IBM runtime dependency in active execution path) |
@@ -634,12 +634,12 @@ flowchart LR
 - **Remaining `4` Standalone Server Test Files (`26` total in `server/src/tests/` vs `22` in `npm run test:all`):**
   - `node server/src/tests/aiProviderTest.mjs`: `PASS` with live Ollama `qwen2.5:3b` (`437 ms` response, `49 ms` health latency; `docs/results/ollama-d2-2026-12-22.txt`).
   - `node server/src/tests/domainClassifier.eval.mjs`: `30/30` domain classification passed (**classifier accuracy only, NOT language generation quality**).
-  - `node server/src/tests/langEval.mjs`: `PASS` with live Ollama `qwen2.5:3b` (`30/30` chat script checks EN/HI/GU, `fallbackRate: 0`; structured `FarmerAlertAgent` JSON check: `gu` fell back, `validFields: false` on EN/HI/GU; `docs/results/langEval-qwen2.5-3b-2026-12-22.json`) and with live Ollama `qwen2.5:7b` on `2026-12-22T08:39:41.999Z` (`30/30` chat script checks EN/HI/GU, `fallbackRate: 0`; structured `FarmerAlertAgent` JSON check: `en`/`hi`/`gu` all `isFallback: false`, `validFields: true`; `docs/results/langEval-qwen2.5-7b-2026-12-22.json`).
+  - `node server/src/tests/langEval.mjs`: `PASS` with live Ollama `qwen2.5:3b` on `2026-12-24T06:03:05.733Z` (`30/30` chat script checks EN/HI/GU, `fallbackRate: 0.2`; structured `FarmerAlertAgent` JSON: `en`/`hi` valid, `gu` fallback; `docs/results/final-92ab2b6/12-langEval-3b.json`) and with live Ollama `qwen2.5:7b` (`run at 2026-12-22T08:39:41.999Z`: `30/30` chat script checks EN/HI/GU, `fallbackRate: 0`; structured `FarmerAlertAgent` JSON: `en`/`hi`/`gu` valid; `docs/results/langEval-qwen2.5-7b-2026-12-22.json`).
   - `server/src/tests/mqttIntegration.test.mjs`: **`PASS` (`22/22` live against Eclipse Mosquitto `2.1.4`, `docs/results/mqtt-integration-2026-12-22.txt`)**; skips gracefully if Mosquitto binary is unavailable.
   - `client/e2e/smoke.spec.mjs`: **`PASS` (`4/4` in `5.8s`)** via Playwright `1.66.1` Chromium (`docs/results/playwright-2026-12-22.txt`; fixed `E2E-A01` consent checkbox & `E2E-A02` `exact: true` locator).
 - **Load Test (`k6 v2.4.0` — `perf/k6-readings.js`, single local machine):** **`PASS` (`150/150` checks `100%`, `9.86 req/s`, `avg=6.63ms`, `p95=16.79ms`, `0.00%` error rate; `5` VUs, `15s`)** — *not production sizing* (`docs/PERFORMANCE.md`, `docs/results/k6-2026-12-22.txt`).
 - **Encrypted Backup & Restore Verification (`2026-12-22`):** `backup-db.mjs` (`AES-256-GCM`) → `restore-db.mjs` into separate temp DB passed with **`26/26` tables and `0` row-count differences** (temp DB dropped & throwaway dump deleted).
-- **Frontend Production Build (`cd client ; npm run build` — final canonical run, `2026-12-22`):** `2319 modules transformed`, built in `3.23s`, entry JS chunk `331.79 kB` (`104.44 kB` gzip), PWA precache `46` entries (`1225.74 KiB`). *Known time-varying numbers:* build time and test durations vary by machine and load.
+- **Frontend Production Build (`cd client ; npm run build` — final canonical run, `2026-12-24`, `docs/results/final-92ab2b6/04-client-build.txt`):** `2319 modules transformed`, built in `24.44s`, entry JS chunk `331.79 kB` (`104.44 kB` gzip), PWA precache `46` entries (`1225.74 KiB`). *Known time-varying numbers:* build time and test durations vary by machine and load.
 
 ---
 
@@ -756,13 +756,13 @@ flowchart LR
 
 ## 1. Audit Header
 - **Audit Date / Time:** `2026-12-24`
-- **Branch / HEAD:** `main` (`e5e633b`; full VPS report in [VPS_DEPLOYMENT_AND_SMOKE_TEST_REPORT.md](./docs/VPS_DEPLOYMENT_AND_SMOKE_TEST_REPORT.md))
+- **Branch / HEAD:** `main` (`92ab2b6`; full VPS report in [VPS_DEPLOYMENT_AND_SMOKE_TEST_REPORT.md](./docs/VPS_DEPLOYMENT_AND_SMOKE_TEST_REPORT.md))
 - **Mode:** Complete live source + evidence reconciliation.
 - **Superseded History:** Older audit snapshots (`f4944ff` and `ab818cf`) are preserved in [AUDIT_SNAPSHOTS_2026-12-21.md](./docs/archive/AUDIT_SNAPSHOTS_2026-12-21.md); `2026-12-22` execution logs are archived in [EXECUTION_RECORDS_2026-12-22.md](./docs/archive/EXECUTION_RECORDS_2026-12-22.md).
 
 ## 2. Executive Summary & Metrics (`scripts/count-stats.mjs`)
 
-Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype with hardware-ready architecture**. All `22` backend suites in `npm run test:all` pass (`186` passed, `0` failed, `2` skipped in offline `AI_PROVIDER=mock` mode; `0` FK errors), Prisma baseline migration `20261127000000_init_base_schema` (`16/16` migrations, `0` drift) passes on fresh empty DBs, expanded `smoke-test.mjs` passes **`21/21`** locally in production mode, Playwright E2E passes **`4/4` (`5.8s`)**, real Eclipse Mosquitto `2.1.4` passes **`22/22`**, live Ollama `qwen2.5:3b` & `qwen2.5:7b` pass **`30/30` chat script checks**, `k6 v2.4.0` passes **`150/150` (`p95=16.79ms`, local single machine)**, `arduino-cli v1.6.1` compiles `esp32_salinity_node.ino` (`83%` flash / `15%` RAM), `docs/openapi.json` is synced (`77` paths, `87` operations), encrypted backup/restore verified (`26/26` tables exact match), and the client Vite PWA production build passes (`3.23s`). It is **not** physically hardware-tested, HIL-tested, field-validated, scientifically signed off, Docker-container executed locally, or remotely VPS-deployed.
+Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype with hardware-ready architecture**. All `22` backend suites in `npm run test:all` pass (`186` passed, `0` failed, `2` skipped in offline `AI_PROVIDER=mock` mode; `0` FK errors), Prisma baseline migration `20261127000000_init_base_schema` (`16/16` migrations, `0` drift) passes on fresh empty DBs, expanded `smoke-test.mjs` passes **`21/21`** (`6/6` base) locally in production mode, Playwright E2E passes **`5/5` (`24.0s`)**, real Eclipse Mosquitto `2.1.4` passes **`22/22`**, live Ollama `qwen2.5:3b` & `qwen2.5:7b` pass **`30/30` chat script checks**, `k6 v2.4.0` passes **`150/150` (`p95=16.79ms`, local single machine)**, `arduino-cli v1.6.1` compiles `esp32_salinity_node.ino` (`83%` flash / `15%` RAM), `docs/openapi.json` is synced (`77` paths, `87` operations), encrypted backup/restore verified (`26/26` tables exact match), and the client Vite PWA production build passes (`24.44s`, `2319` modules, `46` precache entries). It is **not** physically hardware-tested, HIL-tested, field-validated, scientifically signed off, Docker-container executed locally, or remotely VPS-deployed.
 
 | Repository Metric (`node scripts/count-stats.mjs`) | Verified Value (`2026-12-22`) |
 |---|---:|
@@ -788,7 +788,7 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 
 | No. | Subsystem / Feature | Exists | Integrated | Working | Tested | Real Data | Production Ready | Status & Key Limitations |
 |---:|---|---|---|---|---|---|---|---|
-| 1 | Frontend SPA (`16` pages, `18` routes) | Yes | Yes | Yes | Yes | Seed/API | Partial | `vite build` passes (`3.23s`, `2319` modules, `46` precache entries); Playwright `1.66.1` Chromium E2E **`4/4` PASS (`5.8s`)** |
+| 1 | Frontend SPA (`16` pages, `18` routes) | Yes | Yes | Yes | Yes | Seed/API | Partial | `vite build` passes (`24.44s`, `2319` modules, `46` precache entries); Playwright `1.66.1` Chromium E2E **`5/5` PASS (`24.0s`)** |
 | 2 | Backend REST API (`87` routes) & OpenAPI | Yes | Yes | Yes | Yes | DB | Partial | `87` routes; lazy-loaded Swagger/UI; `docs/openapi.json` synced (`77` paths, `87` ops); `smoke-test.mjs` base `6/6` & `SMOKE_FULL` `21/21` local prod-mode PASS |
 | 3 | PostgreSQL + Prisma (`25` models, `16` migrations) | Yes | Yes | Yes | Yes | Seeded | Partial | Baseline `20261127000000_init_base_schema` fixes `MIG-A01` (`16/16` from empty DB, `0` drift); encrypted backup/restore `26/26` exact match |
 | 4 | Real-Time Socket.IO (`23` events) | Yes | Yes | Yes | Yes | Live DB | Partial | Room-scoped `emitToFarm` tested (`socketIsolation.e2e.mjs`: Farmer A=1, Farmer B=0, ADMIN=1) + `smoke-test.mjs` connect/disconnect |
@@ -836,10 +836,10 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 | **TOTAL (`22` suites)** | **`PASS`** | **`186`** | **`0`** | **`2`** |
 
 **Standalone & External Checks:**
-- `client` `npm run build` (final canonical run, `2026-12-22`): `PASS` — `2319 modules transformed`, built in `3.23s`, entry JS `331.79 kB` (`104.44 kB` gzip), PWA precache `46` entries (`1225.74 KiB`). *Build time and test durations vary by machine and load.*
+- `client` `npm run build` (final canonical run, `2026-12-24`, `docs/results/final-92ab2b6/04-client-build.txt`): `PASS` — `2319 modules transformed`, built in `24.44s`, entry JS `331.79 kB` (`104.44 kB` gzip), PWA precache `46` entries (`1225.74 KiB`). *Build time and test durations vary by machine and load.*
 - `eval-shc-ocr.mjs` (synthetic 5-card PNG run, `2026-12-22`): `EXECUTED` without crashing (`docs/results/shc-ocr-2026-12-22.json`, `0/5` on pixelated synthetic templates; real Gujarat SHC photos still required for field accuracy validation).
 - `domainClassifier.eval.mjs`: `PASS` (`30/30` classifier accuracy only, not generation quality; `docs/results/local-checks-2026-12-21.txt`).
-- `langEval.mjs` (`qwen2.5:3b` & `qwen2.5:7b` live on `2026-12-22`): `PASS` — `qwen2.5:3b` (`30/30` chat script checks EN/HI/GU, `fallbackRate: 0`; structured JSON `gu` fell back; `docs/results/langEval-qwen2.5-3b-2026-12-22.json`) and `qwen2.5:7b` (`2026-12-22T08:39:41.999Z`: `30/30` chat script checks EN/HI/GU, `fallbackRate: 0`; structured JSON `en`/`hi`/`gu` all `isFallback: false`, `validFields: true`; `docs/results/langEval-qwen2.5-7b-2026-12-22.json`).
+- `langEval.mjs` (`qwen2.5:3b` on `2026-12-24` & `qwen2.5:7b` on `2026-12-22`): `PASS` — `qwen2.5:3b` (`30/30` chat script checks EN/HI/GU, `fallbackRate: 0.2`; structured `FarmerAlertAgent` JSON: `en`/`hi` valid, `gu` fallback; `docs/results/final-92ab2b6/12-langEval-3b.json`) and `qwen2.5:7b` (`2026-12-22T08:39:41.999Z`: `30/30` chat script checks EN/HI/GU, `fallbackRate: 0`; structured `FarmerAlertAgent` JSON: `en`/`hi`/`gu` valid; `docs/results/langEval-qwen2.5-7b-2026-12-22.json`).
 - `chatAdvisorDomain.test.mjs` (live Ollama `qwen2.5:3b`): **`PASS` (`33/33, 0 skipped`; `docs/results/ollama-d2-2026-12-22.txt`)**.
 - `aiProviderTest.mjs` (live Ollama `qwen2.5:3b`): **`PASS` (`437 ms` response, `49 ms` health latency)**.
 - Playwright (`client/e2e/smoke.spec.mjs`, Chromium `1.66.1`): **`PASS` (`4/4` in `5.8s`; `docs/results/playwright-2026-12-22.txt`)**.
@@ -857,7 +857,7 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 | **BUG-A03** | `chatAdvisorDomain.test.mjs` printed `[PASS]` after skipping live Ollama assertion | `RESOLVED` | `server/src/tests/helpers/testReport.mjs`, `chatAdvisorDomain.test.mjs`, `server/scripts/run-all-tests.mjs` | Verified with live Ollama (`33/33, 0 skip`) and offline (`32/0/1 skip`) |
 | **PRIV-A01** | Missing HTTP tests for DPDP privacy consent, export & deletion | `RESOLVED` | `server/src/tests/privacyHttp.test.mjs` | `8/8` passing in `npm run test:all` (`22` suites) |
 | **CI-A01/A02** | Missing `client npm ci` & `prisma/seed.js` in CI `server` job; `ragE2E` mock-mode & `smoke.spec.mjs` auth | `RESOLVED` | `.github/workflows/ci.yml`, `ragE2E.test.mjs`, `smoke.spec.mjs` | Run `51149350348` (`5be5071`): `7/7` jobs PASS |
-| **EVAL-A01** | `langEval.mjs` passed `risk` instead of `riskResult` to `runFarmerAlertAgent` | `RESOLVED` | `server/src/tests/langEval.mjs:93` | Fixed & verified (`docs/results/langEval-qwen2.5-3b-2026-12-22.json`) |
+| **EVAL-A01** | `langEval.mjs` passed `risk` instead of `riskResult` to `runFarmerAlertAgent` | `RESOLVED` | `server/src/tests/langEval.mjs:93` | Fixed & verified (`docs/results/final-92ab2b6/12-langEval-3b.json`) |
 | **E2E-A01/A02** | Playwright Test 1 missed consent checkbox; Test 4 ambiguous `EN` locator; fresh-context auth | `RESOLVED` | `client/e2e/smoke.spec.mjs` | Fixed & verified (`4/4` PASS locally & in CI Run `51149350348`) |
 | **PW-A01** | Playwright dependency declared in `client/package.json` was missing from local `node_modules` | `RESOLVED` | `client/package.json`, `client/node_modules/@playwright/test` | Installed `1.66.1` + Chromium (`^1.66.1` aligned); `4/4` smoke flows passing |
 | **FW-A01** | ESP32 sketch failed to compile on ESP-IDF 5.x (`esp_task_wdt_init`) | `RESOLVED` | `firmware/esp32_salinity_node/esp32_salinity_node.ino:89` | Fixed with `ESP_IDF_VERSION` guard; `COMPILE_EXIT=0` (`83%` flash, `15%` RAM); `TEMPLATE — NOT HIL TESTED` |
@@ -882,7 +882,7 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 
 | # | Dimension | Score | Reason, Evidence & Main Weakness |
 |---:|---|---:|---|
-| 1 | Frontend functionality | `8.5/10` | `16` lazy pages build cleanly (`3.23s`, `46` precache entries); Playwright `4/4` (`5.8s`) PASS. |
+| 1 | Frontend functionality | `8.5/10` | `16` lazy pages build cleanly (`24.44s`, `46` precache entries); Playwright `5/5` (`24.0s`) PASS. |
 | 2 | Backend functionality | `9.0/10` | `87` routes, Zod 4, lazy OpenAPI, fail-safe Phase 0 failure handling (`phase0Failure.test.mjs`), strict LoRaWAN webhook, local prod smoke-test (`6/6` base, `21/21` `SMOKE_FULL`). |
 | 3 | Database reliability | `9.0/10` | `25` models, `16` migrations (`20261127000000_init_base_schema` verified from empty DB, `0` drift), encrypted backup/restore `26/26` exact match. |
 | 4 | API integration | `8.5/10` | Consistent RBAC + synced `docs/openapi.json` (`77` paths, `87` operations). |

@@ -1,0 +1,25 @@
+Running smoke tests against http://127.0.0.1:5001 (mode=FULL) ...
+
+[PASS] Public health minimal (/api/health) — HTTP 200
+[PASS] Public sensor registry (/api/iot/sensor-registry) — HTTP 200
+[PASS] Public what-if scenarios (/api/what-if/scenarios) — HTTP 200
+[PASS] Protected AI health rejects anon (/api/ai/health) — HTTP 401
+[PASS] Protected farms list rejects anon (/api/farms) — HTTP 401
+[PASS] Protected metrics rejects anon (/api/metrics) — HTTP 401
+[PASS] Auth rejects invalid login (/api/auth/login) — HTTP 401
+[PASS] Auth rejects invalid Bearer token (/api/auth/me) — HTTP 401
+[PASS] Auth register disposable user (/api/auth/register) — HTTP 201
+[PASS] Auth /api/auth/me returns profile (/api/auth/me) — HTTP 200
+[PASS] Farm list accessible (/api/farms) — HTTP 200
+[PASS] Create isolated smoke farm (/api/farms) — HTTP 201
+[PASS] Get smoke farm detail (/api/farms/cmy15xbg40004duqqws2rqyna) — HTTP 200
+[PASS] Submit reading & compute risk (/api/readings) — HTTP 201
+[PASS] Read persisted readings (/api/farms/cmy15xbg40004duqqws2rqyna/readings) — HTTP 200
+[PASS] Risk explanation factors sum (/api/farms/cmy15xbg40004duqqws2rqyna/risk/explanation) — HTTP 200
+[PASS] Authenticated AI health (/api/ai/health) — HTTP 200
+[PASS] Salinity forecast endpoint (/api/farms/cmy15xbg40004duqqws2rqyna/forecast) — HTTP 200
+[PASS] Farm insight (EN) (/api/farms/cmy15xbg40004duqqws2rqyna/insight?lang=en) — HTTP 200
+[PASS] Socket.IO authenticated connect/disconnect (/socket.io/) — Connected & disconnected cleanly
+[PASS] Cleanup disposable smoke user & farm (/api/auth/me) — HTTP 200
+
+Smoke test result: 21/21 passed, 0 failed, 0 skipped

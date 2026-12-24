@@ -1,0 +1,1 @@
+﻿BLOCKED locally: docker and gh CLI not installed on this machine. Added docker-prod job in .github/workflows/ci.yml + docker-compose.ci.yml + server/Dockerfile openssl fix; will execute on GitHub Actions upon push.

@@ -1,0 +1,1 @@
+﻿BLOCKED locally: k6 binary not installed on this machine (prior verified 150/150 checks p95=16.79ms in docs/results/k6-2026-12-22.txt).

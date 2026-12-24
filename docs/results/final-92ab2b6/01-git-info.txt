@@ -1,0 +1,30 @@
+﻿HEAD: 92ab2b6d6a16071ac4808b699398cc80153b6121
+SHORT: 92ab2b6
+=== GIT STATUS ===
+On branch main
+Your branch is ahead of 'origin/main' by 2 commits.
+  (use "git push" to publish your local commits)
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	docs/results/final-e5e633b/
+
+nothing added to commit but untracked files present (use "git add" to track)
+=== GIT BRANCH -A ===
+  feat/software-hardening
+* main
+  migration/open-source-ai-iot
+  remotes/origin/HEAD -> origin/main
+  remotes/origin/main
+  remotes/origin/migration/open-source-ai-iot
+=== GIT LOG -10 ===
+92ab2b6 chore(closure): harden CI/docker-prod, align deps, add demo-flow E2E, and reconcile docs
+e5e633b docs: record CI Run 51149350348 green and ignore generated test/media outputs
+5be5071 fix(ci,docs): fix ragE2E mock-mode, iotPlugAndPlay, smoke.spec.mjs auth, and reconcile master docs
+5aa5069 docs: finalize agronomist review packet, Bharuch outreach email & apply script
+e89f5dd updates
+233f079 new work
+b620d1b feat(iot): add auto-discovery, MQTT reconnect/retry, ring-buffer sync & remote config
+86bf1d2 docs: finalize showcase-ready report and CI run snapshot
+2f3d54d feat(polish): fix CI schema check, add Sentinel-2 WMS, vite@6, Redis preflight & requestId correlation
+a6e9bc6 docs: add 5 remaining tasks execution record to master report

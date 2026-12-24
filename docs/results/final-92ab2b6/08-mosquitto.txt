@@ -1,0 +1,1 @@
+﻿BLOCKED locally: mosquitto binary not installed on this machine (prior verified 22/22 live Mosquitto 2.1.4 run in docs/results/mqtt-integration-2026-12-22.txt).
