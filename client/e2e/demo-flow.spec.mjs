@@ -42,10 +42,10 @@ test.describe('Salinity Shield AI — Demo Flow E2E', () => {
       data: { farmId: neighborD.id, soilEC: 8.2, groundwaterEC: 6.5, tds: 4100, soilPH: 7.8, moisture: 36, waterLevel: 1.4 },
     })
     await page.request.post('/api/readings', {
-      data: { farmId: bhavnagarA.id, soilEC: 9.4, groundwaterEC: 7.2, tds: 4800, soilPH: 7.9, moisture: 34, waterLevel: 1.3 },
+      data: { farmId: bhavnagarA.id, soilEC: 12.0, groundwaterEC: 8.5, tds: 5500, soilPH: 8.2, moisture: 34, waterLevel: 1.2 },
     })
     await page.request.post('/api/readings', {
-      data: { farmId: bhavnagarA.id, soilEC: 9.5, groundwaterEC: 7.3, tds: 4850, soilPH: 7.9, moisture: 34, waterLevel: 1.3 },
+      data: { farmId: bhavnagarA.id, soilEC: 12.2, groundwaterEC: 8.6, tds: 5600, soilPH: 8.2, moisture: 34, waterLevel: 1.2 },
     })
 
     await expect.poll(async () => {
