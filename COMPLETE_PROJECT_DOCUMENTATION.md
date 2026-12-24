@@ -38,10 +38,10 @@
 - **Project Domain:** Coastal Soil & Groundwater Salinity Management, Agronomic Risk Scoring, Multilingual Farmer Advisory
 - **Target Geography:** Coastal Gujarat, India — specifically modeled around **Bhavnagar**, **Jamnagar**, and **Kutch** (with architecture portable to other arid/coastal agricultural belts).
 - **Seeded Demonstration Farms (`server/prisma/seed.js`):**
-  1. `Coastal Farm — Bhavnagar A` (`21.7645, 72.1519`, Cotton, `4.5 ha`, `APPROVE_TO_ACT`)
+  1. `Coastal Farm — Bhavnagar A` (`21.4627, 72.1525`, Cotton, `4.5 ha`, `APPROVE_TO_ACT`)
   2. `Delta Farm — Jamnagar B` (`22.4707, 70.0577`, Groundnut, `6.2 ha`, `ADVISORY_ONLY`)
-  3. `Rann Farm — Kutch C` (`23.0225, 70.1180`, Bajra / Pearl Millet, `8.0 ha`, `ADVISORY_ONLY`)
-  4. `Bhavnagar Inland Neighbor — D` (`21.7820, 72.1680`, ~2.5 km inland from Bhavnagar A, Groundnut, `3.5 ha`, `APPROVE_TO_ACT` — enables live ≤ 5 km `RegionalPlumeAlert` demonstrations)
+  3. `Rann Farm — Kutch C` (`22.8329, 69.3534`, Bajra / Pearl Millet, `8.0 ha`, `ADVISORY_ONLY`)
+  4. `Bhavnagar Inland Neighbor — D` (`21.4802, 72.1686`, ~2.56 km inland from Bhavnagar A, Groundnut, `3.5 ha`, `APPROVE_TO_ACT` — enables live ≤ 5 km `RegionalPlumeAlert` demonstrations)
 
 ## 1.2 Problem Statement & Background
 - **Coastal Soil Salinity:** Excess soluble salts in the root zone increase osmotic pressure, reducing crop water uptake, causing leaf burn, stunted growth, and severe yield loss.

@@ -391,6 +391,30 @@ if (fs.existsSync(pwEvidencePath)) {
     }
   }
 }
+
+// D12(h): Seeded demonstration farm coordinates in Part 1.1 must match server/prisma/seed.js
+{
+  const seedPath = path.join(root, 'server', 'prisma', 'seed.js')
+  const seedSrc = fs.readFileSync(seedPath, 'utf8')
+  const seedCoords = {}
+  const seedRegex = /farmName:\s*'([^']+)'[\s\S]*?latitude:\s*([\d.-]+),\s*\r?\n\s*longitude:\s*([\d.-]+)/g
+  let sm
+  while ((sm = seedRegex.exec(seedSrc)) !== null) {
+    seedCoords[sm[1]] = `${sm[2]}, ${sm[3]}`
+  }
+  const part11Match = doc.match(/## 1\.1 Identity & Domain([\s\S]*?)## 1\.2/)
+  if (part11Match) {
+    const part11 = part11Match[1]
+    for (const [farmName, coordStr] of Object.entries(seedCoords)) {
+      checked++
+      const line = part11.split(/\r?\n/).find(l => l.includes(farmName))
+      if (!line || !line.includes(coordStr)) {
+        console.error(`SEED COORD MISMATCH in Part 1.1 for "${farmName}": expected "${coordStr}" from seed.js`)
+        failures++
+      }
+    }
+  }
+}
 }
 
 if (failures > 0) {

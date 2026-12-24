@@ -67,10 +67,10 @@ test('Water quality computes SAR and RSC only when ions are present (never inven
 
 test('Geospatial IDW interpolates regional EC and marks estimate + uncertainty', () => {
   const farms = [
-    { id: 'f1', farmName: 'Farm A', latitude: 21.7645, longitude: 72.1519, readings: [{ soilEC: 6.0, groundwaterEC: 4.0, timestamp: new Date().toISOString() }] },
-    { id: 'f2', farmName: 'Farm B', latitude: 21.7820, longitude: 72.1680, readings: [{ soilEC: 2.0, groundwaterEC: 1.5, timestamp: new Date().toISOString() }] },
+    { id: 'f1', farmName: 'Farm A', latitude: 21.4627, longitude: 72.1525, readings: [{ soilEC: 6.0, groundwaterEC: 4.0, timestamp: new Date().toISOString() }] },
+    { id: 'f2', farmName: 'Farm B', latitude: 21.4802, longitude: 72.1686, readings: [{ soilEC: 2.0, groundwaterEC: 1.5, timestamp: new Date().toISOString() }] },
   ]
-  const idw = interpolateRegionalSalinity(21.7730, 72.1600, farms)
+  const idw = interpolateRegionalSalinity(21.4715, 72.1605, farms)
   assertEqual(idw.ok, true)
   assertEqual(idw.isEstimated, true)
   assertEqual(idw.interpolationMethod, 'IDW_HAVERSINE')

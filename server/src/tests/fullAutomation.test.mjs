@@ -182,15 +182,15 @@ await test('Anti-False-Trigger & Predictive Sensor Health detect expired calibra
 })
 
 await test('Regional Plume Haversine 5km broadcasts alert to nearby farm', async () => {
-  const dist = haversineKm(21.7645, 72.1519, 21.7845, 72.1619)
+  const dist = haversineKm(21.4627, 72.1525, 21.4802, 72.1686)
   assert(dist > 1 && dist < 5, `Expected 1..5 km, got ${dist}`)
 
   const createdAlerts = []
   const mockPrisma = {
     farm: {
       findMany: async () => [
-        { id: 'f2', farmName: 'Neighbor Farm', latitude: 21.7845, longitude: 72.1619 },
-        { id: 'f3', farmName: 'Far Farm', latitude: 23.0, longitude: 70.0 },
+        { id: 'f2', farmName: 'Neighbor Farm', latitude: 21.4802, longitude: 72.1686 },
+        { id: 'f3', farmName: 'Far Farm', latitude: 22.8329, longitude: 69.3534 },
       ],
     },
     regionalPlumeAlert: {
@@ -202,7 +202,7 @@ await test('Regional Plume Haversine 5km broadcasts alert to nearby farm', async
     },
   }
   const res = await checkAndBroadcastPlumeAlerts(
-    { id: 'f1', farmName: 'Source Farm', latitude: 21.7645, longitude: 72.1519 },
+    { id: 'f1', farmName: 'Source Farm', latitude: 21.4627, longitude: 72.1525 },
     { groundwaterEC: 4.8 },
     { trend: 'WORSENING', trendChangePercent: 25 },
     null,
@@ -210,6 +210,32 @@ await test('Regional Plume Haversine 5km broadcasts alert to nearby farm', async
   )
   assertEqual(res.length, 1)
   assertEqual(createdAlerts[0].targetFarmId, 'f2')
+})
+
+await test('Seeded Bhavnagar A-D Haversine distance <= 5 km and Farms B & C > 5 km from both', async () => {
+  const fs = await import('node:fs')
+  const path = await import('node:path')
+  const { fileURLToPath } = await import('node:url')
+  const seedPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../prisma/seed.js')
+  const seedSrc = fs.readFileSync(seedPath, 'utf8')
+  const farmCoords = []
+  const farmRegex = /farmName:\s*'([^']+)'[\s\S]*?latitude:\s*([\d.-]+),\s*\r?\n\s*longitude:\s*([\d.-]+)/g
+  let m
+  while ((m = farmRegex.exec(seedSrc)) !== null) {
+    farmCoords.push({ farmName: m[1], lat: Number(m[2]), lon: Number(m[3]) })
+  }
+  const farmA = farmCoords.find(f => /Bhavnagar A/.test(f.farmName))
+  const farmB = farmCoords.find(f => /Jamnagar B/.test(f.farmName))
+  const farmC = farmCoords.find(f => /Kutch C/.test(f.farmName))
+  const farmD = farmCoords.find(f => /Bhavnagar Inland Neighbor/.test(f.farmName))
+  assert(farmA && farmB && farmC && farmD, 'All 4 seeded farms must have coordinates in seed.js')
+
+  const distAD = haversineKm(farmA.lat, farmA.lon, farmD.lat, farmD.lon)
+  assert(distAD <= 5.0 && distAD >= 1.0, `Expected A-D distance <= 5 km (>= 1 km), got ${distAD}`)
+  assert(haversineKm(farmB.lat, farmB.lon, farmA.lat, farmA.lon) > 5.0, 'Farm B must be > 5 km from Farm A')
+  assert(haversineKm(farmB.lat, farmB.lon, farmD.lat, farmD.lon) > 5.0, 'Farm B must be > 5 km from Farm D')
+  assert(haversineKm(farmC.lat, farmC.lon, farmA.lat, farmA.lon) > 5.0, 'Farm C must be > 5 km from Farm A')
+  assert(haversineKm(farmC.lat, farmC.lon, farmD.lat, farmD.lon) > 5.0, 'Farm C must be > 5 km from Farm D')
 })
 
 await test('Economics Engine, Scheme Matcher, SHC Parser & PDF Audit Digest', async () => {
