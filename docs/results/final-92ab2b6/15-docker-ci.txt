@@ -1,1 +1,4 @@
-﻿BLOCKED locally: docker and gh CLI not installed on this machine. Added docker-prod job in .github/workflows/ci.yml + docker-compose.ci.yml + server/Dockerfile openssl fix; will execute on GitHub Actions upon push.
+﻿GitHub Actions Run 51524860058 (commit ab253d4):
+URL: https://github.com/VyasVraj/-Smart-Salinity-Ingress-Coastal-Farmland-Protection-Advisor-/actions/runs/51524860058
+docker-prod job: completed / success (docker compose config, build, up -d, /api/health, SMOKE_FULL=true 21/21, server restart idempotent migrate deploy, down -v).
+Other jobs in Run 51524860058: client=success, server=success, npm-audit=success, firmware=success, client-e2e=success, integration=success (doc-counts failed only due to shallow actions/checkout fetch-depth: 1; fixed in .github/workflows/ci.yml).

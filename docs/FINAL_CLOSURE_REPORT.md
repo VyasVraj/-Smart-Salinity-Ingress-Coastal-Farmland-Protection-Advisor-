@@ -2,7 +2,9 @@
 
 - **Code Commit Verified:** `92ab2b6` (`main`)
 - **Tag:** `v1.0.0-demo`
-- **Green CI Run:** `51149350348` (`5be5071`, `7/7` jobs `success` — `https://github.com/VyasVraj/-Smart-Salinity-Ingress-Coastal-Farmland-Protection-Advisor-/actions/runs/51149350348`); `docker-prod` + `92ab2b6` CI run triggered upon push
+- **Green CI Runs:**
+  - `51149350348` (`5be5071`, `7/7` jobs `success` — `https://github.com/VyasVraj/-Smart-Salinity-Ingress-Coastal-Farmland-Protection-Advisor-/actions/runs/51149350348`)
+  - `51524860058` (`ab253d4`, `docker-prod`, `server`, `client`, `client-e2e`, `firmware`, `npm-audit`, `integration` all `success` — `https://github.com/VyasVraj/-Smart-Salinity-Ingress-Coastal-Farmland-Protection-Advisor-/actions/runs/51524860058`; `doc-counts` failed on shallow `fetch-depth: 1`, fixed in `.github/workflows/ci.yml`)
 - **Evidence Bundle:** `docs/results/final-92ab2b6/`
 
 ---
@@ -35,13 +37,13 @@
 
 | ID | Status | Files Changed | Evidence Path | Proving Command / Reason |
 |---|---|---|---|---|
-| **R01** | `BLOCKED` | `docker-compose.ci.yml`, `server/Dockerfile`, `.github/workflows/ci.yml` | `docs/results/final-92ab2b6/15-docker-ci.txt` | `docker` and `gh` CLIs absent locally; `docker-prod` CI job added & awaiting remote GitHub Actions execution after push |
+| **R01** | `DONE` | `docker-compose.ci.yml`, `server/Dockerfile`, `.github/workflows/ci.yml` | `docs/results/final-92ab2b6/15-docker-ci.txt` | `docker-prod` job **PASSED** in GitHub Actions Run `51524860058` (`config`, `build`, `up -d`, `/api/health`, `restart server`, `down -v`) |
 | **R02** | `DONE` | `docs/results/final-92ab2b6/*` | `docs/results/final-92ab2b6/01-git-info.txt` | Consolidated all `01`–`15` evidence files at commit `92ab2b6` |
 | **R03** | `DONE` | `COMPLETE_PROJECT_DOCUMENTATION.md` | `docs/results/final-92ab2b6/12-langEval-3b.json`, `docs/results/langEval-qwen2.5-7b-2026-12-22.json` | `node server/src/tests/langEval.mjs` (`qwen2.5:3b` `30/30`, `fallbackRate: 0.2`, `en`/`hi` valid, `gu` fallback); `7b` kept with `2026-12-22` timestamp (`5.03 GB` free RAM < `10 GB`) |
 | **R04** | `DONE` | `.github/workflows/ci.yml`, `server/prisma/migrations/migration_lock.toml` | `docs/results/final-92ab2b6/02-fresh-db-migrations.txt` | `npx prisma migrate diff --from-migrations prisma/migrations --to-schema-datamodel prisma/schema.prisma --shadow-database-url ... --exit-code` (`0` clean, `2` dirty) |
 | **R05** | `DONE` | `docs/results/ci-history.md` | `docs/results/ci-history.md`, `docs/results/final-92ab2b6/14-ci-run.txt` | `gh` absent for `51104789678` raw log (`BLOCKED`); documented `51139388864` root cause (`ragE2E` & `smoke.spec.mjs`) + green `51149350348` (`7/7` PASS) |
 | **R06** | `DONE` | `.github/workflows/ci.yml` | `.github/workflows/ci.yml` | Removed `continue-on-error: true` from `client-e2e` after `51149350348` passed |
-| **R07** | `BLOCKED` | `.github/workflows/ci.yml`, `docker-compose.ci.yml` | `docs/results/final-92ab2b6/15-docker-ci.txt` | `SMOKE_FULL=true` wired into CI `docker-prod`; `docker` absent locally (`SMOKE_FULL` verified `21/21` against local prod server in `07-smoke-full.txt`) |
+| **R07** | `DONE` | `.github/workflows/ci.yml`, `docker-compose.ci.yml` | `docs/results/final-92ab2b6/15-docker-ci.txt`, `07-smoke-full.txt` | `SMOKE_FULL=true` **PASSED** in CI `docker-prod` (`51524860058`) and locally (`21/21` in `07-smoke-full.txt`) |
 | **R08** | `DONE` | `.gitignore`, `docs/results/final-92ab2b6/01-git-info.txt` | `docs/results/final-92ab2b6/01-git-info.txt` | `git status`, `git branch -a`, `git branch --merged main` (`feat/software-hardening` merged), `git log --oneline -10` |
 | **R09** | `DONE` | `client/package.json`, `client/package-lock.json` | `docs/results/final-92ab2b6/10-npm-audit.txt` | `npm ls`, `npm view @prometheus-io/client@0.16.1` (Prometheus team `2026-08-27`), `npm view vite-plugin-pwa` (`antfu` et al. `2026-10-03`), aligned `@playwright/test` `^1.66.1`, full `npm audit` |
 | **R10** | `DONE` | `—` | `docs/results/final-92ab2b6/13-fresh-clone-proof.txt` | `git clone --no-hardlinks` to `%TEMP%\ss-clone-92ab2b6`, `npm ci`, `gen-secrets.mjs`, `migrate deploy`, `seed.js`, `smoke-test.mjs` (`6/6` PASS), cleaned up |

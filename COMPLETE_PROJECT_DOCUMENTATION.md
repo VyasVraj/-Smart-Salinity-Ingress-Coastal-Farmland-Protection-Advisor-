@@ -845,7 +845,7 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 - Playwright (`client/e2e/smoke.spec.mjs`, Chromium `1.66.1`): **`PASS` (`4/4` in `5.8s`; `docs/results/playwright-2026-12-22.txt`)**.
 - `k6 v2.4.0` (`perf/k6-readings.js`, 5 VUs / 15s, single local machine): **`PASS` (`150/150` checks `100%`, `9.86 req/s`, `p95=16.79ms`, `0.00%` error rate; `docs/results/k6-2026-12-22.txt`)**.
 - `mqttIntegration.test.mjs`: **`PASS` (`22/22` live against Eclipse Mosquitto `2.1.4`; `docs/results/mqtt-integration-2026-12-22.txt`)**.
-- `docker compose config`: `BLOCKED` locally (`docker` CLI absent locally; `docker-prod` job added to `.github/workflows/ci.yml`).
+- `docker compose config`: `BLOCKED` locally (`docker` CLI absent locally; `docker-prod` CI job **PASSED** in GitHub Actions Run `51524860058`).
 - `arduino-cli` (`v1.6.1`, `esp32:esp32@4.0.0`): **`PASS` (`COMPILE_EXIT=0` after `FW-A01` fix — flash `1095289 B` `83%`, RAM `52160 B` `15%`; `docs/results/firmware-compile-2026-12-22.txt`)**. *Label stays `TEMPLATE — NOT HIL TESTED`.*
 
 ## 6. Bug & Issue Register (Current Status)
