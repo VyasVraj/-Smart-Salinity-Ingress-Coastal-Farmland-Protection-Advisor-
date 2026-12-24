@@ -1,0 +1,9 @@
+# CI override for docker-compose.prod.yml:
+# Publishes server directly over HTTP on 127.0.0.1:5000 and disables Caddy TLS/domain binding.
+services:
+  server:
+    ports:
+      - "127.0.0.1:5000:5000"
+
+  caddy:
+    profiles: ["disabled"]

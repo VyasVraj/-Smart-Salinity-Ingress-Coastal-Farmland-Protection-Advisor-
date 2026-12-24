@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { execSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { collectStats } from './count-stats.mjs'
 
@@ -175,11 +176,81 @@ for (const m of doc.matchAll(/\b(\d+)\s+suites\b/gi)) {
   }
 }
 
-// E1c: Forbid known stale phrases in master doc
-for (const phrase of ['82 operations', 'pre-Phase-2', '1 route behind', 'PMFBY Audit PDF']) {
+// E1c & D12(c): Forbid known stale phrases outside <!-- HISTORICAL:START/END --> blocks
+const docWithoutHistorical = doc.replace(/<!--\s*HISTORICAL:START\s*-->[\s\S]*?<!--\s*HISTORICAL:END\s*-->/g, '')
+for (const phrase of [
+  '82 operations',
+  'pre-Phase-2',
+  '1 route behind',
+  'PMFBY Audit PDF',
+  'NOT RUN',
+  'SKIPPED',
+  'not installed',
+  'Ollama offline',
+  '14/14',
+  '74 paths',
+  '83 operations',
+  'db push',
+  'c8f5599',
+]) {
   checked++
-  if (doc.includes(phrase)) {
-    console.error(`STALE PHRASE: found "${phrase}" in master document`)
+  if (docWithoutHistorical.includes(phrase)) {
+    console.error(`STALE PHRASE: found "${phrase}" in master document (outside HISTORICAL block)`)
+    failures++
+  }
+}
+
+// D12(a): API table row count must equal docs/openapi.json operation count
+const apiTableMatch = doc.match(/<!--\s*API_TABLE:START\s*-->([\s\S]*?)<!--\s*API_TABLE:END\s*-->/)
+const openapi = JSON.parse(fs.readFileSync(path.join(root, 'docs', 'openapi.json'), 'utf8'))
+let openapiOpCount = 0
+for (const methods of Object.values(openapi.paths || {})) {
+  for (const m of Object.keys(methods || {})) {
+    if (['get', 'post', 'put', 'patch', 'delete'].includes(m.toLowerCase())) openapiOpCount++
+  }
+}
+checked++
+if (!apiTableMatch) {
+  console.error('MISSING API_TABLE markers in master document')
+  failures++
+} else {
+  const apiRows = apiTableMatch[1]
+    .split(/\r?\n/)
+    .filter(l => /^\| `(GET|POST|PUT|PATCH|DELETE)` \|/.test(l))
+  if (apiRows.length !== openapiOpCount) {
+    console.error(`MISMATCH [API_TABLE]: ${apiRows.length} rows vs ${openapiOpCount} OpenAPI operations`)
+    failures++
+  }
+}
+
+// D12(b): Every docs/results/... path mentioned in master doc must exist on disk
+const resultPathMatches = [...doc.matchAll(/docs\/results\/[A-Za-z0-9._\-\/]+/g)]
+  .map(m => m[0].replace(/[.,;:)`'"]+$/, ''))
+  .filter(p => !p.includes('<sha>') && !p.endsWith('/'))
+for (const relResult of [...new Set(resultPathMatches)]) {
+  checked++
+  if (!fs.existsSync(path.join(root, relResult))) {
+    console.error(`MISSING EVIDENCE FILE: "${relResult}" mentioned in master document does not exist`)
+    failures++
+  }
+}
+
+// D12(d): Header commit SHA exists in git history & warn if server/ or client/ changed after it
+const shaMatch = doc.match(/Verified at commit:\s*`([0-9a-f]{7,40})`/i)
+checked++
+if (!shaMatch) {
+  console.error('MISSING HEADER SHA: "Verified at commit: `<sha>`" not found in master document')
+  failures++
+} else {
+  const hdrSha = shaMatch[1]
+  try {
+    execSync(`git cat-file -t ${hdrSha}`, { cwd: root, stdio: 'ignore' })
+    const changedAfter = execSync(`git diff --name-only ${hdrSha} HEAD -- server/ client/`, { cwd: root, encoding: 'utf8' }).trim()
+    if (changedAfter) {
+      console.warn(`WARN [commit provenance]: server/ or client/ changed after Verified commit ${hdrSha}:\n${changedAfter}`)
+    }
+  } catch {
+    console.error(`INVALID HEADER SHA: commit "${hdrSha}" does not exist in git history`)
     failures++
   }
 }

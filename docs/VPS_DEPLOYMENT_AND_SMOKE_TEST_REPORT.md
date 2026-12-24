@@ -55,7 +55,7 @@
 - **Purpose of `smoke-test.mjs`:** A lightweight, non-destructive, post-deploy HTTP verification script (`scripts/smoke-test.mjs`) validating public liveness/metadata routes, ensuring `/api/health` leaks no internal provider details, and confirming protected routes reject anonymous traffic.
 - **Scope & Distinction:**
   - **Local Development:** **VERIFIED** (`19/19` server suites, `22/22` live Mosquitto `2.1.4` tests, `4/4` Playwright E2E, `k6` local baseline, `qwen2.5:3b` & `qwen2.5:7b` Ollama evals).
-  - **Production-Mode Local Smoke Test:** **VERIFIED** (`6/6 passed` on `http://127.0.0.1:5001` with `NODE_ENV=production REQUIRE_AUTH=true`).
+  - **Production-Mode Local Smoke Test:** **VERIFIED** (`6/6` base mode and `21/21` `SMOKE_FULL=true` on `http://127.0.0.1:5001` with `NODE_ENV=production REQUIRE_AUTH=true`).
   - **Remote VPS Deployment:** **`BLOCKED` (`NOT DEPLOYED`)** — no VPS host, IP, domain, SSH key (`~/.ssh` absent), or remote credentials exist on this machine, and `docker` is not installed locally.
   - **Simulated vs Physical Hardware:** All IoT/actuator tests use simulated/virtual devices. Physical ESP32 hardware is **NOT TESTED**.
 
@@ -68,7 +68,7 @@
 | **Frontend** | React `^18.3.1`, Vite `^5.4.5`, Tailwind CSS `^3.4.11`, `vite-plugin-pwa` `^2.0.0` | SPA, offline queue, PWA (`client/`) | **VERIFIED** (`2493` modules, `3.29s`) | **BLOCKED** |
 | **State / Routing / UI** | TanStack Query `^5.56.2`, React Router `^6.26.2`, Leaflet `^1.9.4`, Recharts `^2.12.7` | API cache, 18 routes, maps, charts (`client/src/`) | **VERIFIED** | **BLOCKED** |
 | **Backend** | Node.js `v24.18.0` (Docker targets `node:20-alpine`), Fastify `^4.28.1`, `@fastify/cors` `^9.0.1`, Zod `^3.23.8` | 83 REST routes, validation (`server/src/`) | **VERIFIED** | **BLOCKED** |
-| **Database & ORM** | PostgreSQL 16, Prisma `^5.22.0` | 25 models, 13 migrations (`server/prisma/`) | **VERIFIED** (existing DB) | **BLOCKED** (`MIG-A01` on fresh DB) |
+| **Database & ORM** | PostgreSQL 16, Prisma `^5.22.0` | 25 models, 16 migrations (`server/prisma/`) | **VERIFIED** (`16/16` fresh empty DB & existing DB) | **BLOCKED** (remote VPS) |
 | **Auth / Security** | `jose` `^6.3.1` (HS256 JWT), `node:crypto` (`scrypt`), optional `ioredis` | Rotating cookies, RBAC, CSRF origin check | **VERIFIED** | **BLOCKED** |
 | **Real-Time** | Socket.IO `^4.7.5` (`socket.io` + `socket.io-client`) | 19 farm-room isolated live events | **VERIFIED** | **BLOCKED** |
 | **IoT / MQTT** | `mqtt` `^5.16.1`, Eclipse Mosquitto `2.1.4` | MQTT v5 QoS 1 telemetry, HMAC commands, ACLs | **VERIFIED** (`22/22`) | **BLOCKED** |
@@ -185,9 +185,8 @@ Exact owner commands for VPS setup are maintained in [DEPLOY_VPS.md](./DEPLOY_VP
 
 - **Technology:** PostgreSQL 16 + Prisma `5.22.0` (`25` models, `13` migrations).
 - **Existing Local DB Status:** **VERIFIED** (`npx prisma validate` valid; `npx prisma migrate status`: `13 migrations found`, `Database schema is up to date!`).
-- **Fresh Empty DB Status (`MIG-A01` — `FAILED` / `OPEN`):**
-  - Clean-clone proof (`docs/results/clean-clone-proof-2026-12-22.txt`) proved that running `npx prisma migrate deploy` on a brand-new empty PostgreSQL DB **fails** on the first migration (`20261128000001_open_source_ai_auth_iot`) with `42P01: relation "SalinityReading" does not exist` because no initial base migration exists.
-  - Using `npx prisma db push --skip-generate` + `node prisma/seed.js` on a fresh DB succeeds (`19/19` suites pass).
+- **Fresh Empty DB Status (`MIG-A01` — `RESOLVED`):**
+  - Baseline migration `20261127000000_init_base_schema` was added so `npx prisma migrate deploy` works directly on a brand-new empty PostgreSQL DB (`16/16` migrations applied, `0` schema drift). Existing DBs created prior to baseline tracking require a one-time `npx prisma migrate resolve --applied 20261127000000_init_base_schema`.
 - **Remote VPS DB Deployment:** **BLOCKED** (no VPS access).
 - **Backup & Restore:** Local AES-256-GCM encrypted backup + restore round-trip (`backup-db.mjs` → `restore-db.mjs` into temp DB) **VERIFIED** (`26/26` tables, `0` row-count diffs).
 
@@ -198,7 +197,7 @@ Exact owner commands for VPS setup are maintained in [DEPLOY_VPS.md](./DEPLOY_VP
 | Service | Technology | Configuration | Status | Evidence |
 |---|---|---|---|---|
 | `postgres` | `postgres:16-alpine` | `pgdata_prod` volume, `pg_isready` healthcheck | **IMPLEMENTED / NOT TESTED** | `docker-compose.prod.yml:2-15` |
-| `server` | `node:20-alpine` (`server/Dockerfile`) | `npm ci --omit=dev`, `prisma generate`, `/api/health` check | **IMPLEMENTED (`DEPLOY-A02` fixed, `DEPLOY-A03` open)** | `server/Dockerfile:14` runs `migrate deploy` (hits `MIG-A01` on empty DB) |
+| `server` | `node:20-alpine` (`server/Dockerfile`) | `npm ci --omit=dev`, `prisma generate`, `/api/health` check | **IMPLEMENTED (`DEPLOY-A02` & `MIG-A01` fixed)** | `server/Dockerfile` runs `prisma migrate deploy && node src/server.js` |
 | `client` | `node:20-alpine` → `nginx:1.27-alpine` | Multi-stage Vite build + SPA `try_files` | **IMPLEMENTED / NOT TESTED** | `client/Dockerfile`, `client/nginx.conf` |
 | `caddy` | `caddy:2-alpine` | Ports `80`/`443`, `Caddyfile`, `caddy_data`/`caddy_config` volumes | **IMPLEMENTED / NOT TESTED** | `docker-compose.prod.yml:54-68` |
 | `ollama` | `ollama/ollama:latest` | Optional `--profile ollama`, `ollama_data` volume | **IMPLEMENTED / NOT TESTED** | `docker-compose.prod.yml:70-75` |
@@ -312,13 +311,13 @@ Exact owner commands for VPS setup are maintained in [DEPLOY_VPS.md](./DEPLOY_VP
 | Frontend deployed (VPS) | **BLOCKED** | No VPS |
 | Backend deployed (VPS) | **BLOCKED** | No VPS |
 | Database connected (local) | **VERIFIED** | `prisma migrate status` (`13` migrations, up to date) |
-| Fresh-DB `migrate deploy` | **FAILED (`MIG-A01`)** | `docs/results/clean-clone-proof-2026-12-22.txt` |
+| Fresh-DB `migrate deploy` | **VERIFIED (`16/16`)** | Baseline `20261127000000_init_base_schema` applied cleanly on empty temp DB |
 | Auth enforced (`smoke-test.mjs`) | **VERIFIED (local)** | `docs/results/smoke-test-local-2026-12-22.txt` (`401` on 3 protected routes) |
 | HTTPS working | **BLOCKED** | No domain/VPS |
 | WebSocket working (local) | **VERIFIED (local)** | `socketIsolation.e2e.mjs` |
 | MQTT working (local) | **VERIFIED (local)** | `mqttIntegration.test.mjs` (`22/22` Mosquitto `2.1.4`) |
 | AI provider working (local) | **VERIFIED (local)** | `qwen2.5:3b` & `qwen2.5:7b` evals |
-| Smoke test executed (local) | **VERIFIED (local)** | `6/6 passed` (`SMOKE_EXIT=0`) |
+| Smoke test executed (local) | **VERIFIED (local)** | `6/6` base / `21/21` `SMOKE_FULL=true` (`SMOKE_EXIT=0`) |
 | Smoke test executed (VPS) | **BLOCKED** | No VPS |
 | Backup restore tested (local) | **VERIFIED (local)** | `26/26` tables exact match |
 | Documentation updated | **VERIFIED** | This report + `COMPLETE_PROJECT_DOCUMENTATION.md` |
@@ -343,14 +342,14 @@ Exact owner commands for VPS setup are maintained in [DEPLOY_VPS.md](./DEPLOY_VP
 | VPS Deployment Preparation | **VERIFIED** | `docker-compose.prod.yml` fixed (`DEPLOY-A01`/`A02`), `Caddyfile` & Dockerfiles audited |
 | Frontend | **VERIFIED (local)** | Build passes (`3.29s`), Playwright `4/4` |
 | Backend | **VERIFIED (local)** | `19/19` suites (`154/0/1`), local prod-mode `smoke-test.mjs` `6/6` |
-| Database | **PARTIALLY VERIFIED** | Existing DB healthy; fresh-DB `MIG-A01` blocker open |
+| Database | **VERIFIED (local)** | `16/16` migrations verified on fresh empty DB & existing DB |
 | Authentication | **VERIFIED (local)** | `authSession.test.mjs` `7/7`, `privacyHttp.test.mjs` `8/8`, `smoke-test.mjs` `401` checks |
 | AI Integration | **VERIFIED (local)** | Ollama `qwen2.5:3b` & `qwen2.5:7b` live evals completed |
 | MQTT Integration | **VERIFIED (local)** | `22/22` real Mosquitto `2.1.4` tests (no local TLS) |
 | WebSocket | **VERIFIED (local)** | `socketIsolation.e2e.mjs` passed |
-| Smoke Test | **PARTIALLY VERIFIED** | `6/6` local prod-mode; remote VPS `BLOCKED` |
-| Security | **PARTIALLY VERIFIED** | Local controls verified; remote TLS/firewall & `DEP-A01` pending |
+| Smoke Test | **PARTIALLY VERIFIED** | `6/6` base / `21/21` `SMOKE_FULL=true` local prod-mode; remote VPS `BLOCKED` |
+| Security | **PARTIALLY VERIFIED** | Local controls verified; remote TLS/firewall pending |
 | Backup & Recovery | **VERIFIED (local)** | Encrypted round-trip `26/26` tables exact match; VPS cron pending |
-| Production Readiness | **NOT READY** | Pending VPS deploy, `MIG-A01`, TLS, scientific/hardware validation |
+| Production Readiness | **NOT READY** | Pending VPS deploy, TLS, scientific/hardware validation |
 
 **Conclusion:** Salinity Shield AI is **`DEPLOYMENT PREPARED — NOT DEPLOYED`**. Local production-mode smoke testing passed (`6/6`), but remote VPS deployment, HTTPS verification, and `docker compose` validation remain **blocked on VPS access**.

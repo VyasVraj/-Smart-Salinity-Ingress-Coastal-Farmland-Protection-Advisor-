@@ -1,6 +1,6 @@
 # SALINITY SHIELD AI — COMPLETE PROJECT DOCUMENTATION
 
-> **Single Canonical Master Project Encyclopedia** — Updated `2026-12-22` (`main` branch).  
+> **Single Canonical Master Project Encyclopedia** — Updated `2026-12-24` (`main` branch, **Verified at commit: `e5e633b`**).  
 > **Project:** Salinity Shield AI — Smart Salinity Ingress & Coastal Farmland Protection Advisor  
 > **Target Classification:** **FUNDING / SHOWCASE-READY SOFTWARE PROTOTYPE WITH HARDWARE-READY ARCHITECTURE**  
 > **Verification Principle:** Counts, routes, models, and event inventories are generated from the repository by `scripts/count-stats.mjs` plus manual review; see [AUDIT_FINDINGS.md](./docs/AUDIT_FINDINGS.md). Historical snapshots are explicitly archived under `docs/archive/`.
@@ -245,10 +245,12 @@ flowchart LR
 ### 6.1.1 LLM Inventory & Active Configuration (`aiConfig.js`, `providerFactory.js`)
 | LLM / Provider | Model Identifier | Local / Cloud | Config Keys & Defaults | Source Files | Status |
 |---|---|---|---|---|---|
-| **Qwen 2.5 3B** | `qwen2.5:3b` (default) | Local (Ollama) | `AI_PROVIDER=ollama`, `OLLAMA_BASE_URL=http://localhost:11434`, `OLLAMA_MODEL=qwen2.5:3b`, `AI_REQUEST_TIMEOUT_MS=60000`, `AI_MAX_RETRIES=2`, `AI_MAX_CONCURRENT=2`, `AI_ENABLE_FALLBACK=true` | `aiConfig.js`, `OllamaProvider.js`, `providerFactory.js` | `CONFIGURED BUT NOT VERIFIED` (Ollama offline at audit; deterministic fallback active) |
-| **Qwen 2.5 7B** | `qwen2.5:7b` (recommended option) | Local (Ollama) | Set `OLLAMA_MODEL=qwen2.5:7b` | `server/.env.example`, `docs/AI_MODEL_RUNBOOK.md` | `CONFIGURED BUT NOT VERIFIED` (optional higher-quality HI/GU option) |
-| **MockAIProvider** | `mock` | In-process (tests) | `AI_PROVIDER=mock` or `AI_FALLBACK_PROVIDER=mock` | `MockAIProvider.js`, `providerFactory.js` | `IMPLEMENTED AND TESTED` (automated test suites only) |
+| **Qwen 2.5 3B** | `qwen2.5:3b` (default) | Local (Ollama) | `AI_PROVIDER=ollama`, `OLLAMA_BASE_URL=http://localhost:11434`, `OLLAMA_MODEL=qwen2.5:3b`, `AI_REQUEST_TIMEOUT_MS=60000`, `AI_MAX_RETRIES=2`, `AI_MAX_CONCURRENT=2`, `AI_ENABLE_FALLBACK=true` | `aiConfig.js`, `OllamaProvider.js`, `providerFactory.js` | `VERIFIED (2026-12-22)` — chat script checks `30/30`; structured `FarmerAlertAgent` JSON: `en`/`hi` valid, `gu` fallback (`docs/results/langEval-qwen2.5-3b-2026-12-22.json`) |
+| **Qwen 2.5 7B** | `qwen2.5:7b` (recommended option) | Local (Ollama) | Set `OLLAMA_MODEL=qwen2.5:7b` | `server/.env.example`, `docs/AI_MODEL_RUNBOOK.md` | `VERIFIED (2026-12-22)` — chat script checks `30/30`; structured `FarmerAlertAgent` JSON: `en`/`hi`/`gu` valid (`docs/results/langEval-qwen2.5-7b-2026-12-22.json`) |
+| **MockAIProvider** | `mock` | In-process (tests) | `AI_PROVIDER=mock` or `AI_FALLBACK_PROVIDER=mock` | `MockAIProvider.js`, `providerFactory.js` | `IMPLEMENTED AND TESTED` (automated CI & unit test suites) |
 | **IBM Granite (`watsonx.ai`)** | Legacy reference only | Removed | `graniteExplanation` deprecated alias in `analytics.routes.js` (target removal `v2.1` / `2027-03-01`) | `analytics.routes.js` | `DEPRECATED` (no IBM runtime dependency in active execution path) |
+
+> **CI vs. Local Ollama Context:** CI runs without Ollama by design (`AI_PROVIDER=mock`); live-Ollama results are local runs with saved evidence under `docs/results/`.
 
 ## 6.2 AI Agents (`8` Modules in `server/src/ai/agents/`)
 1. `monitoringAgent.js` — Interprets soil/GW EC & trend velocity into urgency (`IMMEDIATE` / `SOON` / `MONITOR`).
@@ -275,7 +277,11 @@ flowchart LR
 |---|---|---|
 | **Rule-Based / Deterministic Systems** | **Yes (`IMPLEMENTED AND TESTED`)** | `riskEngine.js`, `riskExplainer.js`, `waterQualityEngine.js`, `actionPolicyEngine.js`, `economicsEngine.js`, `schemeMatcherEngine.js` |
 | **Statistical / Classical ML** | **Yes (`EXPERIMENTAL`, synthetic data)** | `forecastEngine.js` (OLS), `mlPipeline.js` (OLS next-step, quantile classifier, bagged decision stumps, IQR/Z-score anomaly, drift monitor) |
-| **Generative AI / Local LLM** | **Yes (`IMPLEMENTED`, fallback tested)** | `OllamaProvider` (`qwen2.5:3b` default) via `AIProvider`; live `langEval.mjs` `SKIPPED` when Ollama offline |
+| **Generative AI / Local LLM** | **Yes (`IMPLEMENTED`, fallback + live local verified)** | `OllamaProvider` (`qwen2.5:3b` default) via `AIProvider`; CI runs with `AI_PROVIDER=mock` by design; live local `langEval.mjs` verified (`30/30` chat) |
+
+## 6.4 Gujarati AI Farm Advisory Pipeline (`server/src/ai/chatIntentAndValidator.js`, `chatAdvisor.js`, `chat.routes.js`, `OllamaProvider.js`)
+- **Root Causes Fixed:** Missing output degeneration/relevance validation, missing `repeat_penalty`/`repeat_last_n`/`top_p` in `OllamaProvider`, cross-language `ChatMessage` history contamination, `મારો` first-person mirroring in Gujarati, and missing Gujarati immediate-action phrasing in `domainClassifier.js`.
+- **Implemented Controls:** 10-intent farm classifier (`CROP_CONTINUATION`, `CROP_SELECTION`, `IMMEDIATE_ACTION`, `GROUNDWATER_QUALITY`, `IRRIGATION_ADVICE`, `SOIL_SALINITY`, `SOIL_RECLAMATION`, `RISK_EXPLANATION`, `YIELD_PROTECTION`, `GENERAL_FARM_QUERY`), verified farm-context builder, `validateChatResponse` (degeneration loop, 2/3-word phrase loops, mid-word & `doneReason="length"` truncation, script ratio, Gujarati perspective, intent relevance, Deterministic Truth guardrail), language-isolated + corrupted-history filtering, `qwen2.5:7b` routing for `gu`/`hi` when installed, bounded 1× regeneration, and intent-specific EN/HI/GU deterministic fallbacks (`gujaratiChatRegression.test.mjs`: `23/23` PASS with live Ollama; `18` pass / `1` skip in `AI_PROVIDER=mock` CI mode).
 | **Retrieval-Augmented Generation (RAG)** | **Yes (`IMPLEMENTED AND TESTED`)** | `agriKnowledgeBase.js` (`searchKnowledge(query, lang, 3)`) keyword-grounded top-3 citations |
 | **Deep Learning / Neural Nets / LSTM** | **No (`NOT IMPLEMENTED`)** | None in repository |
 | **XGBoost / scikit-learn / Python ML** | **No (`NOT IMPLEMENTED`)** | Pure Node.js ESM; no Python code |
@@ -424,22 +430,23 @@ erDiagram
 
 ## 10.1 Complete REST API Reference (`77` Paths, `87` Operations — from `docs/openapi.json`)
 
+<!-- API_TABLE:START -->
 | Method | Path | Tag | Auth Scheme |
 |---|---|---|---|
 | `POST` | `/api/chat` | AI Chat | cookieAuth / bearerAuth |
 | `DELETE` | `/api/chat/{farmId}/history` | AI Chat | cookieAuth / bearerAuth |
 | `GET` | `/api/chat/{farmId}/history` | AI Chat | cookieAuth / bearerAuth |
 | `GET` | `/api/ai/health` | AI Health | cookieAuth / bearerAuth |
-| `GET` | `/api/ai/test` | AI Health | cookieAuth / bearerAuth (`ADMIN`) |
-| `POST` | `/api/auth/login` | Auth | Public |
+| `GET` | `/api/ai/test` | AI Health | cookieAuth / bearerAuth |
+| `POST` | `/api/auth/login` | Auth | cookieAuth / bearerAuth |
 | `POST` | `/api/auth/logout` | Auth | cookieAuth / bearerAuth |
 | `POST` | `/api/auth/logout-all` | Auth | cookieAuth / bearerAuth |
 | `DELETE` | `/api/auth/me` | Auth | cookieAuth / bearerAuth |
 | `GET` | `/api/auth/me` | Auth | cookieAuth / bearerAuth |
 | `GET` | `/api/auth/me/export` | Auth | cookieAuth / bearerAuth |
 | `PUT` | `/api/auth/me/notifications` | Auth | cookieAuth / bearerAuth |
-| `POST` | `/api/auth/refresh` | Auth | Refresh cookie |
-| `POST` | `/api/auth/register` | Auth | Public |
+| `POST` | `/api/auth/refresh` | Auth | cookieAuth / bearerAuth |
+| `POST` | `/api/auth/register` | Auth | cookieAuth / bearerAuth |
 | `POST` | `/api/actions/{executionId}/approve` | Automation & Knowledge | cookieAuth / bearerAuth |
 | `POST` | `/api/actions/{executionId}/reject` | Automation & Knowledge | cookieAuth / bearerAuth |
 | `PUT` | `/api/actuators/{id}/override` | Automation & Knowledge | cookieAuth / bearerAuth |
@@ -447,7 +454,7 @@ erDiagram
 | `GET` | `/api/knowledge` | Automation & Knowledge | Public |
 | `PUT` | `/api/plume-alerts/{id}/acknowledge` | Automation & Knowledge | cookieAuth / bearerAuth |
 | `PUT` | `/api/sensor-health/{id}/resolve` | Automation & Knowledge | cookieAuth / bearerAuth |
-| `POST` | `/api/demo/reset` | Demo | cookieAuth / bearerAuth (`ADMIN`) |
+| `POST` | `/api/demo/reset` | Demo | cookieAuth / bearerAuth |
 | `POST` | `/api/demo/virtual-device-status` | Demo | cookieAuth / bearerAuth |
 | `GET` | `/api/alerts` | Farms & Alerts | cookieAuth / bearerAuth |
 | `PUT` | `/api/alerts/{id}/resolve` | Farms & Alerts | cookieAuth / bearerAuth |
@@ -460,7 +467,7 @@ erDiagram
 | `GET` | `/api/farms/{id}/advisories` | Farms & Alerts | cookieAuth / bearerAuth |
 | `GET` | `/api/farms/{id}/agent-runs` | Farms & Alerts | cookieAuth / bearerAuth |
 | `GET` | `/api/farms/{id}/alerts` | Farms & Alerts | cookieAuth / bearerAuth |
-| `GET` | `/api/farms/{id}/audit-report.pdf` *(deprecated alias → sends `Deprecation: true`, `Link: </api/farms/{id}/evidence-report.pdf>; rel="successor-version"`, OpenAPI `deprecated: true`)* | Farms & Alerts | cookieAuth / bearerAuth |
+| `GET` | `/api/farms/{id}/audit-report.pdf` *(deprecated)* | Farms & Alerts | cookieAuth / bearerAuth |
 | `PUT` | `/api/farms/{id}/autonomy-mode` | Farms & Alerts | cookieAuth / bearerAuth |
 | `GET` | `/api/farms/{id}/decision-trace` | Farms & Alerts | cookieAuth / bearerAuth |
 | `GET` | `/api/farms/{id}/devices` | Farms & Alerts | cookieAuth / bearerAuth |
@@ -488,27 +495,32 @@ erDiagram
 | `POST` | `/api/iot/devices` | IoT | cookieAuth / bearerAuth |
 | `GET` | `/api/iot/devices/{deviceId}/calibrations` | IoT | cookieAuth / bearerAuth |
 | `POST` | `/api/iot/devices/{deviceId}/calibrations` | IoT | cookieAuth / bearerAuth |
+| `GET` | `/api/iot/devices/{deviceId}/config` | IoT | cookieAuth / bearerAuth |
+| `PUT` | `/api/iot/devices/{deviceId}/config` | IoT | cookieAuth / bearerAuth |
 | `POST` | `/api/iot/devices/{deviceId}/heartbeat` | IoT | deviceKey |
-| `PUT` | `/api/iot/devices/{deviceId}/reset-frame-counter` | IoT | cookieAuth / bearerAuth (`ADMIN`) |
+| `PUT` | `/api/iot/devices/{deviceId}/reset-frame-counter` | IoT | cookieAuth / bearerAuth |
 | `PUT` | `/api/iot/devices/{deviceId}/revoke` | IoT | cookieAuth / bearerAuth |
 | `POST` | `/api/iot/devices/{deviceId}/rotate-key` | IoT | cookieAuth / bearerAuth |
 | `PUT` | `/api/iot/devices/{deviceId}/status` | IoT | cookieAuth / bearerAuth |
-| `POST` | `/api/iot/lorawan/uplink` | IoT | Webhook secret (`x-lorawan-secret`) |
+| `POST` | `/api/iot/lorawan/uplink` | IoT | cookieAuth / bearerAuth |
+| `GET` | `/api/iot/mqtt-health` | IoT | cookieAuth / bearerAuth |
 | `GET` | `/api/iot/sensor-registry` | IoT | Public |
 | `GET` | `/api/iot/status` | IoT | cookieAuth / bearerAuth |
 | `POST` | `/api/iot/telemetry` | IoT | deviceKey |
-| `GET` | `/api/metrics` | Observability | `METRICS_TOKEN` / `ADMIN` |
+| `GET` | `/api/metrics` | Observability | bearerAuth / cookieAuth |
 | `POST` | `/api/readings` | Readings | cookieAuth / bearerAuth |
 | `GET` | `/api/health` | System | Public |
 | `GET` | `/api/map/risk` | System | cookieAuth / bearerAuth |
 | `GET` | `/api/notifications` | System | cookieAuth / bearerAuth |
 | `GET` | `/api/validation` | System | cookieAuth / bearerAuth |
-| `PUT` | `/api/validation/{id}` | System | cookieAuth / bearerAuth (`AGRONOMIST`/`ADMIN`) |
+| `PUT` | `/api/validation/{id}` | System | cookieAuth / bearerAuth |
+| `GET` | `/api/validation/export` | System | cookieAuth / bearerAuth |
 | `GET` | `/api/what-if/scenarios` | System | Public |
 | `GET` | `/api/v2/measurement-methodology` | V2 Scientific & ML | Public |
 | `GET` | `/api/v2/ml/status` | V2 Scientific & ML | cookieAuth / bearerAuth |
 | `GET` | `/api/v2/regional/interpolate` | V2 Scientific & ML | cookieAuth / bearerAuth |
 | `POST` | `/api/v2/water-quality/assess` | V2 Scientific & ML | cookieAuth / bearerAuth |
+<!-- API_TABLE:END -->
 
 ---
 
@@ -572,7 +584,7 @@ flowchart LR
 
 | Service | Purpose | Config Env Keys | Fallback / Status |
 |---|---|---|---|
-| **Ollama** | Local/self-hosted LLM (`qwen2.5:3b` default) | `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | Deterministic localized fallback (`langEval.mjs` `SKIPPED` when offline) |
+| **Ollama** | Local/self-hosted LLM (`qwen2.5:3b` default) | `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | Live local `langEval.mjs` verified (`3b`/`7b` `30/30` chat); CI uses `AI_PROVIDER=mock` deterministic fallback |
 | **Open-Meteo** | Rainfall & max temp forecast | None (public HTTPS API) | 30-min single-process cache + `OFFLINE_FALLBACK` |
 | **Tide Provider** | Optional tidal surge surge-check | `TIDE_API_URL`, `TIDE_API_KEY` | `NullTideProvider` (`available: false`, tidal `PREEMPT` disabled) |
 | **Sentinel-2 WMS** | Optional satellite NDSI/NDVI layer | `VITE_SENTINEL_WMS_URL` | `SIMULATED` offline overlay |
@@ -658,7 +670,7 @@ flowchart LR
   - Optional lazy import (not in `dependencies`): `ioredis` (only when `REDIS_URL` is set), `@sentry/node` (only when `SENTRY_DSN` is set).
 - **Client (`client/package.json`):**
   - Runtime (`8`): `@tanstack/react-query` `^5.56.2`, `leaflet` `^1.9.4`, `lucide-react` `^0.441.0`, `react` `^18.3.1`, `react-dom` `^18.3.1`, `react-router-dom` `^7.18.8`, `recharts` `^2.12.7`, `socket.io-client` `^4.7.5`.
-  - Dev (`9`): `@playwright/test` `^1.49.1` *(declared; not installed in `client/node_modules/@playwright/test`)*, `@types/react` `^18.3.5`, `@types/react-dom` `^18.3.0`, `@vitejs/plugin-react` `^4.3.1`, `autoprefixer` `^10.4.20`, `postcss` `^8.4.45`, `tailwindcss` `^3.4.11`, `vite` `^6.4.6`, `vite-plugin-pwa` `^2.0.0`.
+  - Dev (`9`): `@playwright/test` `^1.66.1` *(installed `1.66.1` + Chromium; `4/4` smoke flows passing as of `2026-12-22`)*, `@types/react` `^18.3.5`, `@types/react-dom` `^18.3.0`, `@vitejs/plugin-react` `^4.3.1`, `autoprefixer` `^10.4.20`, `postcss` `^8.4.45`, `tailwindcss` `^3.4.11`, `vite` `^6.4.6`, `vite-plugin-pwa` `^2.0.0`.
 - **Python / Firmware package manifests:** None (pure Node.js ESM + standalone ESP32 `.ino` Arduino template).
 
 ---
@@ -692,7 +704,7 @@ flowchart LR
 
 # PART 19 — LIMITATIONS AND FUTURE SCOPE
 
-- **Current Limitations:** No physical ESP32/RS485 hardware connected or HIL-tested; Ollama offline during automated CI/local test runs (fallback verified); Twilio live SMS/WhatsApp unverified without credentials; ML models trained only on synthetic/seeded data; `StandardsValidation` rows await Gujarat agronomist sign-off; offline satellite NDSI/NDVI overlay is `SIMULATED` unless `VITE_SENTINEL_WMS_URL` is configured.
+- **Current Limitations:** No physical ESP32/RS485 hardware connected or HIL-tested; CI runs without Ollama by design (`AI_PROVIDER=mock`), while live-Ollama results are local runs with saved evidence; Twilio live SMS/WhatsApp unverified without credentials; ML models trained only on synthetic/seeded data; `StandardsValidation` rows await Gujarat agronomist sign-off; offline satellite NDSI/NDVI overlay is `SIMULATED` unless `VITE_SENTINEL_WMS_URL` is configured.
 - **Future Scope:** Field pilot in Bhavnagar/Jamnagar/Kutch with calibrated EC/pH/water-table probes; agronomist approval of `StandardsValidation`; training ML models on real labeled `LabSample` + field datasets; remote VPS/TLS Mosquitto + ChirpStack LoRaWAN gateway deployment (local Mosquitto `2.1.4` `22/22` already verified); TLS/HTTPS production hardening.
 
 ---
@@ -709,7 +721,7 @@ flowchart LR
 | **Security** | `IMPLEMENTED AND TESTED` | `jose` HS256 JWT, `RefreshToken` rotation + family reuse detection (`REFRESH_REUSE_DETECTED`), `scrypt$131072$8$1` + transparent legacy rehash, CSRF origin check, `/api/ai/test` (`ADMIN`), `/api/ai/health` & `/api/iot/status` authenticated, `/api/health` stripped to `{ status, time }`. |
 | **Real-time Isolation** | `IMPLEMENTED AND TESTED` | Room-scoped `emitToFarm(io, farmId, ...)` (`farm:<id>` + `staff`), auto-join rooms on connect, `plume:warning` scoped to source & target farms, verified by `socketIsolation.e2e.mjs`. |
 | **Privacy & Consent** | `IMPLEMENTED AND TESTED (HTTP + Retention)` | `privacyRetention.test.mjs` (`2/2`) covers retention cleanup; `privacyHttp.test.mjs` (`8/8`) covers HTTP register `consent=true` (400/201), `GET /api/auth/me/export`, `DELETE /api/auth/me` (confirm/anonymize/cascade/token revoke); `/privacy` pending legal review. |
-| **Observability & OpenAPI** | `METRICS + LOCAL k6 TESTED` | `@fastify/swagger` + `/api/docs` lazy-loaded behind `ENABLE_API_DOCS`; `docs/openapi.json` (`74` paths, `83` operations); metrics auth tested (`metricsAuth.test.mjs`); `k6 v2.4.0` local 5-VU baseline (`150/150` `100%`, `p95=16.79ms`, `0.00%` err — *not prod sizing*). |
+| **Observability & OpenAPI** | `METRICS + LOCAL k6 TESTED` | `@fastify/swagger` + `/api/docs` lazy-loaded behind `ENABLE_API_DOCS`; `docs/openapi.json` (`77` paths, `87` operations); metrics auth tested (`metricsAuth.test.mjs`); `k6 v2.4.0` local 5-VU baseline (`150/150` `100%`, `p95=16.79ms`, `0.00%` err — *not prod sizing*). |
 | **Deployment** | `PREPARED / DOCKER & VPS BLOCKED` | `docker-compose.prod.yml`, `Caddyfile`, `docs/DEPLOY_VPS.md`, `docs/VPS_DEPLOYMENT_AND_SMOKE_TEST_REPORT.md` (`NOT DEPLOYED`, `docker` absent locally); `scripts/smoke-test.mjs` expanded (`21/21` local prod-mode PASS); `.github/workflows/ci.yml` (Run `51149350348` on `5be5071`: **all `7/7` jobs PASS** — `firmware`, `server`, `doc-counts`, `npm-audit`, `client`, `client-e2e`, `integration`). |
 | **AI Language Quality** | `PARTIALLY VERIFIED` | `domainClassifier.eval.mjs` (`30/30` intent only); `qwen2.5:3b` (`30/30` chat, `en`/`hi` JSON valid, `gu` fell back); `qwen2.5:7b` (`30/30` chat, `en`/`hi`/`gu` all `isFallback=false validFields=true`). |
 | **ML Validity** | `EXPERIMENTAL` | `FUTURE_OUTCOME` non-circular default (`buildFutureRiskLabels`), circular `RISK_ENGINE` blocked by default (`evaluationValid: false`), `CANDIDATE_NOT_DEPLOYED`. |
@@ -743,10 +755,10 @@ flowchart LR
 # CURRENT PROJECT STATUS AUDIT
 
 ## 1. Audit Header
-- **Audit Date / Time:** `2026-12-22`
-- **Branch / HEAD:** `main` (see `git rev-parse --short HEAD`; full VPS report in [VPS_DEPLOYMENT_AND_SMOKE_TEST_REPORT.md](./docs/VPS_DEPLOYMENT_AND_SMOKE_TEST_REPORT.md))
-- **Mode:** Complete live source + evidence reconciliation (no application source code modified in this documentation update).
-- **Superseded History:** Older audit snapshots (`f4944ff` and `ab818cf`) are preserved verbatim in [AUDIT_SNAPSHOTS_2026-12-21.md](./docs/archive/AUDIT_SNAPSHOTS_2026-12-21.md).
+- **Audit Date / Time:** `2026-12-24`
+- **Branch / HEAD:** `main` (`e5e633b`; full VPS report in [VPS_DEPLOYMENT_AND_SMOKE_TEST_REPORT.md](./docs/VPS_DEPLOYMENT_AND_SMOKE_TEST_REPORT.md))
+- **Mode:** Complete live source + evidence reconciliation.
+- **Superseded History:** Older audit snapshots (`f4944ff` and `ab818cf`) are preserved in [AUDIT_SNAPSHOTS_2026-12-21.md](./docs/archive/AUDIT_SNAPSHOTS_2026-12-21.md); `2026-12-22` execution logs are archived in [EXECUTION_RECORDS_2026-12-22.md](./docs/archive/EXECUTION_RECORDS_2026-12-22.md).
 
 ## 2. Executive Summary & Metrics (`scripts/count-stats.mjs`)
 
@@ -777,7 +789,7 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 | No. | Subsystem / Feature | Exists | Integrated | Working | Tested | Real Data | Production Ready | Status & Key Limitations |
 |---:|---|---|---|---|---|---|---|---|
 | 1 | Frontend SPA (`16` pages, `18` routes) | Yes | Yes | Yes | Yes | Seed/API | Partial | `vite build` passes (`3.23s`, `2319` modules, `46` precache entries); Playwright `1.66.1` Chromium E2E **`4/4` PASS (`5.8s`)** |
-| 2 | Backend REST API (`87` routes) & OpenAPI | Yes | Yes | Yes | Yes | DB | Partial | `87` routes; lazy-loaded Swagger/UI; `docs/openapi.json` synced (`77` paths, `87` ops); `smoke-test.mjs` `21/21` local prod-mode PASS |
+| 2 | Backend REST API (`87` routes) & OpenAPI | Yes | Yes | Yes | Yes | DB | Partial | `87` routes; lazy-loaded Swagger/UI; `docs/openapi.json` synced (`77` paths, `87` ops); `smoke-test.mjs` base `6/6` & `SMOKE_FULL` `21/21` local prod-mode PASS |
 | 3 | PostgreSQL + Prisma (`25` models, `16` migrations) | Yes | Yes | Yes | Yes | Seeded | Partial | Baseline `20261127000000_init_base_schema` fixes `MIG-A01` (`16/16` from empty DB, `0` drift); encrypted backup/restore `26/26` exact match |
 | 4 | Real-Time Socket.IO (`23` events) | Yes | Yes | Yes | Yes | Live DB | Partial | Room-scoped `emitToFarm` tested (`socketIsolation.e2e.mjs`: Farmer A=1, Farmer B=0, ADMIN=1) + `smoke-test.mjs` connect/disconnect |
 | 5 | Auth, Sessions, RBAC & CSRF | Yes | Yes | Yes | Yes | DB | Partial | `jose` HS256 JWT, `RefreshToken` rotation/reuse, `scrypt` `N=131072`, CSRF origin check (`authSession.test.mjs` `7/7`) |
@@ -789,7 +801,7 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 | 11 | Satellite NDSI/NDVI & Weather/Tide | Yes | Partial | Partial | Unit | Offline | No | Open-Meteo 30-min single-process cache; satellite overlay `SIMULATED`; `NullTideProvider` default (`tideProvider.test.mjs`) |
 | 12 | Digital Twin & Closed-Loop Automation | Yes | Yes | Yes (SW) | Yes (SW) | Simulated | No | `CONTAIN`/`EVACUATE`/`RECOVER`/`PREEMPT`/`SAFETY_FAULT`, fail-safe Phase 0 (`phase0Failure.test.mjs`); no physical relays |
 | 13 | IoT, MQTT, LoRaWAN & ESP32 Firmware | Yes | Yes (SW) | Yes (SW) | Yes (SW) | Simulated | No | Real Mosquitto `2.1.4` **`22/22` PASS** (ACL, MQTT v5, HMAC/TTL, reconnect), LoRaWAN `fCnt`, ESP32 compiles (`83%` flash); no physical hardware/TLS |
-| 14 | Soil Health Card OCR (`tesseract.js`) | Yes | Yes | Partial | No real card | None | No | Editable review UI present; `eval-shc-ocr.mjs` `NOT RUN` (no real card images) |
+| 14 | Soil Health Card OCR (`tesseract.js`) | Yes | Yes | Partial | No real card | None | No | Editable review UI present; `eval-shc-ocr.mjs` ran on 5 synthetic PNGs (`0/5` on pixelated templates; real Gujarat SHC photos required) |
 | 15 | Notifications (`Mock` / `Twilio`) | Yes | Yes | Mock only | Mock only | Mock | No | `MockNotificationProvider` tested (`notifications.test.mjs`); live Twilio & India TRAI DLT pending |
 | 16 | CI, Preflight & Deployment Assets | Yes | Config | Static only | Local | N/A | No | `.github/workflows/ci.yml` Run `51149350348` (`5be5071`): **all `7/7` jobs PASS** (`firmware`, `server`, `doc-counts`, `npm-audit`, `client`, `client-e2e`, `integration`); `docker-compose.prod.yml` `NOT DEPLOYED` |
 
@@ -833,7 +845,7 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 - Playwright (`client/e2e/smoke.spec.mjs`, Chromium `1.66.1`): **`PASS` (`4/4` in `5.8s`; `docs/results/playwright-2026-12-22.txt`)**.
 - `k6 v2.4.0` (`perf/k6-readings.js`, 5 VUs / 15s, single local machine): **`PASS` (`150/150` checks `100%`, `9.86 req/s`, `p95=16.79ms`, `0.00%` error rate; `docs/results/k6-2026-12-22.txt`)**.
 - `mqttIntegration.test.mjs`: **`PASS` (`22/22` live against Eclipse Mosquitto `2.1.4`; `docs/results/mqtt-integration-2026-12-22.txt`)**.
-- `docker compose config`: `NOT RUN` (`docker` not installed locally).
+- `docker compose config`: `BLOCKED` locally (`docker` CLI absent locally; `docker-prod` job added to `.github/workflows/ci.yml`).
 - `arduino-cli` (`v1.6.1`, `esp32:esp32@4.0.0`): **`PASS` (`COMPILE_EXIT=0` after `FW-A01` fix — flash `1095289 B` `83%`, RAM `52160 B` `15%`; `docs/results/firmware-compile-2026-12-22.txt`)**. *Label stays `TEMPLATE — NOT HIL TESTED`.*
 
 ## 6. Bug & Issue Register (Current Status)
@@ -843,35 +855,35 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 | **BUG-A01** | `AutonomousActionAgent` failed with undefined `findMany` during LoRaWAN uplink ingestion | `RESOLVED` | `server/src/ai/orchestrator.js:191` | `docs/results/bug-a01-stack-2026-12-21.txt`; fixed `prisma.sensorReading` → `prismaClient.salinityReading`; `phase0Failure.test.mjs` (`4/4` pass) |
 | **BUG-A02** | Async orchestrator FK teardown race (`AgentRun_readingId_fkey`) | `RESOLVED` | `server/src/ai/orchestrator.js`, `readingPipeline.js`, `persistenceHardening.test.mjs` | `waitForOrchestratorIdle()` added; 3 consecutive clean runs in `docs/results/hygiene-final-2026-12-22/` (`0` FK errors) |
 | **BUG-A03** | `chatAdvisorDomain.test.mjs` printed `[PASS]` after skipping live Ollama assertion | `RESOLVED` | `server/src/tests/helpers/testReport.mjs`, `chatAdvisorDomain.test.mjs`, `server/scripts/run-all-tests.mjs` | Verified with live Ollama (`33/33, 0 skip`) and offline (`32/0/1 skip`) |
-| **PRIV-A01** | Missing HTTP tests for DPDP privacy consent, export & deletion | `RESOLVED` | `server/src/tests/privacyHttp.test.mjs` | `8/8` passing in `npm run test:all` (`19` suites) |
-| **CI-A01/A02** | Missing `client npm ci` & `prisma/seed.js` in CI `server` job | `RESOLVED` | `.github/workflows/ci.yml:48-54` | Fixed in commit `67e2984` |
+| **PRIV-A01** | Missing HTTP tests for DPDP privacy consent, export & deletion | `RESOLVED` | `server/src/tests/privacyHttp.test.mjs` | `8/8` passing in `npm run test:all` (`22` suites) |
+| **CI-A01/A02** | Missing `client npm ci` & `prisma/seed.js` in CI `server` job; `ragE2E` mock-mode & `smoke.spec.mjs` auth | `RESOLVED` | `.github/workflows/ci.yml`, `ragE2E.test.mjs`, `smoke.spec.mjs` | Run `51149350348` (`5be5071`): `7/7` jobs PASS |
 | **EVAL-A01** | `langEval.mjs` passed `risk` instead of `riskResult` to `runFarmerAlertAgent` | `RESOLVED` | `server/src/tests/langEval.mjs:93` | Fixed & verified (`docs/results/langEval-qwen2.5-3b-2026-12-22.json`) |
-| **E2E-A01/A02** | Playwright Test 1 missed consent checkbox; Test 4 ambiguous `EN` locator | `RESOLVED` | `client/e2e/smoke.spec.mjs:11,41` | Fixed & verified (`4/4` pass in `5.8s`; `docs/results/playwright-2026-12-22.txt`) |
-| **PW-A01** | Playwright dependency declared in `client/package.json` but not installed locally | `RESOLVED` | `client/node_modules/@playwright/test` | Installed `1.66.1` + Chromium; `4/4` smoke flows passing |
+| **E2E-A01/A02** | Playwright Test 1 missed consent checkbox; Test 4 ambiguous `EN` locator; fresh-context auth | `RESOLVED` | `client/e2e/smoke.spec.mjs` | Fixed & verified (`4/4` PASS locally & in CI Run `51149350348`) |
+| **PW-A01** | Playwright dependency declared in `client/package.json` was missing from local `node_modules` | `RESOLVED` | `client/package.json`, `client/node_modules/@playwright/test` | Installed `1.66.1` + Chromium (`^1.66.1` aligned); `4/4` smoke flows passing |
 | **FW-A01** | ESP32 sketch failed to compile on ESP-IDF 5.x (`esp_task_wdt_init`) | `RESOLVED` | `firmware/esp32_salinity_node/esp32_salinity_node.ino:89` | Fixed with `ESP_IDF_VERSION` guard; `COMPILE_EXIT=0` (`83%` flash, `15%` RAM); `TEMPLATE — NOT HIL TESTED` |
-| **MIG-A01** | Empty fresh DB `prisma migrate deploy` fails (`42P01: "SalinityReading" does not exist`) | `RESOLVED` | `server/prisma/migrations/20261127000000_init_base_schema/` | Baseline migration added; `14/14` migrations apply from empty DB (`0` drift) & `migrate resolve` verified on existing DB |
-| **DOC-A01** | `docs/openapi.json` snapshot out of sync with Fastify routes | `RESOLVED` | `docs/openapi.json`, `scripts/check-doc-counts.mjs` | Regenerated (`74` paths, `83` operations; `/audit-report.pdf` `deprecated: true`) |
+| **MIG-A01** | Empty fresh DB `prisma migrate deploy` fails (`42P01: "SalinityReading" does not exist`) | `RESOLVED` | `server/prisma/migrations/20261127000000_init_base_schema/` | Baseline migration + `migration_lock.toml` added; `16/16` migrations apply from empty DB (`0` drift) |
+| **DOC-A01** | `docs/openapi.json` snapshot out of sync with Fastify routes | `RESOLVED` | `docs/openapi.json`, `scripts/check-doc-counts.mjs` | Regenerated (`77` paths, `87` operations; `/audit-report.pdf` `deprecated: true`) |
 | **CFG-A01** | Weak/placeholder `JWT_SECRET` hygiene | `HARDENED` | `server/.env.example`, `scripts/gen-secrets.mjs`, `scripts/preflight.mjs` | `.env` gitignored; `preflight.mjs` exits `1` in `NODE_ENV=production` on weak/placeholder `JWT_SECRET` without printing value |
-| **DEP-A01** | `npm audit --omit=dev` advisories requiring major upgrades | `RESOLVED` | `server/package.json`, `client/package.json` | Upgraded to `fastify@5`, `zod@4`, `@fastify/swagger-ui@6`, `react-router-dom@7`; `npm audit --omit=dev` reports `0` vulnerabilities in both `server/` and `client/` |
+| **DEP-A01** | `npm audit --omit=dev` advisories requiring major upgrades | `RESOLVED` | `server/package.json`, `client/package.json` | Upgraded to `fastify@5`, `zod@4`, `@fastify/swagger-ui@6`, `react-router-dom@7`; `npm audit --omit=dev` reports `0` vulnerabilities in root, `server/`, and `client/` |
 | **DEP-A02** | `prom-client` deprecated | `RESOLVED` | `server/package.json`, `server/src/observability/metrics.js` | Replaced with `@prometheus-io/client` (`^0.16.1`); `metricsAuth.test.mjs` passes |
 | **DEPLOY-A01/A02** | `docker-compose.prod.yml` missed Mosquitto ACL/password/data mounts & `server` MQTT env vars | `RESOLVED` | `docker-compose.prod.yml` | Fixed in commit `49d4eff` |
-| **DEPLOY-A03** | `server/Dockerfile:14` runs `migrate deploy` on startup (previously blocked by `MIG-A01`) | `UNBLOCKED (Docker NOT RUN)` | `server/Dockerfile:14` | Unblocked by `MIG-A01` fix; actual `docker compose` build/run `BLOCKED` (`docker` absent locally) |
+| **DEPLOY-A03** | `server/Dockerfile:14` runs `migrate deploy` on startup (previously blocked by `MIG-A01`) | `UNBLOCKED (CI job added)` | `server/Dockerfile`, `.github/workflows/ci.yml` | Unblocked by `MIG-A01` + `openssl` in Dockerfile; `docker-prod` CI job added |
 | **SCI-A01** | `7` `StandardsValidation` rows remain `PENDING` expert sign-off | `OPEN (HIGH scientific)` | `StandardsValidation` table | `docs/AGRONOMIST_REVIEW_PACKET.md` (`source=POSTGRESQL_LIVE`, `7` rows) |
+| **DEMO-A01** | Seeded `demo@salinityshield.ai` had no `passwordHash`, blocking `/login` when `REQUIRE_AUTH=true` | `RESOLVED` | `server/prisma/seed.js`, `client/e2e/demo-flow.spec.mjs` | Added `hashPassword(DEMO_PASSWORD \|\| 'DemoFarmer123!')` + consent fields; verified `5/5` Playwright E2E (`smoke` + `demo-flow`) |
 
 ## 7. Prioritized Roadmap (Remaining Work Only)
-- **Phase A (Owner Actions):** Push latest commits to GitHub and inspect CI; resolve `MIG-A01` / `DEPLOY-A03`; provision VPS, run `docker compose config`, deploy stack, verify HTTPS & remote `smoke-test.mjs`; schedule recurring backups + off-site copy hook.
-- **Phase B (Scientific Validation):** Obtain Gujarat agronomist sign-off on `docs/AGRONOMIST_REVIEW_PACKET.md` (`7` `StandardsValidation` rows); collect `10+` paired lab `ECe` samples; run `eval-shc-ocr.mjs` on real Soil Health Cards.
-- **Phase C (Hardware Pilot):** Order one ESP32 + EC/TDS probe and execute the 14-day pilot (`docs/PILOT_RUNBOOK.md`) plus physical relay HIL tests (`firmware/HARDWARE_SAFETY.md`).
-- **Phase D (Compliance & Messaging):** Obtain legal review of `/privacy`; configure live Twilio SMS/WhatsApp + India TRAI DLT approval.
-- **Phase E (Dependency Majors):** `fastify@5`, `zod@4`, `@fastify/swagger-ui@6`, `react-router-dom@7`, and `prom-client` → `@prometheus-io/client` completed on `feat/software-hardening` (`0` prod audit vulnerabilities). Remaining optional dev upgrade: `vite@6`.
-- **Phase F (Future Enhancements):** Connect live tide API (`TIDE_API_URL`), Sentinel-2 WMS (`VITE_SENTINEL_WMS_URL`), and seasonal forecasting once real field datasets exist.
+- **Phase A (Docker & Live VPS Deployment):** Verify `docker-prod` CI job on GitHub Actions; provision Ubuntu VPS, run `docker compose -f docker-compose.prod.yml up -d --build`, verify Caddy HTTPS & `SMOKE_FULL=true node scripts/smoke-test.mjs https://<domain>`; schedule daily encrypted backups (`scripts/backup-cron.example`).
+- **Phase B (Scientific Validation):** Obtain Gujarat agronomist sign-off on `docs/AGRONOMIST_REVIEW_PACKET.md` (`7` `StandardsValidation` rows via `apply-agronomist-reviews.mjs`); collect `10+` paired lab `ECe` samples; run `eval-shc-ocr.mjs` on real Gujarat Soil Health Cards.
+- **Phase C (Hardware Pilot):** Procure ESP32 + EC/TDS probe (`docs/HARDWARE_PROCUREMENT_PROPOSAL.md`) and execute the 14-day pilot (`docs/PILOT_RUNBOOK.md`) plus physical relay HIL tests (`firmware/HARDWARE_SAFETY.md`).
+- **Phase D (Compliance & Messaging):** Obtain legal review of EN/HI/GU `/privacy`; configure live Twilio SMS/WhatsApp + India TRAI DLT approval (`docs/NOTIFICATIONS.md`).
+- **Phase E (Future Enhancements):** Connect live tide API (`TIDE_API_URL`), Sentinel-2 WMS (`VITE_SENTINEL_WMS_URL`), and seasonal forecasting once real field datasets exist.
 
 ## 8. Engineering Health Scores & Final Readiness Assessment
 
 | # | Dimension | Score | Reason, Evidence & Main Weakness |
 |---:|---|---:|---|
 | 1 | Frontend functionality | `8.5/10` | `16` lazy pages build cleanly (`3.23s`, `46` precache entries); Playwright `4/4` (`5.8s`) PASS. |
-| 2 | Backend functionality | `9.0/10` | `87` routes, Zod 4, lazy OpenAPI, fail-safe Phase 0 failure handling (`phase0Failure.test.mjs`), strict LoRaWAN webhook, local prod smoke-test `6/6`. |
+| 2 | Backend functionality | `9.0/10` | `87` routes, Zod 4, lazy OpenAPI, fail-safe Phase 0 failure handling (`phase0Failure.test.mjs`), strict LoRaWAN webhook, local prod smoke-test (`6/6` base, `21/21` `SMOKE_FULL`). |
 | 3 | Database reliability | `9.0/10` | `25` models, `16` migrations (`20261127000000_init_base_schema` verified from empty DB, `0` drift), encrypted backup/restore `26/26` exact match. |
 | 4 | API integration | `8.5/10` | Consistent RBAC + synced `docs/openapi.json` (`77` paths, `87` operations). |
 | 5 | AI implementation | `7.0/10` | *(Provisional self-assessment)* Weights: provider/fallback architecture (25%), domain/safety guardrails (25%), EN/HI/GU chat script (`30/30` on `3b`/`7b`, 25%), structured JSON reliability (`3b` EN/HI valid, GU fell back; RAG end-to-end fidelity unasserted, 25%). |
@@ -885,8 +897,8 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 | 13 | Automation safety | `8.0/10` | Opt-in `FULL_AUTO`, interlocks, tidal `PREEMPT` guard, Phase 0 fail-safe downgrade; no physical relay test. |
 | 14 | Security | `8.0/10` | `jose`, refresh reuse, `scrypt` `131072`, CSRF, lazy Swagger, hardened prod `JWT_SECRET` preflight; `npm audit --omit=dev: 0 vulnerabilities` (root, `server`, `client`). |
 | 15 | Performance | `7.0/10` | Code splitting; `k6 v2.4.0` local 5-VU baseline **`p95=16.79ms`, `0.00%` error** (*not production sizing*). |
-| 16 | Testing quality | `9.0/10` | `22/22` suites (`186/0/2`), Playwright `4/4`, Mosquitto `22/22`, `k6` `150/150`, live Ollama `3b`/`7b`, local smoke `6/6`. |
-| 17 | Documentation accuracy | `9.5/10` | Single current master doc + `VPS_DEPLOYMENT_AND_SMOKE_TEST_REPORT.md`, automated `check-doc-counts.mjs` (`169/169 OK`). |
+| 16 | Testing quality | `9.0/10` | `22/22` suites (`186/0/2` mock CI mode), Playwright `4/4`, Mosquitto `22/22`, `k6` `150/150`, live Ollama `3b`/`7b`, local smoke `6/6` base & `21/21` `SMOKE_FULL`. |
+| 17 | Documentation accuracy | `9.0/10` | Single current master doc + `check-doc-counts.mjs` guards (API table parity, evidence paths, stale-phrase scan, commit provenance); manual prose still requires review on major edits. |
 | 18 | **Overall software prototype maturity** | **`8.0/10`** | *(self-assessment, not computed by formula)* Strongly verified showcase-ready prototype; `MIG-A01` resolved (`16/16` migrations verified on fresh empty DB) and CI `7/7` green (`Run 51149350348`); needs VPS deploy, expert sign-off & HIL. |
 
 *Note: Scores above are an engineering self-assessment, not computed by formula and not an independent certification.*
@@ -932,17 +944,17 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 
 # VPS DEPLOYMENT AND PRODUCTION SMOKE TEST REPORT (`2026-12-22`)
 
-> **Deployment Status:** **`NOT DEPLOYED`** — No VPS host, domain, SSH key, or credentials exist on this machine (`~/.ssh` absent; `docker` not installed locally). No remote deployment was simulated.
+> **Deployment Status:** **`NOT DEPLOYED`** — No VPS host, domain, SSH key, or credentials exist on this machine (`~/.ssh` absent; `docker` CLI absent locally). No remote deployment was simulated.
 
 ## 1. Deployment Readiness & Fixes Applied
 - **Fixed `DEPLOY-A01` (`docker-compose.prod.yml`):** Added read-only mounts for `./mosquitto/config/acl`, `./mosquitto/config/password.txt`, and persistent volume `mosquitto_data_prod` to the `mosquitto` service profile.
 - **Fixed `DEPLOY-A02` (`docker-compose.prod.yml`):** Forwarded `MQTT_ENABLED`, `MQTT_BROKER_URL`, `MQTT_USERNAME`, `MQTT_PASSWORD`, and `MQTT_PROTOCOL_VERSION` to the `server` service.
-- **Known fresh-DB blocker (`MIG-A01`):** `prisma migrate deploy` fails on a brand-new empty PostgreSQL DB (`42P01: relation "SalinityReading" does not exist`) because there is no initial base migration. On a fresh VPS DB, run `npx prisma db push` (or add a baseline `init` migration) before subsequent `migrate deploy` runs.
+- **Database Migrations (`MIG-A01` Resolved):** `prisma migrate deploy` works directly on an empty PostgreSQL DB via baseline migration `20261127000000_init_base_schema` (`16/16` migrations, `0` drift). Existing DBs created prior to baseline tracking require a one-time `npx prisma migrate resolve --applied 20261127000000_init_base_schema`.
 
 ## 2. Local Production-Mode `smoke-test.mjs` Verification
-- **Command:** `NODE_ENV=production REQUIRE_AUTH=true PORT=5001 node scripts/smoke-test.mjs http://127.0.0.1:5001`
-- **Evidence:** `docs/results/smoke-test-local-2026-12-22.txt`
-- **Result:** **`6/6 passed` (`SMOKE_EXIT=0`)**
+- **Two Smoke Modes:** Base mode runs `6/6` non-destructive public/401 checks (`node scripts/smoke-test.mjs`); Full mode (`SMOKE_FULL=true`) runs `21/21` authenticated end-to-end checks (auth, farm CRUD, reading, risk, forecast, AI, Socket.IO, cleanup).
+- **Base Evidence (`6/6 passed`, `SMOKE_EXIT=0`):** `docs/results/smoke-test-local-2026-12-22.txt` (`NODE_ENV=production REQUIRE_AUTH=true PORT=5001`)
+- **Full Evidence (`21/21 passed`):** `docs/results/smoke-test-full-2026-12-22.txt` (`SMOKE_FULL=true`)
 
 | Check | Endpoint | Status | Result |
 |---|---|---|---|
@@ -953,72 +965,7 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 | Protected farms list rejects anon | `/api/farms` | `HTTP 401` | `PASS` |
 | Protected metrics rejects anon | `/api/metrics` | `HTTP 401` | `PASS` |
 
-*(Remote VPS smoke test, Caddy TLS/HTTPS certificate validation, and `docker compose -f docker-compose.prod.yml config` remain **NOT RUN** until a VPS with Docker is provided.)*
+*(Remote VPS smoke test and Caddy TLS/HTTPS certificate validation remain `BLOCKED` until a VPS with Docker is provided; `docker-prod` CI job is defined in `.github/workflows/ci.yml`.)*
 
-
----
-
-- **Gujarati AI Farm Advisory Pipeline (`server/src/ai/chatIntentAndValidator.js`, `chatAdvisor.js`, `chat.routes.js`, `OllamaProvider.js`):**
-  - **Root Causes Fixed:** Missing output degeneration/relevance validation, missing `repeat_penalty`/`repeat_last_n`/`top_p` in `OllamaProvider`, cross-language `ChatMessage` history contamination, `મારો` first-person mirroring in Gujarati, and missing Gujarati immediate-action phrasing in `domainClassifier.js`.
-  - **Implemented Controls:** 10-intent farm classifier (`CROP_CONTINUATION`, `CROP_SELECTION`, `IMMEDIATE_ACTION`, `GROUNDWATER_QUALITY`, `IRRIGATION_ADVICE`, `SOIL_SALINITY`, `SOIL_RECLAMATION`, `RISK_EXPLANATION`, `YIELD_PROTECTION`, `GENERAL_FARM_QUERY`), verified farm-context builder, `validateChatResponse` (degeneration loop, 2/3-word phrase loops, mid-word & `doneReason="length"` truncation, script ratio, Gujarati perspective, intent relevance, Deterministic Truth guardrail), language-isolated + corrupted-history filtering, `qwen2.5:7b` routing for `gu`/`hi` when installed, bounded 1× regeneration, and intent-specific EN/HI/GU deterministic fallbacks (`gujaratiChatRegression.test.mjs`: `23/23` PASS with live Ollama; `18` pass / `1` skip offline).
-
-## 3. Corrective Resolution Execution Record (`2026-12-22`)
-
-| ID | Problem | Fix Implemented | Test Executed | Result | Evidence |
-|---|---|---|---|---|---|
-| **MIG-A01** | Missing baseline migration | Added `20261127000000_init_base_schema` (7 base tables); `migrate resolve --applied` on existing DB | Fresh empty DB `migrate deploy` + `seed` + `migrate diff`; existing DB `migrate status` | **`14/14` PASS, `0` drift** *(Historical, 2026-12-22 earlier pass)*; **Current: `16/16` PASS** on fresh empty test DB | `server/prisma/migrations/20261127000000_init_base_schema/` |
-| **AI-EVAL-01** | Qwen 7B contradiction, `validFields: false`, AI score | Fixed `topActions` → `topThreeActions` in `langEval.mjs:95`; verified `3b` & `7b`; separated chat vs JSON; score `7.0/10` | `langEval.mjs` (`qwen2.5:3b` & `qwen2.5:7b`) | **`3b`: `30/30` chat (`gu` JSON fallback); `7b`: `30/30` chat & `3/3` JSON valid (`0` fallback)** | `docs/results/langEval-qwen2.5-3b-2026-12-22.json`, `docs/results/langEval-qwen2.5-7b-2026-12-22.json` |
-| **SMOKE-A01** | Incomplete 6-check smoke test | Expanded `scripts/smoke-test.mjs` (`SMOKE_FULL=true`: auth, farm, reading, risk, forecast, AI, Socket.IO, cleanup) | `SMOKE_FULL=true node scripts/smoke-test.mjs http://127.0.0.1:5001` | **`21/21` PASS** | `docs/results/smoke-test-full-2026-12-22.txt` |
-| **DOCKER-A01** | Docker never executed | Fixed `docker-compose.prod.yml` (`DEPLOY-A01`/`A02`); `docker` absent locally | `Get-Command docker` | **BLOCKED (`docker` not installed)** | Local workstation tool check |
-| **CI-A01** | GitHub CI never executed | Fixed `.github/workflows/ci.yml` (`client npm ci` + `seed.js` + `migrate diff`); pushed `8ad3fa6` to `main` | GitHub Actions Run `51101353483` | **Triggered (`in_progress` on `origin/main`)** | `.github/workflows/ci.yml` |
-| **DOC-A01** | Subsystem matrix contradictions | Reconciled Rows 1, 7, 13 from live evidence | `node scripts/check-doc-counts.mjs` | **PASS** | `COMPLETE_PROJECT_DOCUMENTATION.md` |
-| **DOC-A02** | Hardening table outdated | Updated Privacy (`8/8` HTTP), `k6` (`150/150`), AI language quality | Doc audit | **PASS** | `COMPLETE_PROJECT_DOCUMENTATION.md` (Part 20) |
-| **DOC-A03** | Playwright status outdated | Updated to `EXECUTED — PASSED` (`4/4` in `5.8s`, Chromium `1.66.1`) | `npx playwright test` | **`4/4` PASS** | `docs/results/playwright-2026-12-22.txt` |
-| **DOC-A04** | RAG verification overstated | Changed Part 18 to `DOMAIN CLASSIFICATION TESTED (30/30) + KB SEARCH TESTED` | Code audit (`agriKnowledgeBase.js`, `chatAdvisor.js`) | **PASS** | `COMPLETE_PROJECT_DOCUMENTATION.md` (Part 18) |
-| **DOC-A05** | Commit hash & build time inconsistent | Removed stale `c8f5599` & reconciled canonical build time (`3.47s`) | `cd client && npm run build` | **`3.47s` (`2499` modules)** | Canonical build output |
-| **DOC-A06** | Ollama & Mosquitto status outdated | Distinguished local Mosquitto `2.1.4` (`22/22`) & local Ollama from remote VPS/TLS | `mqttIntegration.test.mjs` | **`22/22` PASS** | `docs/results/mqtt-integration-2026-12-22.txt` |
-
-## 4. Software Hardening Pass (Phases 1–5 — `feat/software-hardening`, `2026-12-22`)
-
-| Task | Scope | Key Changes Implemented | Verification & Evidence |
-|---|---|---|---|
-| **1.1 (`DEP-A01`)** | `server/package.json`, `client/package.json`, `openapi.js`, `schemas.js` | Upgraded `fastify@5`, `@fastify/cors@11`, `@fastify/swagger@9`, `@fastify/swagger-ui@6`, `zod@4` (`z.toJSONSchema`), `react-router-dom@7` | `npm audit --omit=dev`: **`0` vulnerabilities** (server & client); `test:all` **`21/21` PASS**; `client` build **`3.47s`** |
-| **1.2 (`DEP-A02`)** | `server/package.json`, `server/src/observability/metrics.js` | Replaced deprecated `prom-client` with `@prometheus-io/client` (`^0.16.1`) | `metricsAuth.test.mjs`: **`4/4` PASS** |
-| **1.3** | `COMPLETE_PROJECT_DOCUMENTATION.md` | Reconciled migration count (`15`), REST routes (`84`), OpenAPI (`75` paths / `84` ops), test suites (`21`), and upgraded package versions | `node scripts/check-doc-counts.mjs`: **`164/164` PASS** |
-| **1.4 (`SCI-A01`)** | `server/src/routes/v2.routes.js`, `server/scripts/export-agronomist-validation.mjs`, `docs/AGRONOMIST_REVIEW_PACKET.md` | Added `GET /api/validation/export?format=csv\|json` and CLI `--csv` / `--apply <reviewed.json>` workflow | Exported all `7` `PENDING` `StandardsValidation` rows cleanly |
-| **2.1–2.3** | `chatAdvisor.js`, `chatIntentAndValidator.js`, `chat.routes.js`, `ragE2E.test.mjs` | Routed `gu`/`hi` to `qwen2.5:7b` when available; added `checkDeterministicTruthViolation` + `AI_DETERMINISTIC_TRUTH_BLOCKED` `AuditLog` + `sources[]` in `POST /api/chat` | `ragE2E.test.mjs`: **`8/8` PASS** |
-| **3.1** | `mlPipeline.js`, `schema.prisma`, `20261222_000001_ml_training_provenance`, `mlAndSupervisor.test.mjs` | Added `trainingDataHash` (SHA-256), `realSampleCount`, `ALLOW_SYNTHETIC_TRAINING` guard, and `assertModelDeployable` | `mlAndSupervisor.test.mjs`: **`7/7` PASS**; migration applied (`0` drift) |
-| **4.1–4.4** | `mqttAdapter.js`, `env.js`, `docker-compose.prod.yml`, `scripts/preflight.mjs` | Added `MQTT_TLS_ENABLED` (`mqtts://` + CA/client certs), forwarded TLS & Twilio env vars in Compose, enforced prod secret/TLS/Twilio checks in `preflight.mjs` | `node scripts/preflight.mjs`: **PASS** |
-| **5.1–5.2** | `.github/workflows/ci.yml`, `scripts/generate-shc-samples.mjs`, `eval-shc-ocr.mjs` | Added `prisma migrate diff --from-empty --exit-code` and `feat/**`/`fix/**` triggers to CI; ran `eval-shc-ocr.mjs` on 5 synthetic PNGs | `docs/results/shc-ocr-2026-12-22.json` (`0/5` on pixelated templates; real SHC photos still required) |
-
-## 5. Final 5 Remaining Tasks Execution Record (`2026-12-22`)
-
-| Task | Deliverable / File | Verification & Current Status |
-|---|---|---|
-| **Task 1 — Agronomist Sign-Off Prep** | `docs/AGRONOMIST_REVIEW_PACKET.md`, `server/scripts/export-agronomist-validation.mjs`, `server/src/routes/v2.routes.js` | Verified `--csv` (8 lines) & `--json` (7 rows), `GET /api/validation/export` (`200`), `PUT /api/validation/:id` (`403` FARMER / `200` AGRONOMIST); all `7` rows remain `PENDING` |
-| **Task 2 — GitHub Push & CI** | `main` (`8ad3fa6`), `.github/workflows/ci.yml` | Pushed `9e8afda..8ad3fa6` to `origin/main`; GitHub Actions Run `51101353483` triggered (`doc-counts`, `server`, `client`, `firmware`, `integration`, `client-e2e`, `npm-audit`) |
-| **Task 3 — Docker Local Validation** | `docker-compose.prod.yml`, `docs/DEPLOY_VPS.md` | **BLOCKED locally:** `docker` not installed & non-elevated Windows shell (`IsAdmin=False`); static Compose review + `MIG-A01` fresh-DB note updated in `docs/DEPLOY_VPS.md` |
-| **Task 4 — Hardware Procurement & Pilot Plan** | `docs/HARDWARE_PROCUREMENT_PROPOSAL.md` | Summarized `docs/PILOT_RUNBOOK.md` & `firmware/HARDWARE_SAFETY.md` + BOM (`₹7,150–₹14,250` / `\$87–\$171`) + 14-day schedule (**no purchase made**) |
-| **Task 5 — SHC OCR Validation** | `docs/results/shc-ocr-real-validation-2026-12-22.md`, `docs/results/shc-ocr-2026-12-22.json` | Ran `eval-shc-ocr.mjs` on 5 synthetic PNGs (`0/5` on pixelated bitmaps); real consented Gujarat SHC photos still required for field validation |
-
-## 6. Showcase-Ready Software Polish Record (`2026-12-22`)
-
-| Item | Scope | Outcome & Evidence |
-|---|---|---|
-| **CI Run & Schema Check** | `.github/workflows/ci.yml`, `docs/results/ci-run-2026-12-22.txt` | Run `51104789678` (`2f3d54d`): `doc-counts`, `client`, `npm-audit`, and `prisma migrate deploy && prisma migrate status && prisma generate && node prisma/seed.js` **PASS**; remote `server` `test:all` failed (`local NODE_ENV=test npm run test:all` passes `21/21`, `181/0/2`) |
-| **Sentinel-2 WMS** | `LeafletRiskMap.jsx`, `HeatmapPage.jsx`, `client/.env.example` | Added real `L.tileLayer.wms(wmsUrl, { layers: wmsLayer })` when `VITE_SENTINEL_WMS_URL` is set, with graceful fallback to offline simulated NDSI/NDVI overlay |
-| **Vite 6 Upgrade** | `client/package.json` | Upgraded `vite@^6.4.6`; `npm run build` passes (`3.36s`, `2319` modules, `45` precache entries, `0` prod audit vulnerabilities) |
-| **Redis & `requestId`** | `rateLimiter.js`, `scripts/preflight.mjs`, `server.js`, `reading.routes.js`, `readingPipeline.js` | Enforced `REDIS_URL` in production preflight; added `requestId` to Fastify error responses and `reading:received` / `risk:assessed` Socket.IO payloads |
-| **External Prep Docs** | `docs/MODEL_LICENSES.md`, `docs/NOTIFICATIONS.md`, `docs/AGRONOMIST_REVIEW_PACKET.md`, `docs/templates/outreach_email_agronomist.md`, `server/scripts/apply-agronomist-reviews.mjs` | Documented `CANDIDATE_NOT_DEPLOYED` ML provenance policy, TRAI DLT steps, full 7-threshold agronomist review packet + ICAR-CSSRI Bharuch email, and `apply-agronomist-reviews.mjs` (`PUT /api/validation/:id`) |
-
-## 7. Hardware Connection Readiness Record (`2026-12-22`)
-
-| Capability | Implementation & Verification |
-|---|---|
-| **Auto-Discovery (`iotService.js`, `IotDevicesPage.jsx`)** | Unknown `deviceId` auto-creates `PENDING_APPROVAL` record (`apiKeyHash: null`), logs `DEVICE_AUTO_DISCOVERED`, emits `device:discovered`, and UI provides **"Approve & Provision Key"** (`PUT /api/iot/devices/:deviceId/status` -> `ACTIVE` + key generation) — **Verified (`iotPlugAndPlay.test.mjs`)** |
-| **MQTT Reconnect & Health (`mqttAdapter.js`, `iot.routes.js`)** | Exponential backoff up to `60s`, re-subscribes on reconnect, emits `device:status` (`RECONNECTED`) for active devices, and exposes `GET /api/iot/mqtt-health` — **Verified (`iotPlugAndPlay.test.mjs`)** |
-| **Sensor Health Auto-Resolve (`readingPipeline.js`)** | Emits `sensor_health:alert` on new flatline/battery/calibration breaches and auto-resolves + emits `sensor_health:resolved` when cleared |
-| **ECa → ECe Auto-Calibration (`v2.routes.js`, `readingPipeline.js`)** | `POST /api/farms/:id/lab-samples/import` auto-runs `fitEcaToEceCalibration` when `>= 10` paired `LAB_EC_E` samples exist, emits `farm:calibration_updated`, and applies `ecaToEceSlope`/`ecaToEceIntercept` to future `SENSOR` readings |
-| **Actuator Ack Verification & Retry (`mqttAdapter.js`)** | Sets `ActionExecution.approvalStatus = 'SENT'`, cancels timer on `/ack`, retries up to 3× (`30s`/`10s`), and marks `FAILED` + logs `ACTUATOR_COMMAND_FAILED` + emits `actuator:command_failed` |
-| **Offline Ring-Buffer Sync (`iotService.js`)** | Batched `readings[]` ingestion processes up to 50 buffered readings per burst with timestamp deduplication — **Verified (`iotPlugAndPlay.test.mjs`: 12 readings + 12 deduplicated)** |
-| **Remote Config Push (`iot.routes.js`, `mqttAdapter.js`, `schema.prisma`)** | `GET/PUT /api/iot/devices/:deviceId/config` (`ADMIN` RBAC) persists `samplingIntervalSeconds`, `ecThresholdHigh`, `ecThresholdCritical`, `batteryLowThreshold`, `maxPumpOnSeconds` and publishes to `salinity-shield/devices/{deviceId}/config` — **Verified (`iotPlugAndPlay.test.mjs`)** |
+## 3. Historical Execution Records
+All point-in-time `2026-12-22` execution tables (`§3–§7`) have been archived to [EXECUTION_RECORDS_2026-12-22.md](./docs/archive/EXECUTION_RECORDS_2026-12-22.md).

@@ -50,6 +50,12 @@ jobs:
       - working-directory: client
         run: npm ci
       - working-directory: server
+        name: Verify schema matches migrations (drift check)
+        run: |
+          node -e "import('pg').catch(()=>null)" >/dev/null 2>&1 || true
+          node -e "import { PrismaClient } from '@prisma/client'; const p = new PrismaClient({ datasources: { db: { url: process.env.DATABASE_URL.replace(/\/salinity_shield$/, '/postgres') } } }); await p.\$executeRawUnsafe('DROP DATABASE IF EXISTS salinity_shield_shadow'); await p.\$executeRawUnsafe('CREATE DATABASE salinity_shield_shadow'); await p.\$disconnect();"
+          npx prisma migrate diff --from-migrations prisma/migrations --to-schema-datamodel prisma/schema.prisma --shadow-database-url postgresql://postgres:ci_password@localhost:5432/salinity_shield_shadow --exit-code
+      - working-directory: server
         run: npx prisma migrate deploy && npx prisma migrate status && npx prisma generate && node prisma/seed.js
       - working-directory: server
         run: npm run test:all
@@ -107,7 +113,6 @@ jobs:
   client-e2e:
     runs-on: ubuntu-latest
     needs: [client]
-    continue-on-error: true
     services:
       postgres:
         image: postgres:16-alpine
@@ -142,7 +147,7 @@ jobs:
             if curl -sf http://localhost:5000/api/health; then break; fi
             sleep 2
           done
-      - name: Install Playwright and run smoke tests (non-blocking)
+      - name: Install Playwright and run smoke tests
         working-directory: client
         env:
           E2E_START_SERVER: 'true'
@@ -176,3 +181,53 @@ jobs:
         with:
           name: npm-audit-report
           path: audit-reports/
+
+  docker-prod:
+    runs-on: ubuntu-latest
+    needs: [server, client]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Validate and test production Docker Compose stack
+        run: |
+          set -euo pipefail
+          {
+            echo "POSTGRES_DB=salinity_shield"
+            echo "POSTGRES_USER=postgres"
+            echo "POSTGRES_PASSWORD=ci_password"
+            echo "CLIENT_URL=http://127.0.0.1:5000"
+            echo "AI_PROVIDER=mock"
+            node scripts/gen-secrets.mjs | grep -v '^#'
+          } > .env.ci
+          docker compose --env-file .env.ci -f docker-compose.prod.yml -f docker-compose.ci.yml config > /dev/null
+          docker compose --env-file .env.ci -f docker-compose.prod.yml -f docker-compose.ci.yml build
+          docker compose --env-file .env.ci -f docker-compose.prod.yml -f docker-compose.ci.yml up -d
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:5000/api/health; then break; fi
+            sleep 3
+          done
+          curl -sf http://127.0.0.1:5000/api/health
+          SMOKE_FULL=true node scripts/smoke-test.mjs http://127.0.0.1:5000
+          docker compose --env-file .env.ci -f docker-compose.prod.yml -f docker-compose.ci.yml restart server
+          for i in $(seq 1 20); do
+            if curl -sf http://127.0.0.1:5000/api/health; then break; fi
+            sleep 2
+          done
+          curl -sf http://127.0.0.1:5000/api/health
+          docker compose --env-file .env.ci -f docker-compose.prod.yml -f docker-compose.ci.yml logs server | grep -q "No pending migrations to apply"
+      - name: Dump Docker Compose logs on failure
+        if: failure()
+        run: docker compose --env-file .env.ci -f docker-compose.prod.yml -f docker-compose.ci.yml logs > docker-prod-logs.txt || true
+      - name: Upload Docker Compose logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-prod-logs
+          path: docker-prod-logs.txt
+      - name: Tear down Docker Compose stack
+        if: always()
+        run: |
+          docker compose --env-file .env.ci -f docker-compose.prod.yml -f docker-compose.ci.yml down -v || true
+          rm -f .env.ci

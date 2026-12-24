@@ -11,6 +11,7 @@ config({ path: new URL('../.env', import.meta.url) })
 import { PrismaClient } from '@prisma/client'
 import { calculateRisk } from '../src/engine/riskEngine.js'
 import { AGRI_KNOWLEDGE_BASE } from '../src/knowledge/agriKnowledgeBase.js'
+import { hashPassword } from '../src/auth/authService.js'
 
 const prisma = new PrismaClient()
 
@@ -177,11 +178,15 @@ async function main() {
   await prisma.user.deleteMany()
 
   // Create demo user
+  const demoPassword = process.env.DEMO_PASSWORD || 'DemoFarmer123!'
   const user = await prisma.user.create({
     data: {
       name: 'Demo Farmer',
       email: 'demo@salinityshield.ai',
+      passwordHash: await hashPassword(demoPassword),
       preferredLanguage: 'en',
+      consentAt: new Date(),
+      consentVersion: '1.0',
     },
   })
 
