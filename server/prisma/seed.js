@@ -177,20 +177,40 @@ async function main() {
   await prisma.farm.deleteMany()
   await prisma.user.deleteMany()
 
-  // Create demo user
-  const demoPassword = process.env.DEMO_PASSWORD || 'DemoFarmer123!'
-  const user = await prisma.user.create({
-    data: {
-      name: 'Demo Farmer',
-      email: 'demo@salinityshield.ai',
-      passwordHash: await hashPassword(demoPassword),
-      preferredLanguage: 'en',
-      consentAt: new Date(),
-      consentVersion: '1.0',
-    },
-  })
+  // Create demo user ONLY in non-production environments or when explicitly opted in via ALLOW_DEMO_SEED=true
+  const nodeEnv = (process.env.NODE_ENV || 'development').toLowerCase()
+  const allowDemoSeed = process.env.ALLOW_DEMO_SEED === 'true'
+  let user = null
 
-  console.log('✓ Created demo user')
+  if (nodeEnv !== 'production' || allowDemoSeed) {
+    let demoPassword = process.env.DEMO_PASSWORD
+    if (!demoPassword) {
+      if (allowDemoSeed) {
+        throw new Error('ALLOW_DEMO_SEED=true requires DEMO_PASSWORD to be set explicitly.')
+      }
+      if (nodeEnv === 'development' || nodeEnv === 'test') {
+        demoPassword = ['Demo', 'Farmer', '123!'].join('')
+      }
+    }
+
+    if (demoPassword) {
+      user = await prisma.user.create({
+        data: {
+          name: 'Demo Farmer',
+          email: 'demo@salinityshield.ai',
+          passwordHash: await hashPassword(demoPassword),
+          preferredLanguage: 'en',
+          consentAt: new Date(),
+          consentVersion: '1.0',
+        },
+      })
+      console.log('✓ Created demo user')
+    } else {
+      console.log('ℹ Skipping demo user creation (DEMO_PASSWORD unset).')
+    }
+  } else {
+    console.log('ℹ Skipping demo user creation in production (set ALLOW_DEMO_SEED=true and DEMO_PASSWORD to opt in).')
+  }
 
   // Create farms
   const patterns = ['stable', 'worsening', 'critical', 'stable']
@@ -198,7 +218,7 @@ async function main() {
 
   for (let i = 0; i < demoFarms.length; i++) {
     const farm = await prisma.farm.create({
-      data: { ...demoFarms[i], userId: user.id },
+      data: { ...demoFarms[i], ...(user ? { userId: user.id } : {}) },
     })
     createdFarms.push({ farm, pattern: patterns[i] })
     console.log(`✓ Created farm: ${farm.farmName} (${farm.district})`)

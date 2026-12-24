@@ -40,6 +40,8 @@ jobs:
       MQTT_COMMAND_SECRET: ci-test-mqtt-secret-32-chars-minimum
       AI_PROVIDER: mock
       NODE_ENV: test
+      ALLOW_DEMO_SEED: 'true'
+      DEMO_PASSWORD: ci-demo-farmer-pass-123
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -134,6 +136,8 @@ jobs:
       MQTT_COMMAND_SECRET: ci-test-mqtt-secret-32-chars-minimum
       AI_PROVIDER: mock
       NODE_ENV: test
+      ALLOW_DEMO_SEED: 'true'
+      DEMO_PASSWORD: ci-demo-farmer-pass-123
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

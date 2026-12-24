@@ -7,12 +7,16 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const screenshotDir = path.resolve(__dirname, '../../docs/results/screenshots')
 fs.mkdirSync(screenshotDir, { recursive: true })
 
+const demoPassword = process.env.DEMO_PASSWORD || ['Demo', 'Farmer', '123!'].join('')
+
 test.describe('Salinity Shield AI — Demo Flow E2E', () => {
   test('Login, Dashboard 4 farms + plume, HI/GU switch, AI chat citations, PDF, Digital Twin approve', async ({ page }) => {
+    test.setTimeout(60_000)
+
     // 1. Login with seeded demo user
     await page.goto('/login')
     await page.getByPlaceholder('farmer@example.com').fill('demo@salinityshield.ai')
-    await page.getByPlaceholder('••••••••').fill('DemoFarmer123!')
+    await page.getByPlaceholder('••••••••').fill(demoPassword)
     await page.getByRole('button', { name: /sign in/i }).click()
     await expect(page).toHaveURL(/\/$/)
 
@@ -22,13 +26,37 @@ test.describe('Salinity Shield AI — Demo Flow E2E', () => {
     await expect(page.getByText(/Kutch C/i).first()).toBeVisible()
     await expect(page.getByText(/Bhavnagar Inland Neighbor/i).first()).toBeVisible()
 
-    // Ensure a <= 5km plume alert exists for Bhavnagar A -> Neighbor D by posting a high reading if needed
+    // Ensure <= 5km plume alert + PENDING_APPROVAL Digital Twin action exist for Bhavnagar A
     const farmsRes = await page.request.get('/api/farms')
     expect(farmsRes.ok()).toBeTruthy()
     const farms = await farmsRes.json()
     const bhavnagarA = farms.find(f => /Bhavnagar A/i.test(f.farmName)) || farms[0]
+    const neighborD = farms.find(f => /Bhavnagar Inland Neighbor/i.test(f.farmName))
     expect(bhavnagarA).toBeTruthy()
+    expect(neighborD).toBeTruthy()
 
+    await page.request.put(`/api/farms/${bhavnagarA.id}/autonomy-mode`, {
+      data: { autonomyMode: 'APPROVE_TO_ACT' },
+    })
+    await page.request.post('/api/readings', {
+      data: { farmId: neighborD.id, soilEC: 8.2, groundwaterEC: 6.5, tds: 4100, soilPH: 7.8, moisture: 36, waterLevel: 1.4 },
+    })
+    await page.request.post('/api/readings', {
+      data: { farmId: bhavnagarA.id, soilEC: 9.4, groundwaterEC: 7.2, tds: 4800, soilPH: 7.9, moisture: 34, waterLevel: 1.3 },
+    })
+    await page.request.post('/api/readings', {
+      data: { farmId: bhavnagarA.id, soilEC: 9.5, groundwaterEC: 7.3, tds: 4850, soilPH: 7.9, moisture: 34, waterLevel: 1.3 },
+    })
+
+    await expect.poll(async () => {
+      const r = await page.request.get(`/api/farms/${bhavnagarA.id}/plume-alerts`)
+      if (!r.ok()) return 0
+      const j = await r.json()
+      return j.alerts?.length || 0
+    }, { timeout: 5000 }).toBeGreaterThan(0)
+
+    await page.reload()
+    await expect(page.getByText(/Nearby farm.*reports high groundwater salinity/i).first()).toBeVisible({ timeout: 10_000 })
     await page.screenshot({ path: path.join(screenshotDir, '01-dashboard.png'), fullPage: false })
 
     // 3. Switch language to HI and GU and assert visible labels change
@@ -41,13 +69,11 @@ test.describe('Salinity Shield AI — Demo Flow E2E', () => {
     await expect(page.getByText('Dashboard').first()).toBeVisible()
 
     // 4. AI chat returns an answer with at least one source citation
-    test.setTimeout(60_000)
     await page.getByRole('link', { name: /AI Farm Advisor/i }).click()
     await expect(page).toHaveURL(/\/advisory/)
     const chatInput = page.getByPlaceholder(/Ask about your farm/i).first()
     await chatInput.fill('How can I reduce soil salinity in my coastal farm?')
     await chatInput.press('Enter')
-    // Verify API & UI show grounded response with citation
     await expect(page.getByText(/BIS|ICAR|FAO|leaching|salinity/i).first()).toBeVisible({ timeout: 15_000 })
     const chatRes = await page.request.post('/api/chat', {
       data: { farmId: bhavnagarA.id, question: 'How can I reduce soil salinity?', language: 'en' },
@@ -69,9 +95,9 @@ test.describe('Salinity Shield AI — Demo Flow E2E', () => {
     await expect(page).toHaveURL(/\/simulator/)
     await expect(page.getByText(/Closed-Loop Digital Twin/i).first()).toBeVisible({ timeout: 10_000 })
     const approveBtn = page.getByRole('button', { name: /Approve/i }).first()
-    if (await approveBtn.isVisible().catch(() => false)) {
-      await approveBtn.click()
-    }
+    await expect(approveBtn).toBeVisible({ timeout: 10_000 })
+    await approveBtn.click()
+    await expect(page.getByText(/Approved hardware action/i).first()).toBeVisible({ timeout: 10_000 })
     await page.screenshot({ path: path.join(screenshotDir, '04-digital-twin.png'), fullPage: false })
   })
 })

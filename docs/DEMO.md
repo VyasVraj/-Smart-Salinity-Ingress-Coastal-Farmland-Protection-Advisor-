@@ -13,6 +13,8 @@ cd server
 npx prisma migrate deploy
 node prisma/seed.js
 ```
+- **Local Demo Login (local demo only, never in production):** `demo@salinityshield.ai` / `DemoFarmer123!` (created by `prisma/seed.js` only when `NODE_ENV` is `development`/`test`, or when `ALLOW_DEMO_SEED=true` and `DEMO_PASSWORD` are explicitly set).
+
 Seeded demo farms:
 1. **Coastal Farm — Bhavnagar A** (`21.7645, 72.1519`, Cotton, `4.5 ha`, `APPROVE_TO_ACT`)
 2. **Delta Farm — Jamnagar B** (`22.4707, 70.0577`, Groundnut, `6.2 ha`, `ADVISORY_ONLY`)

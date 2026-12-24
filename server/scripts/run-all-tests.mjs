@@ -23,6 +23,7 @@ export const SUITES = [
   'mlAndSupervisor.test.mjs',
   'v2Engines.test.mjs',
   'authSession.test.mjs',
+  'demoSeedGuard.test.mjs',
   'notifications.test.mjs',
   'staleData.test.mjs',
   'privacyRetention.test.mjs',
