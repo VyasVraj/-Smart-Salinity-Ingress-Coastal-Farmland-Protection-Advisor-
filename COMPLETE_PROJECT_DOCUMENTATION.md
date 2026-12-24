@@ -218,9 +218,9 @@ flowchart LR
 
 | # | Feature | Frontend | Backend / Engine | DB Models | Status |
 |---|---|---|---|---|---|
-| 1 | **Multi-Farm Dashboard & Situation Hero** | `Dashboard.jsx`, `AddFarmModal.jsx` | `farm.routes.js`, `insightService.js` | `Farm`, `RiskAssessment`, `Alert` | `IMPLEMENTED AND TESTED` *(insightService + Playwright `4/4`)* |
+| 1 | **Multi-Farm Dashboard & Situation Hero** | `Dashboard.jsx`, `AddFarmModal.jsx` | `farm.routes.js`, `insightService.js` | `Farm`, `RiskAssessment`, `Alert` | `IMPLEMENTED AND TESTED` *(insightService + Playwright `5/5`)* |
 | 2 | **My Farms & Farm Detail + Economics** | `FarmsList.jsx`, `FarmDetail.jsx` | `farm.routes.js`, `economicsEngine.js` | `Farm`, `SalinityReading`, `LabSample` | `IMPLEMENTED AND TESTED` *(backend + expanded smoke-test)* |
-| 3 | **Live Monitoring & Manual Entry** | `LiveMonitoring.jsx`, `ReadingForm.jsx`, `offlineQueue.js` | `reading.routes.js`, `readingPipeline.js` | `SalinityReading` | `IMPLEMENTED AND TESTED` *(Playwright `4/4` + smoke-test)* |
+| 3 | **Live Monitoring & Manual Entry** | `LiveMonitoring.jsx`, `ReadingForm.jsx`, `offlineQueue.js` | `reading.routes.js`, `readingPipeline.js` | `SalinityReading` | `IMPLEMENTED AND TESTED` *(Playwright `5/5` + smoke-test)* |
 | 4 | **6+2 AI Agent Orchestration & Trace** | `DecisionTracePage.jsx`, `AIAdvisoryPage.jsx` | `orchestrator.js`, `agents/*.js` | `AgentRun`, `Advisory` | `IMPLEMENTED AND TESTED (Partial LLM)` *(fallback & Phase 0 tests pass; live Ollama `3b`/`7b` tested)* |
 | 5 | **Multilingual Voice-First AI Chatbot + RAG** | `AIChatAdvisor.jsx` | `chatAdvisor.js`, `domainClassifier.js`, `agriKnowledgeBase.js` | `ChatMessage` | `IMPLEMENTED — PARTIALLY TESTED` *(classifier `30/30` + KB search tested; end-to-end RAG fidelity unasserted)* |
 | 6 | **Salinity Forecast & What-If Simulator** | `ForecastPage.jsx`, `WhatIfPage.jsx` | `forecastEngine.js`, `whatIfEngine.js` | `SalinityReading`, `RiskAssessment` | `IMPLEMENTED AND TESTED` *(engine unit tests + smoke-test)* |
@@ -918,7 +918,7 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 - **Scientific validation readiness:** **PENDING** — `7` `StandardsValidation` rows await agronomist sign-off (`docs/AGRONOMIST_REVIEW_PACKET.md`).
 - **Hardware integration readiness:** **ARCHITECTURE & COMPILE VERIFIED / NOT HIL TESTED** — ESP32 `.ino` compiles cleanly (`83%` flash, `15%` RAM); pending physical procurement & HIL testing.
 - **Real farm pilot readiness:** **NOT READY** — needs live calibrated sensors, Twilio/DLT, legal privacy review, and VPS deployment.
-- **Production deployment readiness:** **NOT READY** — needs remote VPS/HTTPS deploy (`DEPLOY-A03`) and MQTT TLS.
+- **Production deployment readiness:** **NOT READY** — needs a live VPS/HTTPS deploy and MQTT TLS.
 
 ---
 
@@ -968,7 +968,7 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 | Protected farms list rejects anon | `/api/farms` | `HTTP 401` | `PASS` |
 | Protected metrics rejects anon | `/api/metrics` | `HTTP 401` | `PASS` |
 
-*(Remote VPS smoke test and Caddy TLS/HTTPS certificate validation remain `BLOCKED` until a VPS with Docker is provided; `docker-prod` CI job is defined in `.github/workflows/ci.yml`.)*
+*(Remote VPS smoke test and Caddy TLS/HTTPS certificate validation remain `BLOCKED` until a VPS with Docker is provided; `docker-prod` CI job passed in `.github/workflows/ci.yml` Run `51526035684`.)*
 
 ## 3. Historical Execution Records
 All point-in-time `2026-12-22` execution tables (`§3–§7`) have been archived to [EXECUTION_RECORDS_2026-12-22.md](./docs/archive/EXECUTION_RECORDS_2026-12-22.md).
