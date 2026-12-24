@@ -710,7 +710,7 @@ flowchart LR
 | **Real-time Isolation** | `IMPLEMENTED AND TESTED` | Room-scoped `emitToFarm(io, farmId, ...)` (`farm:<id>` + `staff`), auto-join rooms on connect, `plume:warning` scoped to source & target farms, verified by `socketIsolation.e2e.mjs`. |
 | **Privacy & Consent** | `IMPLEMENTED AND TESTED (HTTP + Retention)` | `privacyRetention.test.mjs` (`2/2`) covers retention cleanup; `privacyHttp.test.mjs` (`8/8`) covers HTTP register `consent=true` (400/201), `GET /api/auth/me/export`, `DELETE /api/auth/me` (confirm/anonymize/cascade/token revoke); `/privacy` pending legal review. |
 | **Observability & OpenAPI** | `METRICS + LOCAL k6 TESTED` | `@fastify/swagger` + `/api/docs` lazy-loaded behind `ENABLE_API_DOCS`; `docs/openapi.json` (`74` paths, `83` operations); metrics auth tested (`metricsAuth.test.mjs`); `k6 v2.4.0` local 5-VU baseline (`150/150` `100%`, `p95=16.79ms`, `0.00%` err — *not prod sizing*). |
-| **Deployment** | `PREPARED / DOCKER & VPS BLOCKED` | `docker-compose.prod.yml`, `Caddyfile`, `docs/DEPLOY_VPS.md`, `docs/VPS_DEPLOYMENT_AND_SMOKE_TEST_REPORT.md` (`NOT DEPLOYED`, `docker` absent locally); `scripts/smoke-test.mjs` expanded (`21/21` local prod-mode PASS); `.github/workflows/ci.yml` (Run `51139388864` on `5aa5069`: `doc-counts`/`client`/`npm-audit`/`firmware` PASS, `server` `test:all` & `client-e2e` FAIL, `integration` skipped; remote job logs require auth/user paste). |
+| **Deployment** | `PREPARED / DOCKER & VPS BLOCKED` | `docker-compose.prod.yml`, `Caddyfile`, `docs/DEPLOY_VPS.md`, `docs/VPS_DEPLOYMENT_AND_SMOKE_TEST_REPORT.md` (`NOT DEPLOYED`, `docker` absent locally); `scripts/smoke-test.mjs` expanded (`21/21` local prod-mode PASS); `.github/workflows/ci.yml` (Run `51149350348` on `5be5071`: **all `7/7` jobs PASS** — `firmware`, `server`, `doc-counts`, `npm-audit`, `client`, `client-e2e`, `integration`). |
 | **AI Language Quality** | `PARTIALLY VERIFIED` | `domainClassifier.eval.mjs` (`30/30` intent only); `qwen2.5:3b` (`30/30` chat, `en`/`hi` JSON valid, `gu` fell back); `qwen2.5:7b` (`30/30` chat, `en`/`hi`/`gu` all `isFallback=false validFields=true`). |
 | **ML Validity** | `EXPERIMENTAL` | `FUTURE_OUTCOME` non-circular default (`buildFutureRiskLabels`), circular `RISK_ENGINE` blocked by default (`evaluationValid: false`), `CANDIDATE_NOT_DEPLOYED`. |
 | **Scientific Validation** | `IMPLEMENTED / PENDING` | `POST /api/farms/:id/eca-calibration` (min 10 pairs), forecast 30d/90d horizon gating + 95% PI (`seasonalityModeled: false`), reference citations + `StandardsValidation` (`PENDING` expert sign-off), Salinity Evidence Report PDF. |
@@ -791,7 +791,7 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 | 13 | IoT, MQTT, LoRaWAN & ESP32 Firmware | Yes | Yes (SW) | Yes (SW) | Yes (SW) | Simulated | No | Real Mosquitto `2.1.4` **`22/22` PASS** (ACL, MQTT v5, HMAC/TTL, reconnect), LoRaWAN `fCnt`, ESP32 compiles (`83%` flash); no physical hardware/TLS |
 | 14 | Soil Health Card OCR (`tesseract.js`) | Yes | Yes | Partial | No real card | None | No | Editable review UI present; `eval-shc-ocr.mjs` `NOT RUN` (no real card images) |
 | 15 | Notifications (`Mock` / `Twilio`) | Yes | Yes | Mock only | Mock only | Mock | No | `MockNotificationProvider` tested (`notifications.test.mjs`); live Twilio & India TRAI DLT pending |
-| 16 | CI, Preflight & Deployment Assets | Yes | Config | Static only | Local | N/A | No | `.github/workflows/ci.yml` Run `51139388864` (`5aa5069`): `doc-counts`/`client`/`npm-audit`/`firmware` PASS, `server`/`client-e2e` FAIL (remote logs require auth/user paste); `docker-compose.prod.yml` `NOT DEPLOYED` |
+| 16 | CI, Preflight & Deployment Assets | Yes | Config | Static only | Local | N/A | No | `.github/workflows/ci.yml` Run `51149350348` (`5be5071`): **all `7/7` jobs PASS** (`firmware`, `server`, `doc-counts`, `npm-audit`, `client`, `client-e2e`, `integration`); `docker-compose.prod.yml` `NOT DEPLOYED` |
 
 ## 5. Verification Results Table (`22` Suites in `npm run test:all`)
 
@@ -887,7 +887,7 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 | 15 | Performance | `7.0/10` | Code splitting; `k6 v2.4.0` local 5-VU baseline **`p95=16.79ms`, `0.00%` error** (*not production sizing*). |
 | 16 | Testing quality | `9.0/10` | `22/22` suites (`186/0/2`), Playwright `4/4`, Mosquitto `22/22`, `k6` `150/150`, live Ollama `3b`/`7b`, local smoke `6/6`. |
 | 17 | Documentation accuracy | `9.5/10` | Single current master doc + `VPS_DEPLOYMENT_AND_SMOKE_TEST_REPORT.md`, automated `check-doc-counts.mjs` (`169/169 OK`). |
-| 18 | **Overall software prototype maturity** | **`8.0/10`** | *(self-assessment, not computed by formula)* Strongly verified showcase-ready prototype; `MIG-A01` resolved (`16/16` migrations verified on fresh empty DB); needs remote CI green, VPS deploy, expert sign-off & HIL. |
+| 18 | **Overall software prototype maturity** | **`8.0/10`** | *(self-assessment, not computed by formula)* Strongly verified showcase-ready prototype; `MIG-A01` resolved (`16/16` migrations verified on fresh empty DB) and CI `7/7` green (`Run 51149350348`); needs VPS deploy, expert sign-off & HIL. |
 
 *Note: Scores above are an engineering self-assessment, not computed by formula and not an independent certification.*
 
@@ -903,7 +903,7 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 - **Scientific validation readiness:** **PENDING** — `7` `StandardsValidation` rows await agronomist sign-off (`docs/AGRONOMIST_REVIEW_PACKET.md`).
 - **Hardware integration readiness:** **ARCHITECTURE & COMPILE VERIFIED / NOT HIL TESTED** — ESP32 `.ino` compiles cleanly (`83%` flash, `15%` RAM); pending physical procurement & HIL testing.
 - **Real farm pilot readiness:** **NOT READY** — needs live calibrated sensors, Twilio/DLT, legal privacy review, and VPS deployment.
-- **Production deployment readiness:** **NOT READY** — needs remote CI green, remote VPS/HTTPS deploy (`DEPLOY-A03`), and MQTT TLS.
+- **Production deployment readiness:** **NOT READY** — needs remote VPS/HTTPS deploy (`DEPLOY-A03`) and MQTT TLS.
 
 ---
 
