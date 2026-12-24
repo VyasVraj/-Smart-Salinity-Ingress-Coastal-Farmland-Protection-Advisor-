@@ -655,7 +655,7 @@ flowchart LR
 - `docs/` — `AGRONOMIST_REVIEW_PACKET.md`, `AI_MODEL_RUNBOOK.md`, `AUDIT_FINDINGS.md`, `BACKUP_RECOVERY.md`, `baseline-results-2026-12-21.txt`, `baseline-results.txt`, `COMPLETE_PROJECT_KNOWLEDGE_EXTRACTION.md`, `DEMO.md`, `DEMO_DAY_CHECKLIST.md`, `DEMO_SCRIPT.md`, `DEPLOY_VPS.md`, `DOC_CLEANUP_REPORT.md`, `FAQ_JUDGES.md`, `FINAL_CLOSURE_REPORT.md`, `FINAL_FIX_REPORT.md`, `FINAL_RELEASE_REPORT.md`, `FINISHING_PASS_REPORT.md`, `HARDWARE_PROCUREMENT_PROPOSAL.md`, `HYGIENE_PASS_REPORT.md`, `MODEL_LICENSES.md`, `NOTIFICATIONS.md`, `openapi.json`, `OWNER_ACTION_CHECKLIST.md`, `PERFORMANCE.md`, `PILOT_RUNBOOK.md`, `PITCH.md`, `REMAINING_GAPS_ACTION_PLAN.md`, `SECURITY_UPGRADE_PLAN.md`, `VPS_DEPLOYMENT_AND_SMOKE_TEST_REPORT.md`, `results/`, `archive/`, `samples/`.
 - `docs/templates/` — `lab_samples_template.csv`, `outreach_email_agronomist.md`, `shc_ground_truth_template.json`.
 - `perf/` — `k6-readings.js`.
-- `.github/workflows/ci.yml` — Automated CI (`doc-counts`, `server` incl. `prisma migrate diff` + `seed` + `test:all`, `client`, `firmware`, `integration`, blocking `client-e2e`, `docker-prod`, `npm-audit` — Run `51537858401` `8/8` PASS).
+- `.github/workflows/ci.yml` — Automated CI (`doc-counts`, `server` incl. `prisma migrate diff` + `seed` + `test:all`, `client`, `firmware`, `integration`, blocking `client-e2e`, `docker-prod`, `npm-audit` — Run `51539998644` `8/8` PASS).
 - `.gitattributes` — Cross-platform LF normalization (`*.ps1`/`*.bat` CRLF, binary assets tagged).
 
 ---
@@ -723,7 +723,7 @@ flowchart LR
 | **Real-time Isolation** | `IMPLEMENTED AND TESTED` | Room-scoped `emitToFarm(io, farmId, ...)` (`farm:<id>` + `staff`), auto-join rooms on connect, `plume:warning` scoped to source & target farms, verified by `socketIsolation.e2e.mjs`. |
 | **Privacy & Consent** | `IMPLEMENTED AND TESTED (HTTP + Retention)` | `privacyRetention.test.mjs` (`2/2`) covers retention cleanup; `privacyHttp.test.mjs` (`8/8`) covers HTTP register `consent=true` (400/201), `GET /api/auth/me/export`, `DELETE /api/auth/me` (confirm/anonymize/cascade/token revoke); `/privacy` pending legal review. |
 | **Observability & OpenAPI** | `METRICS + LOCAL k6 TESTED` | `@fastify/swagger` + `/api/docs` lazy-loaded behind `ENABLE_API_DOCS`; `docs/openapi.json` (`77` paths, `87` operations); metrics auth tested (`metricsAuth.test.mjs`); `k6 v2.4.0` local 5-VU baseline (`150/150` `100%`, `p95=16.79ms`, `0.00%` err — *not prod sizing*). |
-| **Deployment** | `CI DOCKER-PROD PASS / VPS PENDING` | `docker-compose.prod.yml`, `Caddyfile`, `docs/DEPLOY_VPS.md`, `docs/VPS_DEPLOYMENT_AND_SMOKE_TEST_REPORT.md` (`NOT DEPLOYED` on remote VPS, `docker` CLI absent locally); `scripts/smoke-test.mjs` (`6/6` base / `21/21` `SMOKE_FULL`); `.github/workflows/ci.yml` (Run `51537858401` on `e0c087f`: **all `8/8` jobs PASS** — `doc-counts`, `server`, `client`, `firmware`, `npm-audit`, `client-e2e`, `docker-prod`, `integration`). |
+| **Deployment** | `CI DOCKER-PROD PASS / VPS PENDING` | `docker-compose.prod.yml`, `Caddyfile`, `docs/DEPLOY_VPS.md`, `docs/VPS_DEPLOYMENT_AND_SMOKE_TEST_REPORT.md` (`NOT DEPLOYED` on remote VPS, `docker` CLI absent locally); `scripts/smoke-test.mjs` (`6/6` base / `21/21` `SMOKE_FULL`); `.github/workflows/ci.yml` (Run `51539998644` on `aa35885`: **all `8/8` jobs PASS** — `doc-counts`, `server`, `client`, `firmware`, `npm-audit`, `client-e2e`, `docker-prod`, `integration`). |
 | **AI Language Quality** | `PARTIALLY VERIFIED` | `domainClassifier.eval.mjs` (`30/30` intent only); `qwen2.5:3b` (`30/30` chat, `en`/`hi` JSON valid, `gu` fell back); `qwen2.5:7b` (`30/30` chat, `en`/`hi`/`gu` all `isFallback=false validFields=true`). |
 | **ML Validity** | `EXPERIMENTAL` | `FUTURE_OUTCOME` non-circular default (`buildFutureRiskLabels`), circular `RISK_ENGINE` blocked by default (`evaluationValid: false`), `CANDIDATE_NOT_DEPLOYED`. |
 | **Scientific Validation** | `IMPLEMENTED / PENDING` | `POST /api/farms/:id/eca-calibration` (min 10 pairs), forecast 30d/90d horizon gating + 95% PI (`seasonalityModeled: false`), reference citations + `StandardsValidation` (`PENDING` expert sign-off), Salinity Evidence Report PDF. |
@@ -804,7 +804,7 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 | 13 | IoT, MQTT, LoRaWAN & ESP32 Firmware | Yes | Yes (SW) | Yes (SW) | Yes (SW) | Simulated | No | Real Mosquitto `2.1.4` **`22/22` PASS** (ACL, MQTT v5, HMAC/TTL, reconnect), LoRaWAN `fCnt`, ESP32 compiles (`83%` flash); no physical hardware/TLS |
 | 14 | Soil Health Card OCR (`tesseract.js`) | Yes | Yes | Partial | No real card | None | No | Editable review UI present; `eval-shc-ocr.mjs` ran on 5 synthetic PNGs (`0/5` on pixelated templates; real Gujarat SHC photos required) |
 | 15 | Notifications (`Mock` / `Twilio`) | Yes | Yes | Mock only | Mock only | Mock | No | `MockNotificationProvider` tested (`notifications.test.mjs`); live Twilio & India TRAI DLT pending |
-| 16 | CI, Preflight & Deployment Assets | Yes | Config | Static + CI | CI + Local | N/A | No | `.github/workflows/ci.yml` Run `51537858401` (`e0c087f`): **all `8/8` jobs PASS** (`doc-counts`, `server`, `client`, `firmware`, `npm-audit`, `client-e2e`, `docker-prod`, `integration`); `docker-compose.prod.yml` `NOT DEPLOYED` to live VPS |
+| 16 | CI, Preflight & Deployment Assets | Yes | Config | Static + CI | CI + Local | N/A | No | `.github/workflows/ci.yml` Run `51539998644` (`aa35885`): **all `8/8` jobs PASS** (`doc-counts`, `server`, `client`, `firmware`, `npm-audit`, `client-e2e`, `docker-prod`, `integration`); `docker-compose.prod.yml` `NOT DEPLOYED` to live VPS |
 
 ## 5. Verification Results Table (`23` Suites in `npm run test:all`)
 
@@ -902,7 +902,7 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 | 15 | Performance | `7.0/10` | Code splitting; `k6 v2.4.0` local 5-VU baseline **`p95=16.79ms`, `0.00%` error** (*not production sizing*). |
 | 16 | Testing quality | `9.0/10` | `23/23` suites (`189/0/2` mock CI mode), Playwright `5/5`, Mosquitto `22/22`, `k6` `150/150`, live Ollama `3b`/`7b`, local smoke `6/6` base & `21/21` `SMOKE_FULL`. |
 | 17 | Documentation accuracy | `9.0/10` | Single current master doc + `check-doc-counts.mjs` guards (API table parity, evidence paths, stale-phrase scan, commit provenance); manual prose still requires review on major edits. |
-| 18 | **Overall software prototype maturity** | **`8.0/10`** | *(self-assessment, not computed by formula)* Strongly verified showcase-ready prototype; `MIG-A01` & `DEPLOY-A03` resolved and CI `8/8` green (`Run 51537858401`, incl. `docker-prod`); needs live VPS deploy, expert sign-off & HIL. |
+| 18 | **Overall software prototype maturity** | **`8.0/10`** | *(self-assessment, not computed by formula)* Strongly verified showcase-ready prototype; `MIG-A01` & `DEPLOY-A03` resolved and CI `8/8` green (`Run 51539998644`, incl. `docker-prod`); needs live VPS deploy, expert sign-off & HIL. |
 
 *Note: Scores above are an engineering self-assessment, not computed by formula and not an independent certification.*
 
@@ -968,7 +968,7 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 | Protected farms list rejects anon | `/api/farms` | `HTTP 401` | `PASS` |
 | Protected metrics rejects anon | `/api/metrics` | `HTTP 401` | `PASS` |
 
-*(Remote VPS smoke test and Caddy TLS/HTTPS certificate validation remain `BLOCKED` until a VPS with Docker is provided; `docker-prod` CI job passed in `.github/workflows/ci.yml` Run `51537858401`.)*
+*(Remote VPS smoke test and Caddy TLS/HTTPS certificate validation remain `BLOCKED` until a VPS with Docker is provided; `docker-prod` CI job passed in `.github/workflows/ci.yml` Run `51539998644`.)*
 
 ## 3. Historical Execution Records
 All point-in-time `2026-12-22` execution tables (`§3–§7`) have been archived to [EXECUTION_RECORDS_2026-12-22.md](./docs/archive/EXECUTION_RECORDS_2026-12-22.md).
