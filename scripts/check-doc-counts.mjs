@@ -288,7 +288,7 @@ if (part16Match) {
   }
 }
 
-// E1d: Build time ("built in X.XXs") must agree between Part 14 and # CURRENT PROJECT STATUS AUDIT
+// D12(d-end) / E1d: Build time ("built in X.XXs") must agree between Part 14 and # CURRENT PROJECT STATUS AUDIT
 const auditStart = doc.indexOf('# CURRENT PROJECT STATUS AUDIT')
 if (auditStart !== -1) {
   const beforeAudit = doc.slice(0, auditStart)
@@ -302,6 +302,95 @@ if (auditStart !== -1) {
       failures++
     }
   }
+}
+
+{
+// D12(e): Public & webhook/refresh routes must never list cookieAuth in docs/openapi.json or API_TABLE
+const publicNoCookieRoutes = [
+  '/api/health',
+  '/api/what-if/scenarios',
+  '/api/iot/sensor-registry',
+  '/api/v2/measurement-methodology',
+  '/api/knowledge',
+  '/api/auth/login',
+  '/api/auth/register',
+  '/api/auth/refresh',
+  '/api/iot/lorawan/uplink',
+]
+const openapiSpecPath = path.join(root, 'docs', 'openapi.json')
+if (fs.existsSync(openapiSpecPath)) {
+  const openapiSpec = JSON.parse(fs.readFileSync(openapiSpecPath, 'utf8'))
+  for (const route of publicNoCookieRoutes) {
+    const pathItem = openapiSpec.paths?.[route]
+    if (!pathItem) continue
+    for (const [method, op] of Object.entries(pathItem)) {
+      if (!op || typeof op !== 'object') continue
+      checked++
+      const sec = Array.isArray(op.security) ? op.security : []
+      const hasCookie = sec.some((s) => s && Object.prototype.hasOwnProperty.call(s, 'cookieAuth'))
+      if (hasCookie) {
+        console.error(`OPENAPI AUTH MISMATCH: ${method.toUpperCase()} ${route} lists cookieAuth in docs/openapi.json`)
+        failures++
+      }
+    }
+  }
+}
+const apiTableMatch = doc.match(/<!-- API_TABLE:START -->([\s\S]*?)<!-- API_TABLE:END -->/)
+if (apiTableMatch) {
+  const apiLines = apiTableMatch[1].split(/\r?\n/)
+  for (const route of publicNoCookieRoutes) {
+    const matchingLines = apiLines.filter((l) => l.includes(`\`${route}\``))
+    for (const line of matchingLines) {
+      checked++
+      if (/\bcookieAuth\b/i.test(line)) {
+        console.error(`DOC API TABLE AUTH MISMATCH: ${route} lists cookieAuth in API_TABLE`)
+        failures++
+      }
+    }
+  }
+}
+
+// D12(f): No markdown heading splits a markdown table (a heading between two table rows)
+const docLines = doc.split(/\r?\n/)
+checked++
+for (let i = 0; i < docLines.length; i++) {
+  if (/^#{1,6}\s+/.test(docLines[i])) {
+    let prevNonEmpty = i - 1
+    while (prevNonEmpty >= 0 && docLines[prevNonEmpty].trim() === '') prevNonEmpty--
+    let nextNonEmpty = i + 1
+    while (nextNonEmpty < docLines.length && docLines[nextNonEmpty].trim() === '') nextNonEmpty++
+    if (
+      prevNonEmpty >= 0 &&
+      nextNonEmpty < docLines.length &&
+      docLines[prevNonEmpty].trim().startsWith('|') &&
+      docLines[nextNonEmpty].trim().startsWith('|') &&
+      !docLines[nextNonEmpty + 1]?.trim().startsWith('|---')
+    ) {
+      console.error(`SPLIT TABLE DETECTED: Heading "${docLines[i].trim()}" at line ${i + 1} splits a markdown table`)
+      failures++
+    }
+  }
+}
+
+// D12(g): Playwright test count in doc matches docs/results/final-f68de97/05-playwright-e2e.txt
+const pwEvidencePath = path.join(root, 'docs', 'results', 'final-f68de97', '05-playwright-e2e.txt')
+if (fs.existsSync(pwEvidencePath)) {
+  const pwText = fs.readFileSync(pwEvidencePath, 'utf8')
+  const pwPassedMatch = pwText.match(/(\d+)\s+passed/)
+  checked++
+  if (pwPassedMatch) {
+    const pwCount = pwPassedMatch[1]
+    const expectedTag = `${pwCount}/${pwCount}`
+    if (!doc.includes(expectedTag)) {
+      console.error(`PLAYWRIGHT COUNT MISMATCH: Expected "${expectedTag}" from 05-playwright-e2e.txt in master doc`)
+      failures++
+    }
+    if (/4\/4\s*\(5\.8s\)|4\/4 in 5\.8s/i.test(doc)) {
+      console.error('STALE PLAYWRIGHT STAMP: Found "4/4 in 5.8s" in master doc')
+      failures++
+    }
+  }
+}
 }
 
 if (failures > 0) {

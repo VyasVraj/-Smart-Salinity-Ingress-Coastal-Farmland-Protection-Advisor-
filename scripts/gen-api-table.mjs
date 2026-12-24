@@ -10,13 +10,26 @@ const docPath = path.join(root, 'COMPLETE_PROJECT_DOCUMENTATION.md')
 const spec = JSON.parse(fs.readFileSync(openapiPath, 'utf8'))
 const rows = []
 
+const SPECIAL_AUTH = {
+  'GET /api/ai/test': 'cookieAuth / bearerAuth (`ADMIN`)',
+  'POST /api/demo/reset': 'cookieAuth / bearerAuth (`ADMIN`)',
+  'PUT /api/validation/{id}': 'cookieAuth / bearerAuth (`AGRONOMIST` / `ADMIN`)',
+  'GET /api/validation/export': 'cookieAuth / bearerAuth (`AGRONOMIST` / `ADMIN`)',
+  'GET /api/metrics': '`METRICS_TOKEN` / bearerAuth (`ADMIN`)',
+  'PUT /api/iot/devices/{deviceId}/reset-frame-counter': 'cookieAuth / bearerAuth (`ADMIN`)',
+  'PUT /api/iot/devices/{deviceId}/config': 'cookieAuth / bearerAuth (`ADMIN`)',
+  'POST /api/auth/refresh': 'Refresh cookie',
+  'POST /api/iot/lorawan/uplink': 'Webhook secret (`x-lorawan-secret`)',
+}
+
 for (const [routePath, methods] of Object.entries(spec.paths || {})) {
   for (const [method, op] of Object.entries(methods || {})) {
     const m = method.toUpperCase()
     if (!['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(m)) continue
     const tag = (op.tags && op.tags[0]) || 'System'
     const secList = (op.security || []).flatMap(s => Object.keys(s))
-    const authScheme = secList.length > 0 ? secList.join(' / ') : 'Public'
+    const key = `${m} ${routePath}`
+    const authScheme = SPECIAL_AUTH[key] || (secList.length > 0 ? secList.join(' / ') : 'Public')
     const depNote = op.deprecated ? ' *(deprecated)*' : ''
     rows.push({ method: m, path: routePath, tag, authScheme, depNote })
   }

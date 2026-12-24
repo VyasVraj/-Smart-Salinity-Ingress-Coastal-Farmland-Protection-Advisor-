@@ -34,7 +34,17 @@ function inferTag(url) {
 }
 
 function inferSecurity(url) {
-  if (url === '/api/health' || url === '/api/what-if/scenarios' || url === '/api/iot/sensor-registry' || url === '/api/v2/measurement-methodology' || url === '/api/knowledge') {
+  if (
+    url === '/api/health' ||
+    url === '/api/what-if/scenarios' ||
+    url === '/api/iot/sensor-registry' ||
+    url === '/api/v2/measurement-methodology' ||
+    url === '/api/knowledge' ||
+    url === '/api/auth/login' ||
+    url === '/api/auth/register' ||
+    url === '/api/auth/refresh' ||
+    url === '/api/iot/lorawan/uplink'
+  ) {
     return []
   }
   if (url === '/api/iot/telemetry' || url.includes('/heartbeat')) {
