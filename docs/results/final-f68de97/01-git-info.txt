@@ -1,0 +1,23 @@
+﻿HEAD: f68de97f15d096ce160ce24175ae412de47cf7e4
+SHORT: f68de97
+On branch main
+Your branch is ahead of 'origin/main' by 1 commit.
+  (use "git push" to publish your local commits)
+
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   COMPLETE_PROJECT_DOCUMENTATION.md
+	modified:   docs/FINAL_CLOSURE_REPORT.md
+
+no changes added to commit (use "git add" and/or "git commit -a")
+f68de97 feat(closure): gate demo seed in prod (DEMO-A02), add demo:check, align VPS guide & CI
+dd1c0ba fix(ci,docs): set fetch-depth 0 for doc-counts and record docker-prod CI pass (51524860058)
+ab253d4 docs(closure): finalize evidence bundle (final-92ab2b6) and FINAL_CLOSURE_REPORT
+92ab2b6 chore(closure): harden CI/docker-prod, align deps, add demo-flow E2E, and reconcile docs
+e5e633b docs: record CI Run 51149350348 green and ignore generated test/media outputs
+5be5071 fix(ci,docs): fix ragE2E mock-mode, iotPlugAndPlay, smoke.spec.mjs auth, and reconcile master docs
+5aa5069 docs: finalize agronomist review packet, Bharuch outreach email & apply script
+e89f5dd updates
+233f079 new work
+b620d1b feat(iot): add auto-discovery, MQTT reconnect/retry, ring-buffer sync & remote config

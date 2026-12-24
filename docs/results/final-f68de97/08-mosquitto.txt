@@ -1,0 +1,1 @@
+﻿BLOCKED locally: mosquitto binary not installed (CI integration job covers live Mosquitto; prior local 22/22 in docs/results/mqtt-integration-2026-12-22.txt).

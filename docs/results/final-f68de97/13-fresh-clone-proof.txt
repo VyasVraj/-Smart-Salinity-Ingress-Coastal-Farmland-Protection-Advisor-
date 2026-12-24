@@ -1,0 +1,124 @@
+=== CLONE DIR: C:\Users\vraj\AppData\Local\Temp\ss-clone-f68de97 ===
+=== npm ci (server) ===
+
+added 196 packages, and audited 197 packages in 54s
+
+49 packages are looking for funding
+  run `npm fund` for details
+
+2 moderate severity vulnerabilities
+
+To address all issues, run:
+  npm audit fix
+
+Run `npm audit` for details.
+
+=== MIGRATE DEPLOY & GENERATE & SEED ===
+Environment variables loaded from .env
+Prisma schema loaded from prisma\schema.prisma
+Datasource "db": PostgreSQL database "salinity_shield_clone_f68de97", schema "public" at "localhost:5432"
+
+16 migrations found in prisma/migrations
+
+Applying migration `20261127000000_init_base_schema`
+Applying migration `20261128000001_open_source_ai_auth_iot`
+Applying migration `20261128000002_data_quality_iot_calibration`
+Applying migration `20261220000001_add_autonomous_actuation_and_standards`
+Applying migration `20261220000002_full_closed_loop_upgrade`
+Applying migration `20261220000003_v2_field_trial_model`
+Applying migration `20261221_000001_user_token_version`
+Applying migration `20261221_000002_full_auto_opt_in_and_audit_log`
+Applying migration `20261221_000003_validation_and_lab_samples`
+Applying migration `20261221_000004_notifications`
+Applying migration `20261221_000005_refresh_tokens`
+Applying migration `20261221_000006_eca_calibration_fields`
+Applying migration `20261221_000007_privacy_consent_and_deletion`
+Applying migration `20261221_000008_lorawan_fcnt_and_ml_artifacts`
+Applying migration `20261222_000001_ml_training_provenance`
+Applying migration `20261222_000002_iot_discovery_and_remote_config`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20261127000000_init_base_schema/
+    └─ migration.sql
+  └─ 20261128000001_open_source_ai_auth_iot/
+    └─ migration.sql
+  └─ 20261128000002_data_quality_iot_calibration/
+    └─ migration.sql
+  └─ 20261220000001_add_autonomous_actuation_and_standards/
+    └─ migration.sql
+  └─ 20261220000002_full_closed_loop_upgrade/
+    └─ migration.sql
+  └─ 20261220000003_v2_field_trial_model/
+    └─ migration.sql
+  └─ 20261221_000001_user_token_version/
+    └─ migration.sql
+  └─ 20261221_000002_full_auto_opt_in_and_audit_log/
+    └─ migration.sql
+  └─ 20261221_000003_validation_and_lab_samples/
+    └─ migration.sql
+  └─ 20261221_000004_notifications/
+    └─ migration.sql
+  └─ 20261221_000005_refresh_tokens/
+    └─ migration.sql
+  └─ 20261221_000006_eca_calibration_fields/
+    └─ migration.sql
+  └─ 20261221_000007_privacy_consent_and_deletion/
+    └─ migration.sql
+  └─ 20261221_000008_lorawan_fcnt_and_ml_artifacts/
+    └─ migration.sql
+  └─ 20261222_000001_ml_training_provenance/
+    └─ migration.sql
+  └─ 20261222_000002_iot_discovery_and_remote_config/
+    └─ migration.sql
+      
+All migrations have been successfully applied.
+
+Environment variables loaded from .env
+Prisma schema loaded from prisma\schema.prisma
+
+✔ Generated Prisma Client (v5.22.0) to .\node_modules\@prisma\client in 137ms
+
+Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+
+Tip: Curious about the SQL queries Prisma ORM generates? Optimize helps you enhance your visibility: https://pris.ly/tip-2-optimize
+
+
+🌱 Seeding Salinity Shield AI database...
+
+ℹ Skipping demo user creation in production (set ALLOW_DEMO_SEED=true and DEMO_PASSWORD to opt in).
+✓ Created farm: Coastal Farm — Bhavnagar A (Bhavnagar)
+✓ Created farm: Delta Farm — Jamnagar B (Jamnagar)
+✓ Created farm: Rann Farm — Kutch C (Kutch)
+✓ Created farm: Bhavnagar Inland Neighbor — D (Bhavnagar)
+  Seeding 31 readings for Coastal Farm — Bhavnagar A...
+✓ Seeded readings and data for Coastal Farm — Bhavnagar A
+  Seeding 31 readings for Delta Farm — Jamnagar B...
+✓ Seeded readings and data for Delta Farm — Jamnagar B
+  Seeding 31 readings for Rann Farm — Kutch C...
+✓ Seeded readings and data for Rann Farm — Kutch C
+  Seeding 31 readings for Bhavnagar Inland Neighbor — D...
+✓ Seeded readings and data for Bhavnagar Inland Neighbor — D
+
+✅ Database seeded successfully!
+
+Demo Farms:
+  🟢 Bhavnagar A — Stable / Low Risk
+  🟡 Jamnagar B  — Worsening / High Risk
+  🔴 Kutch C     — Critical Salinity Ingress
+
+⚠  All seeded data is SAMPLE/DEMO data — not real sensor readings.
+
+
+=== SMOKE TEST ON FRESH CLONE (:5011) ===
+Running smoke tests against http://127.0.0.1:5011 (mode=MINIMAL) ...
+
+[PASS] Public health minimal (/api/health) — HTTP 200
+[PASS] Public sensor registry (/api/iot/sensor-registry) — HTTP 200
+[PASS] Public what-if scenarios (/api/what-if/scenarios) — HTTP 200
+[PASS] Protected AI health rejects anon (/api/ai/health) — HTTP 401
+[PASS] Protected farms list rejects anon (/api/farms) — HTTP 401
+[PASS] Protected metrics rejects anon (/api/metrics) — HTTP 401
+
+Smoke test result: 6/6 passed, 0 failed, 0 skipped

@@ -7,7 +7,7 @@
 An event-driven, open-source multi-agent AI and IoT agricultural platform for monitoring soil and groundwater salinity, predicting trends, and delivering localized guidance to coastal farmers (designed for coastal Gujarat — Bhavnagar, Jamnagar, and Kutch — and portable worldwide).
 
 > **Status & Known Limitations:**
-> - **Verified (Software & CI):** `22/22` server test suites, `5/5` Playwright E2E flows (`smoke` + `demo-flow`), `22/22` Eclipse Mosquitto `2.1.4` integration tests, `16/16` Prisma migrations from empty DB, `0` production `npm audit` vulnerabilities, `arduino-cli` ESP32 compile (`83%` flash / `15%` RAM), and GitHub Actions CI (`Run 51149350348`, `7/7` jobs green).
+> - **Verified (Software & CI):** `23/23` server test suites (`189/0/2` in `AI_PROVIDER=mock`), `5/5` Playwright E2E flows (`smoke` + `demo-flow`), `22/22` Eclipse Mosquitto `2.1.4` integration tests, `16/16` Prisma migrations from empty DB, `0` production `npm audit` vulnerabilities, `arduino-cli` ESP32 compile (`83%` flash / `15%` RAM), and GitHub Actions CI (`Run 51526035684`, `8/8` jobs green including `docker-prod`).
 > - **Simulated:** Digital Twin actuators, sensor simulator, offline Sentinel-2 NDSI/NDVI overlay (unless `VITE_SENTINEL_WMS_URL` is configured), and synthetic ML training (`CANDIDATE_NOT_DEPLOYED`).
 > - **Pending External:** Gujarat agronomist sign-off on `7` `StandardsValidation` rows, physical 14-day ESP32 + EC/TDS pilot & HIL relay testing, paired lab `ECe` samples, real Gujarat SHC OCR photos, live Twilio/DLT credentials, legal review of `/privacy`, and remote VPS + TLS deployment (`docs/OWNER_ACTION_CHECKLIST.md`).
 

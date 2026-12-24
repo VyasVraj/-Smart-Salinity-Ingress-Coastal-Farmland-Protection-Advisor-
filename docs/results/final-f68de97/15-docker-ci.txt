@@ -1,0 +1,1 @@
+﻿Run 51526035684 (dd1c0ba): docker-prod PASS (config, build, up -d, /api/health, SMOKE_FULL=true, restart server idempotent migrate deploy, down -v).
