@@ -91,9 +91,20 @@ test.describe('Salinity Shield AI — Demo Flow E2E', () => {
     expect(pdfBuf.subarray(0, 4).toString('utf8')).toBe('%PDF')
 
     // 6. Digital Twin approve flow on Sensor Simulator / Digital Twin console
+    await expect.poll(async () => {
+      const r = await page.request.get(`/api/farms/${bhavnagarA.id}/actuators`)
+      if (!r.ok()) return false
+      const j = await r.json()
+      return Array.isArray(j.executions) && j.executions.some(e => e.approvalStatus === 'PENDING_APPROVAL')
+    }, { timeout: 10_000 }).toBeTruthy()
+
     await page.getByRole('link', { name: /Sensor Simulator/i }).click()
     await expect(page).toHaveURL(/\/simulator/)
     await expect(page.getByText(/Closed-Loop Digital Twin/i).first()).toBeVisible({ timeout: 10_000 })
+    const farmSelect = page.locator('select').first()
+    if (await farmSelect.isVisible().catch(() => false)) {
+      await farmSelect.selectOption(bhavnagarA.id).catch(() => {})
+    }
     const approveBtn = page.getByRole('button', { name: /Approve/i }).first()
     await expect(approveBtn).toBeVisible({ timeout: 10_000 })
     await approveBtn.click()
