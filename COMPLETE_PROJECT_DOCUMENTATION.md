@@ -616,7 +616,7 @@ flowchart LR
   - `gujaratiChatRegression.test.mjs` (`18` passed, `1` skipped offline / `23` passed with live Ollama)
   - `ragE2E.test.mjs` (`8` passed — top-3 KB sources, offline `isFallback`, Deterministic Truth guardrail)
   - `automation.test.mjs` (`13` passed)
-  - `fullAutomation.test.mjs` (`14` passed)
+  - `fullAutomation.test.mjs` (`15` passed)
   - `mlAndSupervisor.test.mjs` (`7` passed)
   - `v2Engines.test.mjs` (`8` passed)
   - `authSession.test.mjs` (`7` passed)
@@ -697,7 +697,7 @@ flowchart LR
 |---|---|---|---|
 | Real-time salinity risk | Deterministic scoring & explanation | `riskEngine.js`, `riskExplainer.js` | `VERIFIED (Test Passed)` — `21` risk tests |
 | Multilingual farmer advisory | EN/HI/GU chat + voice + keyword KB retrieval | `chatAdvisor.js`, `agriKnowledgeBase.js` | `DOMAIN CLASSIFICATION TESTED (30/30) + KB SEARCH TESTED` — *end-to-end RAG grounded generation not separately asserted* |
-| Closed-loop safety policy | 3-stage defense & interlocks | `actionPolicyEngine.js`, `autonomousActionAgent.js` | `VERIFIED (Software)` — `27` automation tests |
+| Closed-loop safety policy | 3-stage defense & interlocks | `actionPolicyEngine.js`, `autonomousActionAgent.js` | `VERIFIED (Software)` — `28` automation tests |
 | Neighbor plume warning | 5 km Haversine early warning | `readingPipeline.js` | `VERIFIED (Test Passed)` — tested with 4th farm |
 | Agronomic & hardware deployment | Physical sensors, HIL, lab sign-off | `esp32_salinity_node.ino`, `StandardsValidation` | `TEMPLATE / PENDING` — not field-validated |
 
@@ -857,7 +857,7 @@ Salinity Shield AI is a **software-verified, hackathon/showcase-ready prototype 
 | **BUG-A01** | `AutonomousActionAgent` failed with undefined `findMany` during LoRaWAN uplink ingestion | `RESOLVED` | `server/src/ai/orchestrator.js:191` | `docs/results/bug-a01-stack-2026-12-21.txt`; fixed `prisma.sensorReading` → `prismaClient.salinityReading`; `phase0Failure.test.mjs` (`4/4` pass) |
 | **BUG-A02** | Async orchestrator FK teardown race (`AgentRun_readingId_fkey`) | `RESOLVED` | `server/src/ai/orchestrator.js`, `readingPipeline.js`, `persistenceHardening.test.mjs` | `waitForOrchestratorIdle()` added; 3 consecutive clean runs in `docs/results/hygiene-final-2026-12-22/` (`0` FK errors) |
 | **BUG-A03** | `chatAdvisorDomain.test.mjs` printed `[PASS]` after skipping live Ollama assertion | `RESOLVED` | `server/src/tests/helpers/testReport.mjs`, `chatAdvisorDomain.test.mjs`, `server/scripts/run-all-tests.mjs` | Verified with live Ollama (`33/33, 0 skip`) and offline (`32/0/1 skip`) |
-| **PRIV-A01** | Missing HTTP tests for DPDP privacy consent, export & deletion | `RESOLVED` | `server/src/tests/privacyHttp.test.mjs` | `8/8` passing in `npm run test:all` (`22` suites) |
+| **PRIV-A01** | Missing HTTP tests for DPDP privacy consent, export & deletion | `RESOLVED` | `server/src/tests/privacyHttp.test.mjs` | `8/8` passing in `npm run test:all` (`23` suites) |
 | **CI-A01/A02** | Missing `client npm ci` & `prisma/seed.js` in CI `server` job; `ragE2E` mock-mode & `smoke.spec.mjs` auth | `RESOLVED` | `.github/workflows/ci.yml`, `ragE2E.test.mjs`, `smoke.spec.mjs` | Run `51526035684` (`dd1c0ba`): `8/8` jobs PASS |
 | **EVAL-A01** | `langEval.mjs` passed `risk` instead of `riskResult` to `runFarmerAlertAgent` | `RESOLVED` | `server/src/tests/langEval.mjs:93` | Fixed & verified (`docs/results/final-92ab2b6/12-langEval-3b.json`) |
 | **E2E-A01/A02** | Playwright Test 1 missed consent checkbox; Test 4 ambiguous `EN` locator; fresh-context auth | `RESOLVED` | `client/e2e/smoke.spec.mjs`, `client/e2e/demo-flow.spec.mjs` | Fixed & verified (`5/5` PASS: `smoke` `4` + `demo-flow` `1` in `34.1s`; `docs/results/final-f68de97/05-playwright-e2e.txt`) |
