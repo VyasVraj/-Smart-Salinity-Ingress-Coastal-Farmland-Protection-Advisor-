@@ -90,8 +90,8 @@ const demoFarms = [
     season: 'KHARIF',
     irrigationSource: 'Canal + Borewell',
     autonomyMode: 'APPROVE_TO_ACT',
-    latitude: 21.7820,
-    longitude: 72.1680,
+    latitude: 21.4802,
+    longitude: 72.1686,
   },
 ]
 
